@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Note Spike",
+    "slug": "note-spike",
+    "version": "0.0.0",
+    "scheme": "notespike",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "dev.note.spike"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "extra": {
+      "serverUrl": "https://api.note.invalid"
+    }
+  }
+}

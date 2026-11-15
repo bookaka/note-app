@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, interactive-widget=resizes-content"
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        font-family: sans-serif;
+        background: #ffffff;
+        color: #111111;
+      }
+      #toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 6px;
+        background: #f3f4f6;
+        border-bottom: 1px solid #d1d5db;
+        flex: 0 0 auto;
+      }
+      #toolbar button {
+        font-size: 15px;
+        padding: 6px 9px;
+        border: 1px solid #9ca3af;
+        border-radius: 6px;
+        background: #ffffff;
+      }
+      html {
+        overflow: hidden;
+      }
+      body {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      #editor {
+        flex: 1 1 auto;
+        overflow-y: auto;
+        padding: 10px 12px 20vh;
+      }
+      .ProseMirror {
+        outline: none;
+        min-height: 50vh;
+        font-size: 17px;
+        line-height: 1.45;
+      }
+      .ProseMirror h1,
+      .ProseMirror h2,
+      .ProseMirror h3 {
+        margin: 0.6em 0 0.3em;
+      }
+      .ProseMirror p {
+        margin: 0.3em 0;
+      }
+      .ProseMirror img {
+        max-width: 100%;
+        height: auto;
+      }
+      ul[data-type="taskList"] {
+        list-style: none;
+        padding-left: 4px;
+      }
+      ul[data-type="taskList"] li {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      ul[data-type="taskList"] li > label {
+        margin-top: 3px;
+      }
+      ul[data-type="taskList"] li > div {
+        flex: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="toolbar">
+      <!-- Symbols only: the toolbar reads the same in Vietnamese and English (P2). -->
+      <button data-action="h2">H</button>
+      <button data-action="bold"><b>B</b></button>
+      <button data-action="italic"><i>I</i></button>
+      <button data-action="bullets">&bull;&#8801;</button>
+      <button data-action="numbers">1.&#8801;</button>
+      <button data-action="tasks">&#9745;</button>
+      <button data-action="undo">&#8630;</button>
+      <button data-action="redo">&#8631;</button>
+    </div>
+    <div id="editor"></div>
+    <script>
+      __BUNDLE__;
+    </script>
+  </body>
+</html>

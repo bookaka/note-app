@@ -1,0 +1,8 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# React Native tooling expects a flat node_modules. This also keeps paths short: Windows has a
+# 260-character path limit, long paths are off on the dev PC, and native Android builds write
+# very deep paths under node_modules (found in P1 task T8).
+nodeLinker: hoisted

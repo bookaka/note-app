@@ -1,0 +1,217 @@
+/**
+ * LocalStore: the app's single entry to its data. It opens (migrates) the database, purges expired
+ * trash, and exposes every store function without the context argument. Listeners run after every
+ * committed write, so screens can re-read.
+ */
+import { appendBody, compactBody, loadBody } from "./bodies";
+import type { StoreContext } from "./context";
+import type { Db } from "./db";
+import * as folders from "./folders";
+import * as notes from "./notes";
+import { pendingOutbox } from "./outbox";
+import { mergeOutbox } from "./outbox-merge";
+import * as remote from "./remote";
+import type { RemoteFolder, RemoteNote } from "./remote";
+import * as sync from "./sync-store";
+import { migrate } from "./schema";
+import { search } from "./search";
+import * as spaces from "./spaces";
+import { listTrash, purgeExpired } from "./trash";
+
+export type { Folder, FolderNode } from "./folders";
+export type { Note, NoteRow, Place } from "./notes";
+export type { SearchHit } from "./search";
+export type { TrashItem } from "./trash";
+export type { SpaceCounts } from "./spaces";
+export type { RemoteFolder, RemoteNote } from "./remote";
+export type { PendingBody, SyncWarning } from "./sync-store";
+export type { OutboxRow } from "./outbox";
+export { GUEST_SPACE } from "./spaces";
+export { FolderCycleError, FolderInTrashError, FolderNotFoundError } from "./folders";
+export { NoteNotFoundError } from "./notes";
+export { InvalidNameError, InvalidTagError, InvalidTitleError } from "./text";
+
+export type SettingKey = "language" | "serverUrl";
+export type LanguageSetting = "system" | "vi" | "en";
+
+export interface LocalStoreOptions {
+  space?: string;
+  now?: () => number;
+  newId?: () => string;
+}
+
+export class LocalStore {
+  private readonly ctx: StoreContext;
+  private readonly listeners = new Set<() => void>();
+
+  constructor(db: Db, opts: LocalStoreOptions = {}) {
+    const { fts } = migrate(db);
+    this.ctx = {
+      db,
+      space: opts.space ?? "guest",
+      now: opts.now ?? Date.now,
+      newId: opts.newId ?? (() => globalThis.crypto.randomUUID()),
+      fts,
+    };
+    purgeExpired(this.ctx);
+  }
+
+  /** Whether search uses FTS5 (false: the LIKE fallback). */
+  get fts(): boolean {
+    return this.ctx.fts;
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private write<T>(fn: () => T, changed: (result: T) => boolean = () => true): T {
+    const result = fn();
+    if (changed(result)) {
+      for (const l of [...this.listeners]) {
+        try {
+          l();
+        } catch (error) {
+          console.warn(`store: a listener failed: ${error instanceof Error ? error.name : ""}`);
+        }
+      }
+    }
+    return result;
+  }
+
+  close(): void {
+    this.ctx.db.close();
+  }
+
+  // Folders
+  createFolder = (name: string, parentId: string | null) =>
+    this.write(() => folders.createFolder(this.ctx, name, parentId));
+  renameFolder = (id: string, name: string) =>
+    this.write(() => folders.renameFolder(this.ctx, id, name));
+  moveFolder = (id: string, parentId: string | null) =>
+    this.write(() => folders.moveFolder(this.ctx, id, parentId));
+  deleteFolder = (id: string) => this.write(() => folders.deleteFolder(this.ctx, id));
+  restoreFolder = (id: string) => this.write(() => folders.restoreFolder(this.ctx, id));
+  purgeFolder = (id: string) => this.write(() => folders.purgeFolder(this.ctx, id));
+  folderTree = () => folders.folderTree(this.ctx);
+  folderBranch = (id: string) => folders.folderBranch(this.ctx, id);
+  getFolder = (id: string) => folders.getFolder(this.ctx, id);
+
+  // Notes
+  createNote = (init: { folderId?: string | null; title?: string; tags?: string[] }) =>
+    this.write(() => notes.createNote(this.ctx, init));
+  updateNote = (id: string, patch: { title?: string; tags?: string[] }) =>
+    this.write(() => notes.updateNote(this.ctx, id, patch));
+  moveNote = (id: string, folderId: string | null) =>
+    this.write(() => notes.moveNote(this.ctx, id, folderId));
+  deleteNote = (id: string) => this.write(() => notes.deleteNote(this.ctx, id));
+  restoreNote = (id: string) => this.write(() => notes.restoreNote(this.ctx, id));
+  purgeNote = (id: string) => this.write(() => notes.purgeNote(this.ctx, id));
+  discardIfEmpty = (id: string) =>
+    this.write(
+      () => notes.discardIfEmpty(this.ctx, id),
+      (discarded) => discarded,
+    );
+  getNote = (id: string) => notes.getNote(this.ctx, id);
+  listNotes = (place: notes.Place) => notes.listNotes(this.ctx, place);
+  listTags = () => notes.listTags(this.ctx);
+
+  // Bodies and search
+  loadBody = (noteId: string) => loadBody(this.ctx, noteId);
+  appendBody = (noteId: string, update: Uint8Array, text: string) =>
+    this.write(() => appendBody(this.ctx, noteId, update, text));
+  compactBody = (noteId: string) => compactBody(this.ctx, noteId);
+  search = (query: string, scope?: notes.Place) => search(this.ctx, query, scope);
+
+  // Trash
+  listTrash = () => listTrash(this.ctx);
+  purgeExpired = () =>
+    this.write(
+      () => purgeExpired(this.ctx),
+      (n) => n > 0,
+    );
+
+  pendingOutbox = () => pendingOutbox(this.ctx);
+
+  // Sync (the engine's side; every write tells listeners so screens follow server changes)
+  mergeOutbox = () =>
+    this.write(
+      () => mergeOutbox(this.ctx),
+      (changed) => changed,
+    );
+  nextOutbox = () => sync.nextOutbox(this.ctx);
+  markAttempted = (id: number) => sync.markAttempted(this.ctx, id);
+  completeOutbox = (id: number, server: RemoteNote | RemoteFolder | null) =>
+    this.write(() => sync.completeOutbox(this.ctx, id, server));
+  dropOutbox = (id: number) => this.write(() => sync.dropOutbox(this.ctx, id));
+  requeueAtTop = (id: number) =>
+    this.write(
+      () => sync.requeueAtTop(this.ctx, id),
+      (done) => done,
+    );
+  localVersion = (entity: "note" | "folder", id: string) => sync.localVersion(this.ctx, entity, id);
+  refetch = (entity: "note" | "folder", id: string) => sync.refetch(this.ctx, entity, id);
+  pendingBodies = (limit: number, noteId?: string, exceptNoteId?: string) =>
+    sync.pendingBodies(this.ctx, limit, noteId, exceptNoteId);
+  markBodiesSent = (ids: number[]) => sync.markBodiesSent(this.ctx, ids);
+  dropPendingBodies = (noteId: string) => sync.dropPendingBodies(this.ctx, noteId);
+  recordSyncWarning = (w: { entity: "note" | "folder"; id: string; code: string }) =>
+    this.write(() => sync.recordSyncWarning(this.ctx, w));
+  syncWarnings = () => sync.syncWarnings(this.ctx);
+  applyRemoteNote = (n: RemoteNote) => this.write(() => remote.applyRemoteNote(this.ctx, n));
+  applyRemoteFolder = (f: RemoteFolder) => this.write(() => remote.applyRemoteFolder(this.ctx, f));
+  removePurged = (entity: "note" | "folder", id: string) =>
+    this.write(() => remote.removePurged(this.ctx, entity, id));
+  storeRemoteBody = (noteId: string, update: Uint8Array) =>
+    this.write(() => remote.storeRemoteBody(this.ctx, noteId, update));
+  feedCursor = () => sync.feedCursor(this.ctx);
+  applyFeedPage = (changes: sync.FeedChange[], nextCursor: number, openNoteId?: string) =>
+    this.write(
+      () => sync.applyFeedPage(this.ctx, changes, nextCursor, openNoteId),
+      (applied) => applied > 0,
+    );
+  docQueue = (limit: number) => sync.docQueue(this.ctx, limit);
+  storeDoc = (noteId: string, update: Uint8Array | null) =>
+    this.write(() => sync.storeDoc(this.ctx, noteId, update));
+
+  // Spaces
+  /** The space the store shows and writes ("guest", or the signed-in account's user id). */
+  get space(): string {
+    return this.ctx.space;
+  }
+
+  /** Switches to another space; every list, search, tag, trash and tree read follows it. */
+  useSpace(space: string): void {
+    this.write(() => {
+      this.ctx.space = space;
+    });
+  }
+
+  spaceCounts = (space: string) => spaces.spaceCounts(this.ctx.db, space);
+  adoptGuest = (space: string) =>
+    this.write(
+      () => spaces.adoptGuest(this.ctx.db, space),
+      (moved) => moved > 0,
+    );
+  wipeSpace = (space: string) => this.write(() => spaces.wipeSpace(this.ctx.db, space));
+  unsentCount = () => spaces.unsentCount(this.ctx.db, this.ctx.space);
+
+  // Settings
+  getSetting(key: SettingKey): string | null {
+    return (
+      this.ctx.db.get<{ value: string }>("SELECT value FROM settings WHERE key = ?", key)?.value ??
+      null
+    );
+  }
+
+  setSetting(key: SettingKey, value: string): void {
+    this.write(() =>
+      this.ctx.db.run(
+        "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        key,
+        value,
+      ),
+    );
+  }
+}

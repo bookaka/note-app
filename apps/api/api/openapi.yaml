@@ -1,0 +1,1900 @@
+openapi: 3.0.3
+info:
+  title: Note API
+  version: 1.0.0
+  description: |
+    The Note server API (version 1). The mobile app and a future web app use the same API.
+
+    Conventions
+    - Paths under `/v1`. JSON bodies, snake_case fields, RFC 3339 UTC times, UUID ids (a note or
+      folder id is chosen by the client).
+    - Authentication: `Authorization: Bearer <token>`. A token in the URL or a cookie is never
+      accepted.
+    - Every `/v1` request should send `X-Client-Version` (semver) and `X-Client-Platform`. When the
+      server has a minimum version, an older or missing version gets `426 upgrade_required`.
+    - Errors always use the `ErrorBody` shape. `forbidden_or_missing` is used both for a note or
+      folder that belongs to someone else and for one that does not exist.
+    - Lists use `limit` (default 50, at most 200) and an opaque `after` cursor, and answer
+      `{items, next_after}`. The change feed uses `cursor` / `next_cursor` / `has_more`.
+    - The live WebSocket (`/v1/live`) is described in `live-protocol.md`.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local Docker setup
+security:
+  - bearerAuth: []
+tags:
+  - name: meta
+  - name: auth
+  - name: notes
+  - name: sync
+  - name: body
+  - name: notices
+  - name: folders
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Readiness (ready only when the database answers)
+      tags:
+        - meta
+      security: []
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: Not ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /version:
+    get:
+      operationId: getVersion
+      summary: Server and minimum client version
+      tags:
+        - meta
+      security: []
+      responses:
+        "200":
+          description: Version information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionInfo"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /openapi.yaml:
+    get:
+      operationId: getOpenApi
+      summary: This document
+      tags:
+        - meta
+      security: []
+      responses:
+        "200":
+          description: The OpenAPI document
+          content:
+            application/yaml:
+              schema: {}
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/login:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: login
+      summary: Sign in with an email and a password
+      description: |
+        Answers a 15-minute access token (send it as the bearer token) and the session's refresh
+        token (90 days from its last use, at most 365 days per session). A username, an unknown
+        email and a wrong password all get the same 401, and all count toward the throttle (per
+        email and address, and per address, over 15 minutes).
+      tags:
+        - auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Signed in
+          headers: &a1
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/refresh:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: refreshTokens
+      summary: Trade the refresh token for a new token pair (rotation)
+      description: |
+        The refresh token is retired and a new pair is answered. The same retired token sent
+        again within 30 seconds answers the same new refresh token (a lost answer does not sign
+        the user out); any later use of a retired token ends the whole session (401). Limited to
+        30 calls a minute per address.
+      tags:
+        - auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: A new token pair
+          headers: *a1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/logout:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: logout
+      summary: End this session
+      tags:
+        - auth
+      responses:
+        "204":
+          description: Signed out
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/logout-all:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: logoutAll
+      summary: End every session of this user (open sockets close too)
+      tags:
+        - auth
+      responses:
+        "204":
+          description: All sessions ended
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/password:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: changePassword
+      summary: Change the password and end every other session
+      description: |
+        Checks the current password, stores the new one and ends every OTHER session of the user in
+        one transaction; this device stays signed in and gets a new token pair (the refresh token
+        of this session is rotated, the old one keeps its 30 second grace). The new password is 12
+        to 72 BYTES (bcrypt reads at most 72; a longer one is refused, never cut; the schema cannot
+        state a length in bytes, so the server checks it: 400 validation_failed). A wrong current
+        password is 403 `current_password_wrong`, NOT 401: the session is still valid and the app
+        must not refresh or sign out. It counts toward the sign-in throttle (per user and address);
+        a locked pair gets 429 with Retry-After. 401 means the session itself has ended.
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: A new token pair for this device
+          headers: *a1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CurrentPasswordWrong"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/me:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: getMe
+      summary: The signed-in user and the sign-in methods linked to the account
+      tags:
+        - auth
+      responses:
+        "200":
+          description: The user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/google/start:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: googleStart
+      summary: Begin a Google sign-in for an existing account
+      description: |
+        The app sends its own PKCE `code_challenge` (S256) and a `redirect_uri` from the server's
+        allow-list, and opens the returned URL in the system browser. There is no sign-up: a
+        Google identity that is not linked to an account is refused.
+      tags:
+        - auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleStartRequest"
+      responses:
+        "200":
+          description: Where to send the browser
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleStartResponse"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/google/callback:
+    get:
+      operationId: googleCallback
+      summary: Google redirects the browser here
+      description: Opened by the user's browser, so it takes no client headers and is exempt from the minimum version check. On success it redirects to the app's `redirect_uri` with `?code=<one-time login code>` (sign-in) or `?link_code=<one-time link code>` (link; finish with `googleLinkComplete`). On failure it redirects with `?error=<short code>` (`sign_in_refused`, `link_refused`, `sign_in_failed`, `access_denied`), which says nothing about why. An unknown or reused state has no trusted redirect and answers 400.
+      tags:
+        - auth
+      security: []
+      parameters:
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect to the app
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/exchange:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: exchangeLoginCode
+      summary: Trade the one-time login code and the PKCE verifier for a token pair
+      description: |
+        Finishes a Google sign-in. The answer is the same as for `login`: an access token, a
+        refresh token (use `refreshTokens`) and the user.
+      tags:
+        - auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExchangeRequest"
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+          headers: *a1
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/google/link/start:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: googleLinkStart
+      summary: Begin linking a Google identity to the signed-in account
+      description: The account's password must be given again, so a stolen session token alone cannot attach another Google identity (which would outlive sign-out everywhere). A wrong password is `validation_failed` (not 401, the session is fine) and counts towards the sign-in throttle (`rate_limited`).
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleLinkStartRequest"
+      responses:
+        "200":
+          description: Where to send the browser
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleStartResponse"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/google:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    delete:
+      operationId: googleUnlink
+      summary: Unlink Google (the last sign-in method cannot be removed)
+      tags:
+        - auth
+      responses:
+        "204":
+          description: Unlinked
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: createNote
+      summary: Create a note with a client-chosen id
+      description: |
+        An id that already exists under another account (or was purged) answers `409 id_unavailable`
+        and reveals nothing else. `folder_id` must be one of your live folders, otherwise
+        `409 folder_unavailable` (another user's, a missing and a binned folder are not told apart).
+        A replay with the same `Idempotency-Key` returns the stored answer.
+      tags:
+        - notes
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/CreateConflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/IdempotencyMismatch"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    get:
+      operationId: listNotes
+      summary: The user's live notes (for the first full sync)
+      tags:
+        - notes
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/After"
+      responses:
+        "200":
+          description: One page of notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    patch:
+      operationId: patchNote
+      summary: Change title, folder or tags (the last write in server order wins)
+      description: |
+        Sending the note's current `base_version` is advisory: a stale write is still applied and
+        the answer has `superseded: true`. A deleted note is not changed; the answer is
+        `409 note_deleted` with `recovered_note_id`. `folder_id` moves the note into one of your
+        live folders (otherwise `409 folder_unavailable`); `folder_id: null` moves it to the top
+        level.
+      tags:
+        - notes
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotePatch"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          description: |
+            `note_deleted` (nothing was applied; `recovered_note_id` is set when a copy was made) or
+            `folder_unavailable` (`folder_id` is not one of your live folders)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/IdempotencyMismatch"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    delete:
+      operationId: deleteNote
+      summary: Soft delete (restorable for 30 days)
+      tags:
+        - notes
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/DeletedWith"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "422":
+          $ref: "#/components/responses/IdempotencyMismatch"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: restoreNote
+      summary: Restore a soft-deleted note (owner only, within 30 days)
+      description: |
+        The note comes back in its folder while that folder is one of your live folders, otherwise
+        at the top level (`folder_id: null`). `deleted_with` is cleared.
+      tags:
+        - notes
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "422":
+          $ref: "#/components/responses/IdempotencyMismatch"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/permanent:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    delete:
+      operationId: deleteNoteNow
+      summary: "Delete now: purge the note and its text at once (irreversible)"
+      tags:
+        - notes
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Purged
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "422":
+          $ref: "#/components/responses/IdempotencyMismatch"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/folders:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: createFolder
+      summary: Create a folder with a client-chosen id
+      description: |
+        `parent_id` (absent or null: the top level) must be one of your live folders, otherwise
+        `409 folder_unavailable` (another user's, a missing and a binned folder are not told apart).
+        An id that already exists under another account (or was purged) answers `409 id_unavailable`;
+        your own existing folder is `409 conflict`. A replay with the same `Idempotency-Key`
+        returns the stored answer.
+      tags:
+        - folders
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FolderCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/CreateConflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/IdempotencyMismatch"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    get:
+      operationId: listFolders
+      summary: The user's live folders (for the first full sync)
+      tags:
+        - folders
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/After"
+      responses:
+        "200":
+          description: One page of folders, ordered by id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/folders/{id}:
+    parameters:
+      - $ref: "#/components/parameters/FolderId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    patch:
+      operationId: patchFolder
+      summary: Rename or move a folder (the last write in server order wins)
+      description: |
+        Sending the folder's current `base_version` is advisory: a stale write is still applied and
+        the answer has `superseded: true`. `parent_id` moves the folder under one of your live
+        folders; `parent_id: null` moves it to the top level; an absent `parent_id` leaves it where
+        it is. Moving a folder under itself or one of its own subfolders is `409 folder_cycle`.
+      tags:
+        - folders
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FolderPatch"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          description: |
+            `folder_cycle` (the new parent is the folder itself or one of its subfolders) or
+            `folder_unavailable` (the new parent is not one of your live folders, or this folder is
+            in the trash)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/IdempotencyMismatch"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    delete:
+      operationId: deleteFolder
+      summary: Soft delete this folder only (restorable for 30 days)
+      description: |
+        Only this folder goes to the trash; its subfolders and notes are sent one request each (with
+        the same `deleted_with`). Deleting a deleted folder changes nothing and answers it as it is.
+      tags:
+        - folders
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/DeletedWith"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "410":
+          $ref: "#/components/responses/FolderPurged"
+        "422":
+          $ref: "#/components/responses/IdempotencyMismatch"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/folders/{id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/FolderId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: restoreFolder
+      summary: Restore a soft-deleted folder (owner only, within 30 days)
+      description: |
+        The folder comes back under its parent while that parent is one of your live folders,
+        otherwise at the top level (`parent_id: null`). `deleted_with` is cleared. A live folder is
+        answered as it is.
+      tags:
+        - folders
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "410":
+          $ref: "#/components/responses/FolderPurged"
+        "422":
+          $ref: "#/components/responses/IdempotencyMismatch"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/folders/{id}/permanent:
+    parameters:
+      - $ref: "#/components/parameters/FolderId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    delete:
+      operationId: deleteFolderNow
+      summary: "Delete now: purge the folder at once (irreversible)"
+      description: |
+        The folder's name is erased and its id can never be used again. Subfolders and notes that
+        still point at it (live, or in the trash on their own) move to the top level, each with a
+        change row.
+      tags:
+        - folders
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Purged
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "410":
+          $ref: "#/components/responses/FolderPurged"
+        "422":
+          $ref: "#/components/responses/IdempotencyMismatch"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/changes:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: listChanges
+      summary: The change feed, in commit order
+      description: |
+        Rows after `cursor` for the signed-in user. A reader that has seen sequence N has seen every
+        smaller sequence. Rows carry ids and versions; an `upsert` also carries the note (note rows)
+        or the folder (folder rows) as it is now while it is live, a `tombstone` while it is in the
+        trash (so other devices can show the trash and group a branch by `deleted_with`), and null
+        once it has left that state.
+      tags:
+        - sync
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: The `next_cursor` of the previous page (0 or absent = from the start).
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+            default: 0
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of changes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangeList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/doc:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: getNoteDoc
+      summary: The note's Yjs state for background sync (snapshot plus later updates)
+      tags:
+        - body
+      responses:
+        "200":
+          description: The state (read in one consistent snapshot)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocState"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/NoteDeleted"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/updates:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: pushNoteUpdate
+      summary: Append one Yjs update (the same service as the live socket)
+      description: |
+        A malformed update is rejected. An update to a deleted note applies nothing: the answer is
+        `409 note_deleted` with `recovered_note_id`, a copy owned by the editor.
+      tags:
+        - body
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePush"
+      responses:
+        "200":
+          description: Stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateStored"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/NoteDeleted"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notices:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: listNotices
+      summary: In-app notices, newest first (no push)
+      tags:
+        - notices
+      parameters:
+        - name: unread
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/After"
+      responses:
+        "200":
+          description: One page of notices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoticeList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notices/{id}/read:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: markNoticeRead
+      summary: Mark a notice read
+      tags:
+        - notices
+      responses:
+        "204":
+          description: Marked
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/google/link/complete:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: googleLinkComplete
+      summary: Finish linking Google, as the signed-in user who started the link
+      description: The link callback only parks what Google proved in a one-time link code (`link_code` in the app redirect). Only the signed-in session that started the flow, holding the PKCE verifier, can complete the link, so a stranger who approves the Google prompt cannot attach their Google identity to someone else's account. An invalid, expired, reused or foreign code is `validation_failed`; an identity that belongs to another account, or an account that already has Google, is `conflict`.
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExchangeRequest"
+      responses:
+        "204":
+          description: Linked
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        An access token (JWT, valid 15 minutes) from `login`, `refreshTokens` or
+        `exchangeLoginCode`. A refresh token is never accepted here.
+  parameters:
+    ClientVersion:
+      name: X-Client-Version
+      in: header
+      required: false
+      description: Semver of the client. Required in practice once the server sets a minimum version.
+      schema:
+        type: string
+        pattern: ^\d+\.\d+\.\d+$
+    ClientPlatform:
+      name: X-Client-Platform
+      in: header
+      required: false
+      schema:
+        type: string
+        enum:
+          - android
+          - ios
+          - web
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: 1 to 64 URL-safe characters. A replay returns the stored answer; the same key with a different request is 422.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+        pattern: ^[A-Za-z0-9_-]+$
+    NoteId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    FolderId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DeletedWith:
+      name: deleted_with
+      in: query
+      required: false
+      description: |
+        The top folder of the trashed branch this item goes to the trash with (for the top folder:
+        its own id). It must be one of your folders, live or in the trash; anything else is
+        `400 validation_failed`. Other devices read it from the feed to show the branch as one item.
+      schema:
+        type: string
+        maxLength: 64
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    After:
+      name: after
+      in: query
+      required: false
+      description: The opaque `next_after` of the previous page.
+      schema:
+        type: string
+        maxLength: 200
+  responses:
+    ValidationFailed:
+      description: The request is not valid
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    Unauthenticated:
+      description: Missing, invalid or ended session (or wrong credentials)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    CurrentPasswordWrong:
+      description: The current password is not correct (the session is still valid; this is not a 401)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    ForbiddenOrMissing:
+      description: The note belongs to someone else or does not exist (not distinguished)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    NoteDeleted:
+      description: The note is deleted; nothing was applied. `recovered_note_id` is set when a copy was made.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    NotePurged:
+      description: The note was purged for good; keep your local copy
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    FolderPurged:
+      description: "`folder_purged`: the folder was purged for good, or its 30 days in the trash are over"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    CreateConflict:
+      description: |
+        `id_unavailable` (the id is taken by another account or purged; nothing else is revealed),
+        `conflict` (your own note or folder with that id exists) or `folder_unavailable` (the
+        folder to create it in is not one of your live folders)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    IdempotencyMismatch:
+      description: The Idempotency-Key was used with a different request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    RateLimited:
+      description: Too many attempts
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds to wait
+          required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    UpgradeRequired:
+      description: The client is older than the server's minimum version
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    PayloadTooLarge:
+      description: The update or the note document is over the size limit
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    Internal:
+      description: Unexpected error (no detail is given)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    Conflict:
+      description: The request is valid but cannot be applied to the current state
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+  schemas:
+    ErrorCode:
+      type: string
+      enum:
+        - unauthenticated
+        - forbidden_or_missing
+        - note_deleted
+        - note_purged
+        - id_unavailable
+        - idempotency_mismatch
+        - validation_failed
+        - rate_limited
+        - upgrade_required
+        - payload_too_large
+        - internal
+        - conflict
+        - current_password_wrong
+        - folder_cycle
+        - folder_unavailable
+        - folder_purged
+    ErrorBody:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+            - request_id
+          properties:
+            code:
+              $ref: "#/components/schemas/ErrorCode"
+            message:
+              type: string
+            request_id:
+              type: string
+            recovered_note_id:
+              type: string
+              format: uuid
+            min_version:
+              type: string
+              description: Set with upgrade_required
+          additionalProperties: false
+      additionalProperties: false
+    Health:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ready
+            - unavailable
+      additionalProperties: false
+    VersionInfo:
+      type: object
+      required:
+        - server_version
+      properties:
+        server_version:
+          type: string
+        min_client_version:
+          type: string
+          description: Empty when no minimum is set
+      additionalProperties: false
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 320
+          description: The account's email (a username is not accepted)
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+    RefreshRequest:
+      type: object
+      required:
+        - refresh_token
+      properties:
+        refresh_token:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The refresh token of the last sign-in or refresh (prefix `nr_`)
+    ChangePasswordRequest:
+      type: object
+      required:
+        - current_password
+        - new_password
+      properties:
+        current_password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        new_password:
+          type: string
+          description: 12 to 72 bytes, counted in bytes not characters (bcrypt reads at most 72; a longer password is refused, never cut)
+    TokenPair:
+      type: object
+      required:
+        - access_token
+        - access_expires_at
+        - refresh_token
+        - refresh_expires_at
+      properties:
+        access_token:
+          type: string
+          description: JWT, the bearer token for every other call
+        access_expires_at:
+          type: string
+          format: date-time
+          description: RFC 3339 UTC (`Z`), 15 minutes after issue
+        refresh_token:
+          type: string
+          description: Prefix `nr_`; keep it in secure storage
+        refresh_expires_at:
+          type: string
+          format: date-time
+          description: RFC 3339 UTC (`Z`); moves forward on every refresh, never past the session's 365 days
+      additionalProperties: false
+    User:
+      type: object
+      required:
+        - id
+        - email
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        username:
+          type: string
+          nullable: true
+      additionalProperties: false
+    LoginResponse:
+      type: object
+      description: A TokenPair and the signed-in user.
+      required:
+        - access_token
+        - access_expires_at
+        - refresh_token
+        - refresh_expires_at
+        - user
+      properties:
+        access_token:
+          type: string
+          description: JWT, the bearer token for every other call
+        access_expires_at:
+          type: string
+          format: date-time
+          description: RFC 3339 UTC (`Z`), 15 minutes after issue
+        refresh_token:
+          type: string
+          description: Prefix `nr_`; keep it in secure storage
+        refresh_expires_at:
+          type: string
+          format: date-time
+          description: RFC 3339 UTC (`Z`)
+        user:
+          $ref: "#/components/schemas/User"
+      additionalProperties: false
+    Me:
+      type: object
+      required:
+        - user
+        - methods
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        methods:
+          type: array
+          items:
+            type: string
+            enum:
+              - password
+              - google
+      additionalProperties: false
+    GoogleStartRequest:
+      type: object
+      required:
+        - redirect_uri
+        - code_challenge
+      properties:
+        redirect_uri:
+          type: string
+          maxLength: 500
+        code_challenge:
+          type: string
+          minLength: 43
+          maxLength: 43
+          description: S256 PKCE challenge (base64url, no padding)
+    GoogleLinkStartRequest:
+      type: object
+      required:
+        - redirect_uri
+        - code_challenge
+        - password
+      properties:
+        redirect_uri:
+          type: string
+          maxLength: 500
+        code_challenge:
+          type: string
+          minLength: 43
+          maxLength: 43
+          description: S256 PKCE challenge (base64url, no padding)
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: The account's current password
+    GoogleStartResponse:
+      type: object
+      required:
+        - authorization_url
+      properties:
+        authorization_url:
+          type: string
+      additionalProperties: false
+    ExchangeRequest:
+      type: object
+      required:
+        - code
+        - code_verifier
+      properties:
+        code:
+          type: string
+          maxLength: 200
+        code_verifier:
+          type: string
+          minLength: 43
+          maxLength: 128
+    Note:
+      type: object
+      required:
+        - id
+        - title
+        - folder_id
+        - tags
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 500
+        folder_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The folder the note is in (null = the top level).
+        tags:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 64
+        version:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+        purge_after:
+          type: string
+          format: date-time
+          nullable: true
+        deleted_with:
+          type: string
+          format: uuid
+          nullable: true
+          description: The top folder of the trashed branch the note was deleted with.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    NoteCreate:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 500
+        folder_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: One of your live folders (absent or null = the top level).
+        tags:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 64
+    NotePatch:
+      type: object
+      required:
+        - base_version
+      properties:
+        base_version:
+          type: integer
+          format: int64
+          minimum: 0
+        title:
+          type: string
+          maxLength: 500
+        folder_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Moves the note into one of your live folders; null moves it to the top level.
+        tags:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 64
+    NoteResult:
+      type: object
+      required:
+        - note
+        - superseded
+      properties:
+        note:
+          $ref: "#/components/schemas/Note"
+        superseded:
+          type: boolean
+          description: True when base_version was not the current version
+      additionalProperties: false
+    NoteList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Note"
+        next_after:
+          type: string
+          nullable: true
+      additionalProperties: false
+    Folder:
+      type: object
+      required:
+        - id
+        - name
+        - parent_id
+        - version
+        - deleted_at
+        - purge_after
+        - deleted_with
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 1 to 200 characters.
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The folder this one is in (null = the top level).
+        version:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+        purge_after:
+          type: string
+          format: date-time
+          nullable: true
+        deleted_with:
+          type: string
+          format: uuid
+          nullable: true
+          description: The top folder of the trashed branch this folder was deleted with.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    FolderCreate:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: One of your live folders (absent or null = the top level).
+    FolderPatch:
+      type: object
+      required:
+        - base_version
+      properties:
+        base_version:
+          type: integer
+          format: int64
+          minimum: 0
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Moves the folder under one of your live folders; null moves it to the top level.
+    FolderResult:
+      type: object
+      required:
+        - folder
+        - superseded
+      properties:
+        folder:
+          $ref: "#/components/schemas/Folder"
+        superseded:
+          type: boolean
+          description: True when base_version was not the current version
+      additionalProperties: false
+    FolderList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Folder"
+        next_after:
+          type: string
+          nullable: true
+      additionalProperties: false
+    Change:
+      type: object
+      required:
+        - seq
+        - entity
+        - kind
+        - version
+      properties:
+        seq:
+          type: integer
+          format: int64
+        entity:
+          type: string
+          enum:
+            - note
+            - folder
+          description: |
+            A note row names note_id and carries note; a folder row names folder_id and carries folder
+            (never both).
+        kind:
+          type: string
+          enum:
+            - upsert
+            - tombstone
+            - purged
+            - notice
+        note_id:
+          type: string
+          format: uuid
+        folder_id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+        note:
+          allOf:
+            - $ref: "#/components/schemas/Note"
+          nullable: true
+          description: |
+            Note rows only. On an upsert the note as it is now while it is live; on a tombstone the
+            note while it is in the trash (with `deleted_at`, `purge_after`, `deleted_with`); null
+            once it has left that state, and on the other kinds.
+        folder:
+          allOf:
+            - $ref: "#/components/schemas/Folder"
+          nullable: true
+          description: |
+            Folder rows only. On an upsert the folder as it is now while it is live; on a tombstone
+            the folder while it is in the trash; null once it has left that state, and on purged rows.
+      additionalProperties: false
+    ChangeList:
+      type: object
+      required:
+        - changes
+        - next_cursor
+        - has_more
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Change"
+        next_cursor:
+          type: integer
+          format: int64
+        has_more:
+          type: boolean
+      additionalProperties: false
+    DocState:
+      type: object
+      required:
+        - updates
+        - head
+      properties:
+        snapshot:
+          type: string
+          format: byte
+          nullable: true
+          description: Base64 Yjs snapshot
+        updates:
+          type: array
+          description: Base64 Yjs updates stored after the snapshot, in order
+          items:
+            type: string
+            format: byte
+        head:
+          type: integer
+          format: int64
+      additionalProperties: false
+    UpdatePush:
+      type: object
+      required:
+        - update
+      properties:
+        update:
+          type: string
+          format: byte
+          maxLength: 8388608
+          description: Base64 Yjs update (version 1)
+        ref:
+          type: string
+          maxLength: 64
+          description: Client reference, used to avoid duplicate recovered copies
+    UpdateStored:
+      type: object
+      required:
+        - head
+      properties:
+        head:
+          type: integer
+          format: int64
+      additionalProperties: false
+    Notice:
+      type: object
+      required:
+        - id
+        - kind
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        note_id:
+          type: string
+          format: uuid
+          nullable: true
+        payload:
+          type: object
+          additionalProperties: true
+          description: Ids and short codes only, never note text
+        created_at:
+          type: string
+          format: date-time
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+      additionalProperties: false
+    NoticeList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notice"
+        next_after:
+          type: string
+          nullable: true
+      additionalProperties: false

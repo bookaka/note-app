@@ -1,0 +1,41 @@
+{
+  "name": "note",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Note app monorepo (P1 spike: foundation and editor spike)",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/mobile/tsconfig.json && tsc -p apps/mobile/editor-web/tsconfig.json",
+    "test": "vitest run",
+    "secret-scan": "node scripts/secret-scan.mjs",
+    "build:editor": "node scripts/build-editor.mjs",
+    "gen:api": "openapi-typescript apps/api/api/openapi.yaml -o packages/shared/src/api.generated.ts",
+    "api:versions": "node scripts/api.mjs versions",
+    "api:fmt-check": "node scripts/api.mjs fmt-check",
+    "api:vet": "node scripts/api.mjs vet",
+    "api:test": "node scripts/api.mjs test",
+    "api:test-int": "node scripts/api.mjs test-int",
+    "api:up": "node scripts/api.mjs up",
+    "api:down": "node scripts/api.mjs down",
+    "api:tls-check": "node scripts/check-tls.mjs",
+    "sync:e2e": "node scripts/sync-e2e.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.14.0",
+    "globals": "^17.14.0",
+    "openapi-typescript": "7.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.72.1",
+    "vitest": "^5.0.5"
+  }
+}

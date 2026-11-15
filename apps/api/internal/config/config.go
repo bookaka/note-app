@@ -1,0 +1,216 @@
+// Package config reads the server settings from environment variables.
+// Secrets come only from the environment. Errors name the variable, never its value.
+package config
+
+import (
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Config is the validated server configuration.
+type Config struct {
+	Addr                  string
+	DatabaseURL           string // secret
+	MigrateOnStart        bool
+	LogLevel              slog.Level
+	CORSAllowedOrigins    []string
+	OAuthAllowedRedirects []string
+	GoogleClientID        string
+	GoogleClientSecret    string // secret
+	MinAppVersion         string
+	PurgeInterval         time.Duration
+	TrustedProxies        []string
+	GoogleIssuer          string // OpenID issuer; Google's own unless a test or proxy provider is used
+	PublicBaseURL         string // how clients reach this server; the Google callback URL is built from it
+	JWTSigningKey         []byte // secret; HMAC key for access tokens, decoded from base64
+}
+
+// GoogleCallbackURL is the redirect URL registered with Google.
+func (c Config) GoogleCallbackURL() string {
+	return strings.TrimRight(c.PublicBaseURL, "/") + "/v1/auth/google/callback"
+}
+
+var semver = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
+
+// / DatabaseURL reads only DATABASE_URL. The admin commands use it, so an unrelated typo in another
+// setting cannot block the operator's recovery path.
+func DatabaseURL(getenv func(string) string) (string, error) {
+	url := getenv("DATABASE_URL")
+	if url == "" {
+		return "", errors.New("DATABASE_URL: is required")
+	}
+	return url, nil
+}
+
+// Load builds a Config from getenv (os.Getenv in production). It reports every problem at once.
+func Load(getenv func(string) string) (Config, error) {
+	var errs []error
+	bad := func(name, why string) { errs = append(errs, fmt.Errorf("%s: %s", name, why)) }
+
+	cfg := Config{
+		Addr:          "127.0.0.1:8080",
+		LogLevel:      slog.LevelInfo,
+		PurgeInterval: time.Hour,
+		GoogleIssuer:  "https://accounts.google.com",
+		PublicBaseURL: "http://127.0.0.1:8080",
+	}
+
+	cfg.DatabaseURL = getenv("DATABASE_URL")
+	if cfg.DatabaseURL == "" {
+		bad("DATABASE_URL", "is required")
+	}
+	if v := getenv("API_ADDR"); v != "" {
+		cfg.Addr = v
+	}
+	if v := getenv("MIGRATE_ON_START"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			bad("MIGRATE_ON_START", "must be true or false")
+		}
+		cfg.MigrateOnStart = b
+	}
+	if v := getenv("LOG_LEVEL"); v != "" {
+		var level slog.Level
+		if err := level.UnmarshalText([]byte(strings.ToUpper(v))); err != nil {
+			bad("LOG_LEVEL", "must be debug, info, warn or error")
+		} else {
+			cfg.LogLevel = level
+		}
+	}
+	if v := getenv("PURGE_INTERVAL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			bad("PURGE_INTERVAL", "must be a positive duration such as 1h")
+		} else {
+			cfg.PurgeInterval = d
+		}
+	}
+	if v := getenv("MIN_APP_VERSION"); v != "" {
+		if !semver.MatchString(v) {
+			bad("MIN_APP_VERSION", "must look like 1.2.3")
+		} else {
+			cfg.MinAppVersion = v
+		}
+	}
+	cfg.CORSAllowedOrigins = splitList(getenv("CORS_ALLOWED_ORIGINS"))
+	cfg.OAuthAllowedRedirects = splitList(getenv("OAUTH_ALLOWED_REDIRECTS"))
+	for _, entry := range cfg.OAuthAllowedRedirects {
+		if !validRedirect(entry) {
+			bad("OAUTH_ALLOWED_REDIRECTS", "every entry must be an absolute URL without wildcards, user info or fragment (http only for localhost)")
+			break
+		}
+	}
+	cfg.TrustedProxies = splitList(getenv("TRUSTED_PROXIES"))
+	for _, entry := range cfg.TrustedProxies {
+		if net.ParseIP(entry) == nil {
+			if _, _, err := net.ParseCIDR(entry); err != nil {
+				bad("TRUSTED_PROXIES", "every entry must be an IP address or a CIDR range")
+				break
+			}
+		}
+	}
+	if v := getenv("PUBLIC_BASE_URL"); v != "" {
+		if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			bad("PUBLIC_BASE_URL", "must be an http or https URL")
+		} else {
+			cfg.PublicBaseURL = v
+		}
+	}
+	if v := getenv("GOOGLE_ISSUER"); v != "" {
+		if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			bad("GOOGLE_ISSUER", "must be an http or https URL")
+		} else {
+			cfg.GoogleIssuer = v
+		}
+	}
+	cfg.GoogleClientID = getenv("GOOGLE_CLIENT_ID")
+	cfg.GoogleClientSecret = getenv("GOOGLE_CLIENT_SECRET")
+	if v := strings.TrimSpace(getenv("JWT_SIGNING_KEY")); v == "" {
+		bad("JWT_SIGNING_KEY", "is required")
+	} else if key, ok := decodeBase64Key(v); !ok {
+		bad("JWT_SIGNING_KEY", "must be base64 (standard or URL alphabet)")
+	} else if len(key) < minSigningKeyLen {
+		bad("JWT_SIGNING_KEY", "must decode to at least 32 bytes")
+	} else {
+		cfg.JWTSigningKey = key
+	}
+
+	if len(errs) > 0 {
+		return Config{}, errors.Join(errs...)
+	}
+	return cfg, nil
+}
+
+// validRedirect accepts an app redirect (a custom scheme such as notes://auth/callback) or an https
+// URL; plain http only for a loopback host. Wildcards, fragments and user info are refused.
+func validRedirect(entry string) bool {
+	if strings.Contains(entry, "*") {
+		return false
+	}
+	u, err := url.Parse(entry)
+	if err != nil || u.Scheme == "" || u.Fragment != "" || u.User != nil || u.Opaque != "" {
+		return false
+	}
+	switch u.Scheme {
+	case "javascript", "data", "file", "vbscript":
+		return false
+	case "https":
+		return u.Host != ""
+	case "http":
+		host := u.Hostname()
+		return host == "localhost" || host == "127.0.0.1" || host == "::1"
+	}
+	return u.Host != "" || u.Path != "" // a custom scheme such as notes://auth/callback
+}
+
+func splitList(value string) []string {
+	var out []string
+	for _, part := range strings.Split(value, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+// LogValue lets a Config be logged without leaking secrets.
+func (c Config) LogValue() slog.Value {
+	return slog.GroupValue(
+		slog.String("addr", c.Addr),
+		slog.Bool("migrate_on_start", c.MigrateOnStart),
+		slog.String("log_level", c.LogLevel.String()),
+		slog.Int("cors_origins", len(c.CORSAllowedOrigins)),
+		slog.Int("oauth_redirects", len(c.OAuthAllowedRedirects)),
+		slog.Bool("google_configured", c.GoogleClientID != "" && c.GoogleClientSecret != ""),
+		slog.String("min_app_version", c.MinAppVersion),
+		slog.Duration("purge_interval", c.PurgeInterval),
+		slog.Int("trusted_proxies", len(c.TrustedProxies)),
+	)
+}
+
+// String keeps fmt (%v, %+v, %s) from printing secrets.
+func (c Config) String() string { return c.LogValue().String() }
+
+// GoString keeps %#v from printing secrets.
+func (c Config) GoString() string { return c.LogValue().String() }
+
+// minSigningKeyLen is the shortest accepted JWT signing key, in bytes after decoding.
+const minSigningKeyLen = 32
+
+// decodeBase64Key accepts the standard or URL-safe alphabet, with or without padding.
+func decodeBase64Key(value string) ([]byte, bool) {
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		if key, err := enc.DecodeString(value); err == nil {
+			return key, true
+		}
+	}
+	return nil, false
+}

@@ -1,0 +1,19 @@
+node_modules/
+dist/
+build/
+.expo/
+.turbo/
+coverage/
+*.log
+
+# Secrets: never commit real env files. Only .env.example is allowed.
+.env
+.env.*
+!.env.example
+
+# Android / local tooling
+android/
+ios/
+*.keystore
+*.jks
+local.properties

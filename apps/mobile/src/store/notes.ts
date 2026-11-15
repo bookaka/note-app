@@ -1,0 +1,273 @@
+/**
+ * Note metadata: create, change, move, tag, list, delete, restore and purge. Each change writes its
+ * outbox row in the same transaction. Lists show live notes only, newest change first.
+ */
+import { RESTORE_WINDOW_MS, type StoreContext } from "./context";
+import { liveFolder } from "./folders";
+import { recordOutbox } from "./outbox";
+import { indexNote } from "./search-index";
+import { cleanTags, cleanTitle, compareNames } from "./text";
+
+export class NoteNotFoundError extends Error {
+  constructor() {
+    super("note not found");
+    this.name = "NoteNotFoundError";
+  }
+}
+
+export interface Note {
+  id: string;
+  folderId: string | null;
+  title: string;
+  tags: string[];
+  version: number;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+  purgeAfter: number | null;
+}
+
+export type Place =
+  { kind: "all" } | { kind: "folder"; id: string | null } | { kind: "tag"; tag: string };
+
+export interface NoteRow extends Note {
+  /** The first 120 characters of the body text. */
+  snippet: string;
+}
+
+interface NoteDbRow {
+  id: string;
+  folder_id: string | null;
+  title: string;
+  tags: string;
+  version: number;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+  purge_after: number | null;
+  deleted_with: string | null;
+  snippet?: string | null;
+}
+
+function toNote(r: NoteDbRow): Note {
+  return {
+    id: r.id,
+    folderId: r.folder_id,
+    title: r.title,
+    tags: JSON.parse(r.tags) as string[],
+    version: r.version,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    deletedAt: r.deleted_at,
+    purgeAfter: r.purge_after,
+  };
+}
+
+function row(ctx: StoreContext, id: string): NoteDbRow | undefined {
+  return ctx.db.get<NoteDbRow>("SELECT * FROM notes WHERE id = ? AND space = ?", id, ctx.space);
+}
+
+function liveRow(ctx: StoreContext, id: string): NoteDbRow {
+  const n = row(ctx, id);
+  if (!n || n.deleted_at !== null) throw new NoteNotFoundError();
+  return n;
+}
+
+export function getNote(ctx: StoreContext, id: string): Note | undefined {
+  const n = row(ctx, id);
+  return n ? toNote(n) : undefined;
+}
+
+export function createNote(
+  ctx: StoreContext,
+  init: { folderId?: string | null; title?: string; tags?: string[] },
+): Note {
+  const title = cleanTitle(init.title ?? "");
+  const tags = cleanTags(init.tags ?? []);
+  const folderId = init.folderId ?? null;
+  return ctx.db.tx(() => {
+    if (folderId !== null) liveFolder(ctx, folderId);
+    const id = ctx.newId();
+    const t = ctx.now();
+    ctx.db.run(
+      `INSERT INTO notes (id, space, folder_id, title, tags, version, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
+      id,
+      ctx.space,
+      folderId,
+      title,
+      JSON.stringify(tags),
+      t,
+      t,
+    );
+    recordOutbox(ctx, "note", id, "create", { id, folderId, title, tags });
+    indexNote(ctx, id);
+    return toNote(row(ctx, id) as NoteDbRow);
+  });
+}
+
+export function updateNote(
+  ctx: StoreContext,
+  id: string,
+  patch: { title?: string; tags?: string[] },
+): Note {
+  const title = patch.title === undefined ? undefined : cleanTitle(patch.title);
+  const tags = patch.tags === undefined ? undefined : cleanTags(patch.tags);
+  return ctx.db.tx(() => {
+    liveRow(ctx, id);
+    ctx.db.run(
+      `UPDATE notes SET title = coalesce(?, title), tags = coalesce(?, tags), updated_at = ? WHERE id = ?`,
+      title ?? null,
+      tags === undefined ? null : JSON.stringify(tags),
+      ctx.now(),
+      id,
+    );
+    recordOutbox(ctx, "note", id, "update", { title, tags });
+    indexNote(ctx, id);
+    return toNote(row(ctx, id) as NoteDbRow);
+  });
+}
+
+export function moveNote(ctx: StoreContext, id: string, folderId: string | null): Note {
+  return ctx.db.tx(() => {
+    liveRow(ctx, id);
+    if (folderId !== null) liveFolder(ctx, folderId);
+    ctx.db.run(
+      "UPDATE notes SET folder_id = ?, updated_at = ? WHERE id = ?",
+      folderId,
+      ctx.now(),
+      id,
+    );
+    recordOutbox(ctx, "note", id, "move", { folderId });
+    return toNote(row(ctx, id) as NoteDbRow);
+  });
+}
+
+const LIST_SELECT = `SELECT n.*, substr(coalesce(t.text, ''), 1, 120) AS snippet
+  FROM notes n LEFT JOIN note_text t ON t.note_id = n.id`;
+
+function toRow(r: NoteDbRow): NoteRow {
+  return { ...toNote(r), snippet: r.snippet ?? "" };
+}
+
+export function listNotes(ctx: StoreContext, place: Place): NoteRow[] {
+  const base = `${LIST_SELECT} WHERE n.space = ? AND n.deleted_at IS NULL`;
+  const order = " ORDER BY n.updated_at DESC, n.id";
+  let rows: NoteDbRow[];
+  if (place.kind === "all") {
+    rows = ctx.db.all<NoteDbRow>(base + order, ctx.space);
+  } else if (place.kind === "folder") {
+    rows =
+      place.id === null
+        ? ctx.db.all<NoteDbRow>(`${base} AND n.folder_id IS NULL${order}`, ctx.space)
+        : ctx.db.all<NoteDbRow>(`${base} AND n.folder_id = ?${order}`, ctx.space, place.id);
+  } else {
+    const tag = place.tag.normalize("NFC").trim().toLowerCase();
+    rows = ctx.db.all<NoteDbRow>(
+      `${base} AND EXISTS (SELECT 1 FROM json_each(n.tags) WHERE value = ?)${order}`,
+      ctx.space,
+      tag,
+    );
+  }
+  return rows.map(toRow);
+}
+
+/** The rows of these notes, in the given order (missing ids are skipped). */
+export function getNoteRows(ctx: StoreContext, ids: string[]): NoteRow[] {
+  if (ids.length === 0) return [];
+  const rows = ctx.db.all<NoteDbRow>(
+    `${LIST_SELECT} WHERE n.id IN (${ids.map(() => "?").join(", ")})`,
+    ...ids,
+  );
+  const byId = new Map(rows.map((r) => [r.id, toRow(r)]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+export function listTags(ctx: StoreContext): { tag: string; count: number }[] {
+  return ctx.db
+    .all<{ tag: string; count: number }>(
+      `SELECT j.value AS tag, count(*) AS count FROM notes n, json_each(n.tags) j
+       WHERE n.space = ? AND n.deleted_at IS NULL GROUP BY j.value`,
+      ctx.space,
+    )
+    .sort((a, b) => compareNames(a.tag, b.tag));
+}
+
+export function deleteNote(ctx: StoreContext, id: string): void {
+  ctx.db.tx(() => {
+    const n = row(ctx, id);
+    if (!n) throw new NoteNotFoundError();
+    if (n.deleted_at !== null) return;
+    const t = ctx.now();
+    ctx.db.run(
+      `UPDATE notes SET deleted_at = ?, purge_after = ?, deleted_with = NULL, updated_at = ? WHERE id = ?`,
+      t,
+      t + RESTORE_WINDOW_MS,
+      t,
+      id,
+    );
+    recordOutbox(ctx, "note", id, "delete", {});
+  });
+}
+
+/** Brings a binned note back; to the top level when its folder is gone or binned. */
+export function restoreNote(ctx: StoreContext, id: string): { note: Note; movedToTop: boolean } {
+  return ctx.db.tx(() => {
+    const n = row(ctx, id);
+    if (!n) throw new NoteNotFoundError();
+    if (n.deleted_at === null) return { note: toNote(n), movedToTop: false };
+    let folderId = n.folder_id;
+    let movedToTop = false;
+    if (folderId !== null) {
+      const f = ctx.db.get<{ deleted_at: number | null }>(
+        "SELECT deleted_at FROM folders WHERE id = ?",
+        folderId,
+      );
+      if (!f || f.deleted_at !== null) {
+        folderId = null;
+        movedToTop = true;
+      }
+    }
+    ctx.db.run(
+      `UPDATE notes SET deleted_at = NULL, purge_after = NULL, deleted_with = NULL, folder_id = ?, updated_at = ?
+       WHERE id = ?`,
+      folderId,
+      ctx.now(),
+      id,
+    );
+    recordOutbox(ctx, "note", id, "restore", movedToTop ? { folderId: null } : {});
+    return { note: toNote(row(ctx, id) as NoteDbRow), movedToTop };
+  });
+}
+
+/** Deletes the note for good (its body and text go with it). */
+export function purgeNote(ctx: StoreContext, id: string): void {
+  ctx.db.tx(() => {
+    if (!row(ctx, id)) throw new NoteNotFoundError();
+    ctx.db.run("DELETE FROM search WHERE note_id = ?", id);
+    ctx.db.run("DELETE FROM notes WHERE id = ?", id);
+    recordOutbox(ctx, "note", id, "purge", {});
+  });
+}
+
+/**
+ * Removes a note that has no title and no body text (a ＋ that was never used). A note that was never
+ * synced also takes its outbox rows with it, so the server never hears of it. A note in the trash
+ * stays there.
+ */
+export function discardIfEmpty(ctx: StoreContext, id: string): boolean {
+  return ctx.db.tx(() => {
+    const n = row(ctx, id);
+    if (!n || n.deleted_at !== null || n.title.trim() !== "") return false;
+    const text = ctx.db.get<{ text: string }>("SELECT text FROM note_text WHERE note_id = ?", id);
+    if (text && text.text.trim() !== "") return false;
+    ctx.db.run("DELETE FROM search WHERE note_id = ?", id);
+    ctx.db.run("DELETE FROM notes WHERE id = ?", id);
+    if (n.version === 0) {
+      ctx.db.run("DELETE FROM outbox WHERE entity = 'note' AND entity_id = ?", id);
+    } else {
+      recordOutbox(ctx, "note", id, "purge", {});
+    }
+    return true;
+  });
+}

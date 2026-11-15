@@ -1,0 +1,154 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import WebSocket from "ws";
+import * as Y from "yjs";
+import { parseServerMessage } from "@note/shared";
+import { createDevServer, type DevServer } from "../src/index";
+
+const toBase64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
+const fromBase64 = (text: string) => new Uint8Array(Buffer.from(text, "base64"));
+
+/** Minimal test client: connects, syncs, and forwards local edits. */
+class TestClient {
+  readonly doc = new Y.Doc();
+  private socket: WebSocket;
+  readonly ready: Promise<void>;
+
+  constructor(url: string) {
+    this.socket = new WebSocket(url);
+    this.ready = new Promise((resolve, reject) => {
+      this.socket.once("open", () => {
+        this.send({ type: "sv", data: toBase64(Y.encodeStateVector(this.doc)) });
+        resolve();
+      });
+      this.socket.once("error", reject);
+    });
+    this.socket.on("message", (raw) => {
+      const parsed = parseServerMessage(JSON.parse(raw.toString()));
+      if (!parsed.ok) return;
+      if (parsed.message.type === "sv") {
+        const diff = Y.encodeStateAsUpdate(this.doc, fromBase64(parsed.message.data));
+        this.send({ type: "update", data: toBase64(diff) });
+      } else {
+        Y.applyUpdate(this.doc, fromBase64(parsed.message.data), "remote");
+      }
+    });
+    this.doc.on("update", (update: Uint8Array, origin: unknown) => {
+      if (origin !== "remote" && this.socket.readyState === WebSocket.OPEN) {
+        this.send({ type: "update", data: toBase64(update) });
+      }
+    });
+  }
+
+  private send(message: object) {
+    this.socket.send(JSON.stringify(message));
+  }
+
+  text() {
+    return this.doc.getText("t").toString();
+  }
+
+  close() {
+    this.socket.close();
+  }
+}
+
+async function until(check: () => boolean, ms = 3000) {
+  const start = Date.now();
+  while (!check()) {
+    if (Date.now() - start > ms) throw new Error("timed out waiting for condition");
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+
+let server: DevServer;
+const clients: TestClient[] = [];
+
+beforeEach(async () => {
+  server = await createDevServer({ port: 0, host: "127.0.0.1" });
+});
+
+afterEach(async () => {
+  for (const c of clients.splice(0)) c.close();
+  await server.close();
+});
+
+const connect = async (note = "n1") => {
+  const client = new TestClient(`ws://127.0.0.1:${server.port}/doc/${note}`);
+  clients.push(client);
+  await client.ready;
+  return client;
+};
+
+describe("dev sync server, two clients online", () => {
+  it("converges when both type in the same paragraph at the same time (FR3.AC1)", async () => {
+    const a = await connect();
+    const b = await connect();
+    a.doc.getText("t").insert(0, "Hello ");
+    b.doc.getText("t").insert(0, "world");
+    await until(
+      () => a.text() === b.text() && a.text().includes("Hello") && a.text().includes("world"),
+    );
+    expect(a.text()).toBe(b.text());
+    expect(a.text()).toContain("Hello ");
+    expect(a.text()).toContain("world");
+  });
+
+  it("gives a late joiner the existing text", async () => {
+    const a = await connect();
+    a.doc.getText("t").insert(0, "existing");
+    await new Promise((r) => setTimeout(r, 100));
+    const b = await connect();
+    await until(() => b.text() === "existing");
+    expect(b.text()).toBe("existing");
+  });
+
+  it("keeps notes separate", async () => {
+    const a = await connect("one");
+    const b = await connect("two");
+    a.doc.getText("t").insert(0, "only in one");
+    await new Promise((r) => setTimeout(r, 150));
+    expect(b.text()).toBe("");
+  });
+
+  it("keeps serving when a client sends a message over the size limit", async () => {
+    await server.close();
+    server = await createDevServer({ port: 0, host: "127.0.0.1", maxMessageBytes: 1024 });
+    const a = await connect();
+    const big = new WebSocket(`ws://127.0.0.1:${server.port}/doc/n1`);
+    await new Promise((resolve) => big.once("open", resolve));
+    big.on("error", () => undefined); // the client side may see the close; not what is tested
+    big.send("x".repeat(5000));
+    await new Promise((resolve) => big.once("close", resolve));
+    const b = await connect();
+    a.doc.getText("t").insert(0, "after the oversized message");
+    await until(() => b.text() === "after the oversized message");
+    expect(b.text()).toBe("after the oversized message");
+  });
+
+  it("merges edits at different offsets of one existing paragraph exactly (FR3.AC1)", async () => {
+    const a = await connect();
+    a.doc.getText("t").insert(0, "The quick fox jumps");
+    const b = await connect();
+    await until(() => b.text() === "The quick fox jumps");
+    a.doc.getText("t").insert("The quick".length, " brown"); // "The quick brown fox jumps"
+    b.doc.getText("t").insert("The quick fox".length, " high"); // "The quick fox high jumps"
+    await until(
+      () => a.text() === b.text() && a.text().includes("brown") && a.text().includes("high"),
+    );
+    expect(a.text()).toBe("The quick brown fox high jumps");
+    expect(b.text()).toBe("The quick brown fox high jumps");
+  });
+
+  it("survives a malformed message and keeps serving", async () => {
+    const a = await connect();
+    const raw = new WebSocket(`ws://127.0.0.1:${server.port}/doc/n1`);
+    await new Promise((resolve) => raw.once("open", resolve));
+    raw.send("this is not json");
+    raw.send(JSON.stringify({ type: "update", data: "not base64!!" }));
+    raw.close();
+    const b = await connect();
+    a.doc.getText("t").insert(0, "still works");
+    await until(() => b.text() === "still works");
+    expect(b.text()).toBe("still works");
+  });
+});

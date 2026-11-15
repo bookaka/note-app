@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+.expo
+android
+ios
+docs
+pnpm-lock.yaml
+apps/mobile/src/editor-html.generated.ts
+apps/api/internal/yjs/testdata
+packages/shared/src/api.generated.ts

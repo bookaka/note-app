@@ -1,0 +1,21 @@
+# TLS-terminating proxy for the local "tls" compose profile (task T31). Caddy's own local CA signs
+# the certificate; nothing is exposed beyond 127.0.0.1. Production hosting is chosen in P3b.
+{
+	admin off
+	local_certs
+	skip_install_trust
+	# Our own redirect below names the port; the automatic one would drop it.
+	auto_https disable_redirects
+	http_port 8081
+	https_port 8443
+}
+
+localhost:8443 {
+	tls internal
+	reverse_proxy api-tls:8080
+}
+
+# Plain HTTP is never served: every request is redirected to HTTPS.
+http://:8081 {
+	redir https://localhost:8443{uri} permanent
+}
