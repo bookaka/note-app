@@ -14,15 +14,53 @@ export const MAX_INSERT_TEXT_CHARS = 10_000;
 /** Largest image uri a command may carry. */
 export const MAX_URI_CHARS = 2048;
 
+/** Longest file name shown on a file chip. */
+export const MAX_FILE_LABEL_CHARS = 300;
+
 export type InsertCommand =
-  { name: "insertText"; text: string } | { name: "insertImage"; uri: string };
+  | { name: "insertText"; text: string }
+  | { name: "insertImage"; uri: string }
+  // P6: a file chip, a link to att:<id> showing the label.
+  | { name: "insertFile"; id: string; label: string };
 
 export type BridgeMessage =
   | { type: "ready" }
   | { type: "init"; state: string }
   | { type: "update"; update: string }
   | { type: "command"; command: InsertCommand }
-  | { type: "metrics"; loadMs?: number; docChars?: number };
+  | { type: "metrics"; loadMs?: number; docChars?: number }
+  // P6 attachments. Web view -> app: show the image att:<id> / open the file att:<id>.
+  | { type: "needAsset"; id: string }
+  | { type: "openAsset"; id: string }
+  // App -> web view: the image to show for att:<id> (a data: URI of an image), "" if unavailable.
+  | { type: "asset"; id: string; uri: string }
+  // P11 live cursors. Web view -> app: this editor's selection (JSON of two Yjs relative
+  // positions), null when the editor lost focus. App -> web view: the other people's cursors.
+  | { type: "cursor"; cursor: string | null }
+  | { type: "cursors"; cursors: RemoteCursor[] };
+
+/** Another person's cursor shown in the editor (P11). */
+export interface RemoteCursor {
+  id: string;
+  name: string;
+  color: string;
+  cursor: string;
+}
+
+/** Longest cursor JSON accepted (two relative positions are ~150 characters). */
+export const MAX_CURSOR_CHARS = 400;
+const MAX_CURSORS = 20;
+const COLOR = /^#[0-9a-f]{6}$/i;
+
+const ATTACHMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The attachment id of an `att:<id>` reference, or null. */
+export function attachmentRef(uri: string): string | null {
+  const m = /^att:([0-9a-f-]{36})$/.exec(uri);
+  return m && ATTACHMENT_ID.test(m[1]!) ? m[1]! : null;
+}
+
+const IMAGE_DATA_URI = /^data:image\/(jpeg|png|gif|webp);base64,[A-Za-z0-9+/]*={0,2}$/;
 
 /** Messages between a client and the dev sync server. */
 export type ServerMessage =
@@ -62,6 +100,13 @@ function parseCommand(value: unknown): InsertCommand | string {
     if (value.uri.length > MAX_URI_CHARS) return "insertImage uri is too long";
     return { name: "insertImage", uri: value.uri };
   }
+  if (value.name === "insertFile") {
+    if (typeof value.id !== "string" || !ATTACHMENT_ID.test(value.id))
+      return "insertFile needs an attachment id";
+    if (typeof value.label !== "string" || value.label.length > MAX_FILE_LABEL_CHARS)
+      return "insertFile needs a label";
+    return { name: "insertFile", id: value.id, label: value.label };
+  }
   return "unknown command";
 }
 
@@ -93,6 +138,49 @@ export function parseBridgeMessage(raw: unknown): ParseResult<BridgeMessage> {
       if (typeof loadMs === "number") message.loadMs = loadMs;
       if (typeof docChars === "number") message.docChars = docChars;
       return { ok: true, message };
+    }
+    case "needAsset":
+    case "openAsset":
+      if (typeof raw.id !== "string" || !ATTACHMENT_ID.test(raw.id))
+        return fail(`${raw.type} needs an attachment id`);
+      return { ok: true, message: { type: raw.type, id: raw.id } };
+    case "asset":
+      if (typeof raw.id !== "string" || !ATTACHMENT_ID.test(raw.id))
+        return fail("asset needs an attachment id");
+      if (
+        typeof raw.uri !== "string" ||
+        raw.uri.length > MAX_PAYLOAD_CHARS ||
+        (raw.uri !== "" && !IMAGE_DATA_URI.test(raw.uri))
+      )
+        return fail("asset needs an image data URI or an empty string");
+      return { ok: true, message: { type: "asset", id: raw.id, uri: raw.uri } };
+    case "cursor":
+      if (
+        raw.cursor !== null &&
+        (typeof raw.cursor !== "string" || raw.cursor.length > MAX_CURSOR_CHARS)
+      )
+        return fail("cursor needs a short string or null");
+      return { ok: true, message: { type: "cursor", cursor: raw.cursor } };
+    case "cursors": {
+      if (!Array.isArray(raw.cursors) || raw.cursors.length > MAX_CURSORS)
+        return fail("cursors needs a short list");
+      const cursors: RemoteCursor[] = [];
+      for (const c of raw.cursors as unknown[]) {
+        if (
+          !isRecord(c) ||
+          typeof c.id !== "string" ||
+          c.id.length > 64 ||
+          typeof c.name !== "string" ||
+          c.name.length > 254 ||
+          typeof c.color !== "string" ||
+          !COLOR.test(c.color) ||
+          typeof c.cursor !== "string" ||
+          c.cursor.length > MAX_CURSOR_CHARS
+        )
+          return fail("a cursor is malformed");
+        cursors.push({ id: c.id, name: c.name, color: c.color, cursor: c.cursor });
+      }
+      return { ok: true, message: { type: "cursors", cursors } };
     }
     default:
       return fail("unknown message type");
