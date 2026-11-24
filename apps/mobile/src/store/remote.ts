@@ -74,16 +74,24 @@ function placeUnder(
 /** Applies the note when the rules allow; true when it did. */
 export function applyRemoteNote(ctx: StoreContext, n: RemoteNote): boolean {
   return ctx.db.tx(() => {
+    const shared = n.access === "shared";
+    // A shared note the owner deleted leaves this device: it never goes to a recipient's trash
+    // (the owner may restore it, and then it comes back through the feed).
+    if (shared && n.deleted_at) {
+      removeNoteHere(ctx, n.id);
+      return true;
+    }
     if (!shouldApply(ctx, "note", n.id, n.version)) return false;
-    const folderId = placeUnder(ctx, "note", n.id, n.folder_id);
+    const folderId = shared ? null : placeUnder(ctx, "note", n.id, n.folder_id);
     ctx.db.run(
       `INSERT INTO notes (id, space, folder_id, title, tags, version, created_at, updated_at,
-                          deleted_at, purge_after, deleted_with)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          deleted_at, purge_after, deleted_with, shared)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET folder_id = excluded.folder_id, title = excluded.title,
          tags = excluded.tags, version = excluded.version, created_at = excluded.created_at,
          updated_at = excluded.updated_at, deleted_at = excluded.deleted_at,
-         purge_after = excluded.purge_after, deleted_with = excluded.deleted_with`,
+         purge_after = excluded.purge_after, deleted_with = excluded.deleted_with,
+         shared = excluded.shared`,
       n.id,
       ctx.space,
       folderId,
@@ -95,6 +103,7 @@ export function applyRemoteNote(ctx: StoreContext, n: RemoteNote): boolean {
       time(n.deleted_at),
       time(n.purge_after),
       n.deleted_with ?? null,
+      shared ? 1 : 0,
     );
     indexNote(ctx, n.id);
     return true;
@@ -142,6 +151,46 @@ export function applyRemoteFolder(ctx: StoreContext, f: RemoteFolder): boolean {
   });
 }
 
+/**
+ * This account lost access to a shared note (revoked, left, or the team it came through ended):
+ * the copy, its body, search row and queued edits leave this device, and a warning says so
+ * (BR6). Notes this account owns are never touched by this.
+ */
+export function removeShared(ctx: StoreContext, id: string, warn = true): boolean {
+  return ctx.db.tx(() => {
+    const local = ctx.db.get<{ space: string; shared: number }>(
+      "SELECT space, shared FROM notes WHERE id = ?",
+      id,
+    );
+    if (!local || local.space !== ctx.space || local.shared !== 1) return false;
+    removeNoteHere(ctx, id);
+    if (!warn) return true; // the user left it on purpose
+    ctx.db.run(
+      "INSERT INTO sync_warnings (space, entity, entity_id, code, at) VALUES (?, 'note', ?, 'share_ended', ?)",
+      ctx.space,
+      id,
+      ctx.now(),
+    );
+    return true;
+  });
+}
+
+/** Removes a note of this space from the device: row, body, text, search row and queued edits. */
+function removeNoteHere(ctx: StoreContext, id: string): void {
+  const local = ctx.db.get<{ space: string }>("SELECT space FROM notes WHERE id = ?", id);
+  if (local && local.space !== ctx.space) return;
+  ctx.db.run(
+    "DELETE FROM outbox WHERE space = ? AND entity = 'note' AND entity_id = ?",
+    ctx.space,
+    id,
+  );
+  ctx.db.run("DELETE FROM remote_parents WHERE entity = 'note' AND id = ?", id);
+  ctx.db.run("DELETE FROM search WHERE note_id = ?", id);
+  ctx.db.run("DELETE FROM doc_queue WHERE note_id = ?", id);
+  ctx.db.run("DELETE FROM attachments WHERE note_id = ?", id);
+  ctx.db.run("DELETE FROM notes WHERE id = ?", id); // bodies and text go with it
+}
+
 /** The server purged it: remove it here too (with its body, text, search row and queued rows). */
 export function removePurged(ctx: StoreContext, entity: Entity, id: string): void {
   ctx.db.tx(() => {
@@ -159,6 +208,7 @@ export function removePurged(ctx: StoreContext, entity: Entity, id: string): voi
     if (entity === "note") {
       ctx.db.run("DELETE FROM search WHERE note_id = ?", id);
       ctx.db.run("DELETE FROM doc_queue WHERE note_id = ?", id);
+      ctx.db.run("DELETE FROM attachments WHERE note_id = ?", id);
       ctx.db.run("DELETE FROM notes WHERE id = ?", id); // bodies and text go with it
       return;
     }

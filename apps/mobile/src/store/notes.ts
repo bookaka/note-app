@@ -25,14 +25,20 @@ export interface Note {
   updatedAt: number;
   deletedAt: number | null;
   purgeAfter: number | null;
+  /** Someone else owns it and shared it with this account: text and title only (P4). */
+  shared: boolean;
 }
 
 export type Place =
   { kind: "all" } | { kind: "folder"; id: string | null } | { kind: "tag"; tag: string };
 
 export interface NoteRow extends Note {
-  /** The first 120 characters of the body text. */
+  /** The first 120 characters of the body text (empty for a locked note, P11). */
   snippet: string;
+  /** Pinned to the top of lists on this device (P11). */
+  pinned: boolean;
+  /** Locked behind the phone's biometrics on this device (P11). */
+  locked: boolean;
 }
 
 interface NoteDbRow {
@@ -46,7 +52,10 @@ interface NoteDbRow {
   deleted_at: number | null;
   purge_after: number | null;
   deleted_with: string | null;
+  shared?: number;
   snippet?: string | null;
+  pinned_at?: number | null;
+  locked?: number | null;
 }
 
 function toNote(r: NoteDbRow): Note {
@@ -60,6 +69,7 @@ function toNote(r: NoteDbRow): Note {
     updatedAt: r.updated_at,
     deletedAt: r.deleted_at,
     purgeAfter: r.purge_after,
+    shared: r.shared === 1,
   };
 }
 
@@ -143,16 +153,25 @@ export function moveNote(ctx: StoreContext, id: string, folderId: string | null)
   });
 }
 
-const LIST_SELECT = `SELECT n.*, substr(coalesce(t.text, ''), 1, 120) AS snippet
-  FROM notes n LEFT JOIN note_text t ON t.note_id = n.id`;
+const LIST_SELECT = `SELECT n.*, substr(coalesce(t.text, ''), 1, 120) AS snippet,
+  pin.pinned_at, p.locked
+  FROM notes n LEFT JOIN note_text t ON t.note_id = n.id LEFT JOIN note_prefs p ON p.note_id = n.id
+  LEFT JOIN pins pin ON pin.note_id = n.id AND pin.space = n.space`;
 
 function toRow(r: NoteDbRow): NoteRow {
-  return { ...toNote(r), snippet: r.snippet ?? "" };
+  const locked = r.locked === 1;
+  return {
+    ...toNote(r),
+    snippet: locked ? "" : (r.snippet ?? ""),
+    pinned: r.pinned_at != null,
+    locked,
+  };
 }
 
 export function listNotes(ctx: StoreContext, place: Place): NoteRow[] {
   const base = `${LIST_SELECT} WHERE n.space = ? AND n.deleted_at IS NULL`;
-  const order = " ORDER BY n.updated_at DESC, n.id";
+  // Pinned notes first (most recently pinned on top), then the newest change first.
+  const order = " ORDER BY pin.pinned_at IS NULL, pin.pinned_at DESC, n.updated_at DESC, n.id";
   let rows: NoteDbRow[];
   if (place.kind === "all") {
     rows = ctx.db.all<NoteDbRow>(base + order, ctx.space);

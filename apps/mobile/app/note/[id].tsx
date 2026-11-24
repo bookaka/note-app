@@ -1,10 +1,12 @@
 /**
  * One note: its title above the P1 rich-text editor (a web view kept in step with the app's Yjs
- * document by DocHost, which saves to the local store). Move, tags and delete are in the ⋯ menu.
+ * document by DocHost, which saves to the local store). Move, tags, share and delete are in the ⋯
+ * menu. A note shared with this account (P4) offers only "Leave this note": its folder, tags and
+ * deletion are the owner's.
  */
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Share, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { WebView } from "react-native-webview";
 import * as Y from "yjs";
 import { FolderPicker } from "../../src/components/folder-picker";
@@ -16,20 +18,68 @@ import { EDITOR_HTML } from "../../src/editor-html.generated";
 import { errorKey } from "../../src/errors";
 import { useStore, useStoreQuery, useT } from "../../src/store/provider";
 import { useSession } from "../../src/sync/provider";
+import type { PresentUser } from "../../src/sync/live";
+import { SharesClient } from "../../src/sync/shares";
+import {
+  FileTooLargeError,
+  imageDataUri,
+  openFile,
+  pickFile,
+  pickImage,
+} from "../../src/attachment-files";
+import { AttachmentTooLargeError } from "../../src/store/attachments";
+import { transcriptToMessage } from "../../src/dictation";
+import { plainText } from "../../src/note-text";
+import { readAloud } from "../../src/voice/expo-voice";
+import { useVoice } from "../../src/voice/use-voice";
+import { useAi } from "../../src/sync/use-ai";
+import { onRestore } from "../../src/versions";
+import { LockGate } from "../../src/components/lock-gate";
+import { CursorBoard } from "../../src/cursors";
+import { onWidgetEdit } from "../../src/widget-actions";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import { canLock, confirmOwner } from "../../src/biometrics";
+import { NameDialog } from "../../src/components/name-dialog";
+import { exportFileName, toHtml, toMarkdown } from "../../src/export";
+import { stateOf } from "../../src/templates";
 
 const TITLE_DEBOUNCE_MS = 400;
 
+/** The note behind its lock (P11): a note locked on this phone opens after the owner confirms. */
 export default function NoteScreen() {
-  const { id, new: isNew } = useLocalSearchParams<{ id: string; new?: string }>();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <LockGate noteId={id}>
+      <NoteEditorScreen />
+    </LockGate>
+  );
+}
+
+function NoteEditorScreen() {
+  const {
+    id,
+    new: isNew,
+    read,
+  } = useLocalSearchParams<{ id: string; new?: string; read?: string }>();
   const store = useStore();
-  const { t } = useT();
+  const { t, lang } = useT();
   const navigation = useNavigation();
+  // P7: dictation into the editor, and reading the note aloud.
+  const voice = useVoice();
+  const ai = useAi();
+  const [reading, setReading] = useState<(() => void) | null>(null);
   const note = useStoreQuery((s) => s.getNote(id));
+  const pinned = useStoreQuery((s) => s.isPinnedToWidget(id));
   const folderName = useStoreQuery((s) =>
     note?.folderId ? s.getFolder(note.folderId)?.name : undefined,
   );
   const [title, setTitle] = useState(note?.title ?? "");
-  const [panel, setPanel] = useState<"menu" | "move" | "tags" | null>(null);
+  const [panel, setPanel] = useState<"menu" | "move" | "tags" | "template" | null>(null);
+  const prefs = useStoreQuery((s) => s.notePrefs(id));
+  // P5: the other people who have this note open right now.
+  const [present, setPresent] = useState<PresentUser[]>([]);
 
   // The editor: web view <-> DocHost <-> local store.
   const webView = useRef<WebView<unknown>>(null);
@@ -37,7 +87,16 @@ export default function NoteScreen() {
     () => new EditorBridge({ inject: (script) => webView.current?.injectJavaScript(script) }),
     [],
   );
-  const { state: sessionState, followNote, sendBodies } = useSession();
+  const {
+    state: sessionState,
+    followNote,
+    sendBodies,
+    sendCursor,
+    api,
+    session,
+    attachments,
+    syncNow,
+  } = useSession();
   const host = useMemo(
     () =>
       new DocHost({
@@ -91,27 +150,122 @@ export default function NoteScreen() {
     if (sessionState !== "signed_in") return;
     let stop: (() => void) | null = null;
     let cancelled = false;
+    // P11: the other people's cursors, shown in the editor; this editor's cursor goes out.
+    const board = new CursorBoard();
+    const showCursors = () => bridge.send({ type: "cursors", cursors: board.list() });
+    const offCursor = bridge.onMessage((m) => {
+      if (m.type === "cursor") sendCursor(id, m.cursor);
+    });
+    const expiry = setInterval(() => {
+      if (board.expire(Date.now())) showCursors();
+    }, 15_000);
     void (started.current ?? Promise.resolve()).then(() => {
       if (cancelled) return;
-      stop = followNote(id, Y.encodeStateVector(host.doc), (update) => host.applyRemote(update));
+      stop = followNote(id, Y.encodeStateVector(host.doc), (update) => host.applyRemote(update), {
+        onPresence: (users) => {
+          setPresent(users);
+          if (board.keepPresent(new Set(users.map((u) => u.userId)))) showCursors();
+        },
+        onCursor: (c) => {
+          if (board.put(c, Date.now())) showCursors();
+        },
+        stateVector: () => Y.encodeStateVector(host.doc),
+      });
       sendBodies(id);
     });
     return () => {
       cancelled = true;
+      offCursor();
+      clearInterval(expiry);
+      sendCursor(id, null);
       stop?.();
+      setPresent([]);
     };
-  }, [sessionState, id, host, followNote, sendBodies]);
+  }, [sessionState, id, host, bridge, followNote, sendBodies, sendCursor]);
+
+  // P7: what was said goes into the editor at the cursor, as typed text.
+  const dictate = () =>
+    voice.listen((text) => {
+      const message = transcriptToMessage(text);
+      if (message) bridge.send(message);
+    });
+
+  const startReading = () => {
+    const text = [note?.title ?? "", plainText(host.doc)].filter((s) => s.trim()).join(". ");
+    if (!text) return;
+    const stop = readAloud(text, lang, () => setReading(null));
+    setReading(() => stop);
+  };
+  // Opened by the voice command "read note …": read once the body is loaded.
+  const readOnOpen = useRef(read === "1");
+  useEffect(() => {
+    if (!readOnOpen.current) return;
+    const timer = setTimeout(() => {
+      readOnOpen.current = false;
+      startReading();
+    }, 800);
+    return () => clearTimeout(timer);
+  });
+  // Leaving the note stops reading.
+  useEffect(() => () => reading?.(), [reading]);
+
+  // P11: the "Recent" list remembers notes opened on this device.
+  useEffect(() => {
+    if (store.getNote(id)?.deletedAt === null) store.markOpened(id);
+  }, [id, store]);
+
+  // P12: a to-do checked on the home-screen widget while this note is open shows at once.
+  useEffect(
+    () =>
+      onWidgetEdit((noteId, update) => {
+        if (noteId === id) host.applyStored(update);
+      }),
+    [id, host],
+  );
+
+  // P10: a version picked in the history screen replaces the text here, as one local edit.
+  useEffect(() => onRestore(id, (state) => host.restore(state)), [id, host]);
+
+  // P6: the editor asks for the images it shows and for files to open (att:<id>).
+  useEffect(
+    () =>
+      bridge.onMessage((m) => {
+        if (m.type === "needAsset") {
+          void attachments
+            .localFile(id, m.id, { kind: "image", name: "" })
+            .then((a) => (a.localUri ? imageDataUri(a.localUri) : ""))
+            .catch(() => "")
+            .then((uri) => bridge.send({ type: "asset", id: m.id, uri }));
+        } else if (m.type === "openAsset") {
+          void attachments
+            .localFile(id, m.id, { kind: "file", name: "" })
+            .then((a) => (a.localUri ? openFile(a.localUri) : undefined))
+            .catch(() => Alert.alert(t("attachmentUnavailable")));
+        }
+      }),
+    [bridge, attachments, id, t],
+  );
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: folderName ?? "",
+      title: note?.shared ? t("sharedWithYou") : (folderName ?? ""),
       headerRight: () => (
-        <Pressable onPress={() => setPanel("menu")} hitSlop={10} accessibilityLabel="⋯">
-          <Text style={styles.more}>⋯</Text>
-        </Pressable>
+        <View style={styles.header}>
+          <Pressable
+            onPress={() => (voice.listening ? voice.stop() : dictate())}
+            hitSlop={10}
+            accessibilityLabel={t("dictate")}
+            accessibilityState={{ busy: voice.listening }}
+          >
+            <Text style={[styles.more, voice.listening && styles.live]}>🎤</Text>
+          </Pressable>
+          <Pressable onPress={() => setPanel("menu")} hitSlop={10} accessibilityLabel="⋯">
+            <Text style={styles.more}>⋯</Text>
+          </Pressable>
+        </View>
       ),
     });
-  }, [navigation, folderName]);
+  });
 
   if (!note) return null;
 
@@ -126,6 +280,145 @@ export default function NoteScreen() {
       }
     });
   };
+
+  const leave = () =>
+    Alert.alert(t("confirmLeaveNote"), undefined, [
+      { text: t("cancel"), style: "cancel" },
+      {
+        text: t("leaveNote"),
+        style: "destructive",
+        onPress: () =>
+          void new SharesClient(api).remove(id, session.userId ?? "").then(
+            () => {
+              store.removeShared(id, false);
+              router.back();
+            },
+            (e: unknown) => Alert.alert(t(errorKey(e))),
+          ),
+      },
+    ]);
+
+  // P6: keep the picked image or file, put a reference to it in the text, and sync.
+  const attach = (kind: "image" | "file") => {
+    const attachmentId = globalThis.crypto.randomUUID();
+    void (kind === "image" ? pickImage(attachmentId) : pickFile(attachmentId))
+      .then((picked) => {
+        if (!picked) return;
+        store.addAttachment({ ...picked, id: attachmentId, noteId: id });
+        bridge.send({
+          type: "command",
+          command:
+            picked.kind === "image"
+              ? { name: "insertImage", uri: `att:${attachmentId}` }
+              : {
+                  name: "insertFile",
+                  id: attachmentId,
+                  label: `${picked.name} (${sizeLabel(picked.size)})`,
+                },
+        });
+        void syncNow().catch(() => undefined);
+      })
+      .catch((e: unknown) =>
+        Alert.alert(
+          t(
+            e instanceof FileTooLargeError || e instanceof AttachmentTooLargeError
+              ? "attachmentTooLarge"
+              : errorKey(e),
+          ),
+        ),
+      );
+  };
+  // P8: a summary of this note by the AI service (plain text in a dialog).
+  const summarize = () => {
+    if ((note?.version ?? 0) === 0) {
+      Alert.alert(t("aiNeedsSync"));
+      return;
+    }
+    void ai
+      .run(() => ai.client.summary(id))
+      .then((answer) => {
+        if (answer)
+          Alert.alert(
+            t("aiSummary"),
+            answer.truncated ? `${answer.answer}\n\n${t("aiTruncated")}` : answer.answer,
+          );
+      });
+  };
+  const voiceActions = reading
+    ? [{ label: t("stopReading"), onPress: () => reading() }]
+    : [{ label: t("readAloud"), onPress: startReading }];
+  const historyActions =
+    sessionState === "signed_in" && (note?.version ?? 0) > 0
+      ? [
+          { label: t("comments"), onPress: () => router.push(`/note/comments/${id}`) },
+          { label: t("versionHistory"), onPress: () => router.push(`/note/history/${id}`) },
+        ]
+      : [];
+  // P11: lock on this phone (asks the phone's own lock first, both ways).
+  const toggleLock = async () => {
+    if (!prefs.locked && !(await canLock())) {
+      Alert.alert(t("lockUnavailable"));
+      return;
+    }
+    if (await confirmOwner(prefs.locked ? t("unlockNote") : t("lockNote"), t("cancel"))) {
+      store.setLocked(id, !prefs.locked);
+    }
+  };
+  // P11: share the text (Zalo, Messenger, mail…) or a PDF through the phone's share sheet.
+  const shareText = () => {
+    const md = toMarkdown(host.doc, note?.title ?? "");
+    void Share.share({ message: md, title: note?.title || t("untitled") }).catch(() => undefined);
+  };
+  const sharePdf = async () => {
+    try {
+      const html = toHtml(host.doc, note?.title ?? "");
+      const printed = await Print.printToFileAsync({ html });
+      const target = `${FileSystem.cacheDirectory ?? ""}${exportFileName(note?.title ?? "", "note")}.pdf`;
+      await FileSystem.deleteAsync(target, { idempotent: true });
+      await FileSystem.moveAsync({ from: printed.uri, to: target });
+      await Sharing.shareAsync(target, { mimeType: "application/pdf", UTI: "com.adobe.pdf" });
+    } catch {
+      Alert.alert(t("somethingWentWrong"));
+    }
+  };
+  const deviceActions = [
+    {
+      label: prefs.pinned ? t("unpinNote") : t("pinNote"),
+      onPress: () => store.setPinned(id, !prefs.pinned),
+    },
+    { label: t("shareText"), onPress: shareText },
+    { label: t("sharePdf"), onPress: () => void sharePdf() },
+    {
+      label: prefs.locked ? t("unlockNoteAction") : t("lockNoteAction"),
+      onPress: () => void toggleLock(),
+    },
+    { label: t("saveAsTemplate"), onPress: () => setPanel("template") },
+    { label: t("remindMe"), onPress: () => router.push(`/note/remind/${id}`) },
+    {
+      label: pinned ? t("hideFromWidget") : t("showOnWidget"),
+      onPress: () => store.pinToWidget(id, !pinned),
+    },
+  ];
+  const attachActions = [
+    ...deviceActions,
+    ...historyActions,
+    ...voiceActions,
+    { label: t("aiSummary"), onPress: summarize },
+    { label: t("addImage"), onPress: () => attach("image") },
+    { label: t("attachFile"), onPress: () => attach("file") },
+  ];
+
+  const actions = note.shared
+    ? [...attachActions, { label: t("leaveNote"), onPress: leave, destructive: true }]
+    : [
+        ...attachActions,
+        { label: t("moveTo"), onPress: () => setPanel("move") },
+        { label: t("editTags"), onPress: () => setPanel("tags") },
+        ...(sessionState === "signed_in"
+          ? [{ label: t("share"), onPress: () => router.push(`/note/share/${id}`) }]
+          : []),
+        { label: t("delete"), onPress: remove, destructive: true },
+      ];
 
   return (
     <View style={styles.screen}>
@@ -142,8 +435,18 @@ export default function NoteScreen() {
         autoFocus={isNew === "1"}
         returnKeyType="next"
       />
+      {voice.listening && (
+        <Text style={styles.listening} numberOfLines={2} accessibilityLiveRegion="polite">
+          {voice.heard || t("listening")}
+        </Text>
+      )}
+      {others(present, session.userId).length > 0 && (
+        <Text style={styles.presence} numberOfLines={1} accessibilityLiveRegion="polite">
+          {t("alsoHere", { names: others(present, session.userId).join(", ") })}
+        </Text>
+      )}
       {note.tags.length > 0 && (
-        <Pressable onPress={() => setPanel("tags")}>
+        <Pressable onPress={() => setPanel("tags")} disabled={note.shared}>
           <Text style={styles.tags} numberOfLines={1}>
             {note.tags.map((tag) => `#${tag}`).join("  ")}
           </Text>
@@ -164,11 +467,7 @@ export default function NoteScreen() {
       <MenuSheet
         visible={panel === "menu"}
         onClose={() => setPanel((p) => (p === "menu" ? null : p))}
-        actions={[
-          { label: t("moveTo"), onPress: () => setPanel("move") },
-          { label: t("editTags"), onPress: () => setPanel("tags") },
-          { label: t("delete"), onPress: remove, destructive: true },
-        ]}
+        actions={actions}
       />
       {panel === "move" && (
         <FolderPicker
@@ -185,6 +484,18 @@ export default function NoteScreen() {
         />
       )}
       {panel === "tags" && <TagEditor visible noteId={id} onClose={() => setPanel(null)} />}
+      {panel === "template" && (
+        <NameDialog
+          visible
+          title={t("saveAsTemplate")}
+          initial={note.title}
+          onSubmit={(name) => {
+            store.saveTemplate(name, stateOf([Y.encodeStateAsUpdate(host.doc)]));
+            setPanel(null);
+          }}
+          onClose={() => setPanel(null)}
+        />
+      )}
     </View>
   );
 }
@@ -199,6 +510,21 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   tags: { paddingHorizontal: 16, paddingBottom: 4, opacity: 0.6 },
+  presence: { paddingHorizontal: 16, paddingBottom: 4, color: "#2e7d32", fontSize: 13 },
   editor: { flex: 1 },
   more: { fontSize: 22, paddingHorizontal: 8 },
+  header: { flexDirection: "row", alignItems: "center" },
+  live: { color: "#c62828" },
+  listening: { paddingHorizontal: 16, paddingBottom: 4, fontStyle: "italic", opacity: 0.8 },
 });
+
+/** The names of the other people present (not this account), by email. */
+function others(present: PresentUser[], me: string | null): string[] {
+  return present.filter((u) => u.userId !== me).map((u) => u.email || u.userId.slice(0, 8));
+}
+
+/** A file size for a chip: "820 KB", "3.4 MB". */
+function sizeLabel(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}

@@ -385,6 +385,11 @@ export class FakeData {
   /** The item as the API shows it. */
   show(it: FakeNote | FakeFolder): Record<string, unknown> {
     const out: Record<string, unknown> = { ...it };
+    if ("title" in it) {
+      // Notes carry their owner and the caller's access (this fake server has no shares).
+      out.owner_id = it.owner;
+      out.access = "owner";
+    }
     delete out.owner;
     delete out.purged;
     return out;

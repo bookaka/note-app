@@ -1,4 +1,4 @@
-/** The drawer: the account line, all notes, the folder tree (expand, collapse, select), tags, trash and settings. */
+/** The drawer: the account line, all notes, the folder tree (expand, collapse, select), tags, teams, trash and settings. */
 import { DrawerContentScrollView, type DrawerContentComponentProps } from "expo-router/drawer";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { FolderNode } from "../store";
@@ -71,6 +71,8 @@ export function FolderDrawer(props: DrawerContentComponentProps) {
           onPress={() => go("notices")}
         />
       )}
+      <Item label={`👥 ${t("teams")}`} onPress={() => go("teams")} />
+      <Item label={`✨ ${t("askAi")}`} onPress={() => go("ask")} />
       <Item label={`🗑 ${t("trash")}`} onPress={() => go("trash")} />
       <Item label={`⚙ ${t("settings")}`} onPress={() => go("settings")} />
     </DrawerContentScrollView>

@@ -9,6 +9,11 @@
  *   after a random, growing wait (0.5 s doubling to 30 s); a good `sync` or `ack` resets it.
  *   4001 (token refused) also reconnects (the token is fetched again, refreshed if needed).
  * - 4002 (session ended) and 4426 (app too old) end it: no reconnect.
+ * - P5: `presence` frames tell who has a note open. The app suspends the socket when it goes to the
+ *   background (the OS would freeze it anyway) and resumes it at once when it comes back, opening
+ *   every followed note again with its current state vector. While connected a `ping` goes every
+ *   25 s; no frame within 10 s after it means the connection died silently (a suspended phone, a
+ *   changed network) and the socket is replaced.
  */
 import { base64ToBytes, bytesToBase64 } from "@note/shared";
 
@@ -30,6 +35,12 @@ export interface Rejection {
   recoveredNoteId?: string;
 }
 
+/** Someone with a note open (presence). */
+export interface PresentUser {
+  userId: string;
+  email: string;
+}
+
 export interface LiveClientOptions {
   url: string;
   createSocket: (url: string) => SocketLike;
@@ -40,6 +51,15 @@ export interface LiveClientOptions {
   onRejected: (r: Rejection) => void;
   onSessionEnded: () => void;
   onUpgradeRequired: () => void;
+  /** Who has the note open now (this account included). */
+  onPresence?: (noteId: string, users: PresentUser[]) => void;
+  /** Another device's cursor in a followed note (P11); cursor "" means it is gone. */
+  onCursor?: (
+    noteId: string,
+    c: { from: string; userId: string; email: string; cursor: string },
+  ) => void;
+  /** The note's current state vector, for opening it again after a reconnect. */
+  stateVectorOf?: (noteId: string) => Uint8Array | undefined;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
   random?: () => number;
@@ -48,6 +68,10 @@ export interface LiveClientOptions {
 const OPEN = 1;
 const RETRY_START_MS = 500;
 const RETRY_MAX_MS = 30_000;
+/** A ping this often while connected... */
+export const PING_EVERY_MS = 25_000;
+/** ...and the connection counts as dead when nothing arrives this long after it. */
+export const PONG_WITHIN_MS = 10_000;
 
 export class LiveClient {
   private readonly o: LiveClientOptions;
@@ -56,6 +80,9 @@ export class LiveClient {
   private closed = false;
   private failures = 0;
   private retry: unknown = null;
+  private suspended = false;
+  private pingTimer: unknown = null;
+  private deadTimer: unknown = null;
   /** Followed notes and the state vector to open them with. */
   private readonly followed = new Map<string, Uint8Array | undefined>();
   /** Updates not acknowledged yet, by ref, in the order they were sent. */
@@ -88,10 +115,40 @@ export class LiveClient {
     return true;
   }
 
+  /** Shares this device's cursor in a followed note (P11); dropped when not connected. */
+  sendCursor(noteId: string, cursor: string | null): void {
+    if (!this.followed.has(noteId) || !this.ready()) return;
+    const data = cursor ? bytesToBase64(new TextEncoder().encode(cursor)) : "";
+    this.frame({ t: "cursor", note: noteId, data });
+  }
+
+  /**
+   * The app went to the background: drop the socket now, keep what is followed and not yet
+   * acknowledged, and do not reconnect until resume().
+   */
+  suspend(): void {
+    this.suspended = true;
+    this.clearRetry();
+    this.stopHeartbeat();
+    const s = this.socket;
+    this.socket = null;
+    this.authed = false;
+    s?.close();
+  }
+
+  /** The app is back: reconnect at once (no back-off wait) if a note is followed. */
+  resume(): void {
+    this.suspended = false;
+    this.failures = 0;
+    this.clearRetry();
+    if (this.followed.size > 0 && !this.closed) this.connect();
+  }
+
   /** Closes the socket for good (sign-out, no note open). */
   close(): void {
     this.closed = true;
     this.clearRetry();
+    this.stopHeartbeat();
     this.followed.clear();
     this.unacked.clear();
     const s = this.socket;
@@ -113,7 +170,7 @@ export class LiveClient {
   }
 
   private connect(): void {
-    if (this.socket || this.closed || this.retry !== null) return;
+    if (this.socket || this.closed || this.suspended || this.retry !== null) return;
     const s = this.o.createSocket(this.o.url);
     this.socket = s;
     this.authed = false;
@@ -132,8 +189,9 @@ export class LiveClient {
     }
     s.send(JSON.stringify({ t: "auth", token, client_version: this.o.clientVersion }));
     this.authed = true;
+    this.startHeartbeat(s);
     for (const [noteId, sv] of this.followed)
-      this.frame({ t: "open", note: noteId, ...svField(sv) });
+      this.frame({ t: "open", note: noteId, ...svField(this.o.stateVectorOf?.(noteId) ?? sv) });
     for (const [ref, u] of this.unacked) {
       this.frame({ t: "update", note: u.noteId, data: bytesToBase64(u.data), ref });
     }
@@ -147,13 +205,47 @@ export class LiveClient {
       ref?: string;
       reason?: string;
       recovered_note_id?: string;
+      users?: { user_id?: unknown; email?: unknown }[];
+      from?: string;
+      user_id?: string;
+      email?: string;
     };
     try {
       f = JSON.parse(String(data)) as typeof f;
     } catch {
       return;
     }
+    this.alive(); // any frame proves the connection works
     switch (f.t) {
+      case "presence":
+        if (f.note && Array.isArray(f.users) && this.followed.has(f.note)) {
+          this.o.onPresence?.(
+            f.note,
+            f.users
+              .filter((u) => typeof u.user_id === "string")
+              .map((u) => ({
+                userId: u.user_id as string,
+                email: typeof u.email === "string" ? u.email : "",
+              })),
+          );
+        }
+        break;
+      case "cursor":
+        if (f.note && typeof f.from === "string" && this.followed.has(f.note)) {
+          let cursor: string;
+          try {
+            cursor = f.data ? new TextDecoder().decode(base64ToBytes(f.data)) : "";
+          } catch {
+            break;
+          }
+          this.o.onCursor?.(f.note, {
+            from: f.from,
+            userId: typeof f.user_id === "string" ? f.user_id : "",
+            email: typeof f.email === "string" ? f.email : "",
+            cursor,
+          });
+        }
+        break;
       case "sync":
       case "update":
         if (f.note && f.data && this.followed.has(f.note))
@@ -179,7 +271,10 @@ export class LiveClient {
         }
         break;
       case "denied":
-        if (f.note) this.followed.delete(f.note);
+        if (f.note) {
+          this.followed.delete(f.note);
+          this.o.onPresence?.(f.note, []);
+        }
         break;
       default:
         break;
@@ -190,6 +285,9 @@ export class LiveClient {
     if (s !== this.socket) return;
     this.socket = null;
     this.authed = false;
+    this.stopHeartbeat();
+    // Nobody is known to be here until the next presence frame.
+    for (const noteId of this.followed.keys()) this.o.onPresence?.(noteId, []);
     if (this.closed) return;
     if (code === 4002) {
       this.closed = true;
@@ -210,6 +308,45 @@ export class LiveClient {
       this.retry = null;
       this.connect();
     }, wait);
+  }
+
+  private timer(fn: () => void, ms: number): unknown {
+    return (this.o.setTimer ?? ((f, m) => setTimeout(f, m)))(fn, ms);
+  }
+
+  private clear(handle: unknown): void {
+    if (handle !== null)
+      (this.o.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>)))(handle);
+  }
+
+  private startHeartbeat(s: SocketLike): void {
+    this.stopHeartbeat();
+    const beat = () => {
+      if (s !== this.socket) return;
+      this.frame({ t: "ping" });
+      this.clear(this.deadTimer);
+      this.deadTimer = this.timer(() => {
+        this.deadTimer = null;
+        if (s !== this.socket) return;
+        // Nothing came back: the connection is dead without a close event. Replace it.
+        s.close();
+        this.closedBy(s, 1006);
+      }, PONG_WITHIN_MS);
+      this.pingTimer = this.timer(beat, PING_EVERY_MS);
+    };
+    this.pingTimer = this.timer(beat, PING_EVERY_MS);
+  }
+
+  private alive(): void {
+    this.clear(this.deadTimer);
+    this.deadTimer = null;
+  }
+
+  private stopHeartbeat(): void {
+    this.clear(this.pingTimer);
+    this.clear(this.deadTimer);
+    this.pingTimer = null;
+    this.deadTimer = null;
   }
 
   private clearRetry(): void {

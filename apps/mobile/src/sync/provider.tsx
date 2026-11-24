@@ -9,12 +9,15 @@ import { createContext, useContext, useEffect, useReducer, useState, type ReactN
 import { AppState, Platform } from "react-native";
 import { useStore } from "../store/provider";
 import { ApiClient, SessionEndedError, UpgradeRequiredError, type FetchLike } from "./api";
-import { LiveClient, liveUrl, type SocketLike } from "./live";
+import { LiveClient, liveUrl, type PresentUser, type SocketLike } from "./live";
+import { AttachmentSync } from "./attachments";
+import { attachmentCacheDir, expoTransfer, removeUnreferencedFiles } from "../attachment-files";
 import { SyncLoop, type SyncStatus } from "./loop";
 import { fetchNotices, markRead, type Notice } from "./notices";
 import { expoSecureStorage } from "./secure-storage";
 import { chooseServerUrl } from "./server-url";
 import { SessionManager, type SessionState } from "./session";
+import { ItemSync } from "./items";
 
 interface SyncContextValue {
   api: ApiClient;
@@ -28,9 +31,26 @@ interface SyncContextValue {
     noteId: string,
     stateVector: Uint8Array,
     onUpdate: (update: Uint8Array) => void,
+    more?: FollowOptions,
   ) => () => void;
   /** Sends the open note's unsent body rows over the socket (marked sent on ack). */
   sendBodies: (noteId: string) => void;
+  /** Shares this device's cursor in the open note (P11). */
+  sendCursor: (noteId: string, cursor: string | null) => void;
+  /** The app came to the foreground (true) or left it (false). */
+  setForeground: (active: boolean) => void;
+  /** Attachment uploads and downloads (P6). */
+  attachments: AttachmentSync;
+}
+
+/** P5: presence and the current state vector of an open note. */
+export interface FollowOptions {
+  /** Who has the note open (this account included); [] when unknown. */
+  onPresence?: (users: PresentUser[]) => void;
+  /** The note's state vector now, for opening it again after a reconnect. */
+  stateVector?: () => Uint8Array;
+  /** Another device's cursor (P11); cursor "" means it is gone. */
+  onCursor?: (c: { from: string; userId: string; email: string; cursor: string }) => void;
 }
 
 const SyncContext = createContext<SyncContextValue | null>(null);
@@ -59,6 +79,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const session = new SessionManager({ api, storage: expoSecureStorage(), store });
     ref.session = session;
     const notices = new NoticeBoard(api);
+    const attachments = new AttachmentSync({
+      store,
+      api,
+      accessToken: () => session.accessToken(),
+      refresh: () => session.refresh().catch(() => false),
+      transfer: expoTransfer,
+      cacheDir: attachmentCacheDir(),
+    });
+    const items = new ItemSync(store, api);
     const loop = new SyncLoop({
       store,
       api,
@@ -67,9 +96,16 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setTimer: (fn, ms) => setTimeout(fn, ms),
       clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
       // The notices step: on the first pass, then when the feed says a notice was made.
-      afterPass: (_store, _api, pulled) => notices.refresh(pulled.notices > 0),
+      // After a good pass: notices, then attachments whose notes the server now has (P6).
+      afterPass: async (_store, _api, pulled) => {
+        await notices.refresh(pulled.notices > 0);
+        await attachments.uploadPending().catch(() => 0);
+        // P12: reminders, pins and templates follow the person between devices.
+        await items.run().catch(() => undefined);
+      },
     });
     const listeners = new Map<string, (update: Uint8Array) => void>();
+    const follows = new Map<string, FollowOptions>();
     let live: LiveClient | null = null;
     const liveClient = () =>
       (live ??= new LiveClient({
@@ -84,6 +120,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         onRejected: (r) => store.markBodiesSent([Number(r.ref)]),
         onSessionEnded: () => void session.refresh().catch(() => undefined),
         onUpgradeRequired: () => void loop.runNow(),
+        onPresence: (noteId, users) => follows.get(noteId)?.onPresence?.(users),
+        onCursor: (noteId, c) => follows.get(noteId)?.onCursor?.(c),
+        stateVectorOf: (noteId) => follows.get(noteId)?.stateVector?.(),
       }));
     session.subscribe(() => {
       if (session.state !== "signed_in") {
@@ -97,17 +136,26 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       session,
       loop,
       notices,
+      attachments,
       syncNow: () => loop.runNow(),
-      followNote: (noteId, stateVector, onUpdate) => {
+      followNote: (noteId, stateVector, onUpdate, more) => {
         listeners.set(noteId, onUpdate);
+        follows.set(noteId, more ?? {});
         loop.openNoteId = noteId;
         liveClient().follow(noteId, stateVector);
         return () => {
           listeners.delete(noteId);
+          follows.delete(noteId);
           live?.unfollow(noteId);
           if (loop.openNoteId === noteId) loop.openNoteId = undefined;
         };
       },
+      setForeground: (active: boolean) => {
+        // P5: the OS freezes a backgrounded app's socket; drop it and reconnect at once on return.
+        if (active) live?.resume();
+        else live?.suspend();
+      },
+      sendCursor: (noteId, cursor) => live?.sendCursor(noteId, cursor),
       sendBodies: (noteId) => {
         if (!live) return;
         for (const b of store.pendingBodies(20, noteId)) live.send(noteId, b.data, String(b.id));
@@ -115,6 +163,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     };
   });
   useEffect(() => {
+    // Files of attachments whose notes left this device (purged, revoked, signed out).
+    void removeUnreferencedFiles(store.referencedFiles()).catch(() => 0);
     value.session
       .restore()
       .catch((error: unknown) => {
@@ -124,6 +174,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         if (AppState.currentState === "active") value.loop.start();
       });
     const sub = AppState.addEventListener("change", (state) => {
+      value.setForeground(state === "active");
       if (state === "active") value.loop.start();
       else value.loop.stop();
     });

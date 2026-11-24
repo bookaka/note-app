@@ -9,7 +9,7 @@
  */
 import type { Db } from "./db";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 8;
 
 const V1 = `
 CREATE TABLE folders (
@@ -114,6 +114,132 @@ CREATE TABLE remote_parents (
 CREATE INDEX remote_parents_parent ON remote_parents (parent_id);
 `;
 
+/** P4: notes shared with this account (someone else owns them). */
+const V3 = `ALTER TABLE notes ADD COLUMN shared INTEGER NOT NULL DEFAULT 0;`;
+
+/**
+ * P6: attachments of notes. state: 'pending' (kept on this device, not uploaded yet), 'uploaded'
+ * (on the server and here), 'remote' (on the server, not downloaded here yet). local_uri is the file
+ * on this device (null for 'remote' until it is downloaded).
+ */
+const V4 = `
+CREATE TABLE attachments (
+  id TEXT NOT NULL,
+  note_id TEXT NOT NULL,
+  space TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('image', 'file')),
+  name TEXT NOT NULL DEFAULT '',
+  size INTEGER NOT NULL,
+  local_uri TEXT,
+  state TEXT NOT NULL CHECK (state IN ('pending', 'uploaded', 'remote')),
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (note_id, id)
+);
+CREATE INDEX attachments_state ON attachments (space, state, created_at);
+-- Whatever path removes a note from this device (purge, revoke, sign-out), its rows go too.
+CREATE TRIGGER attachments_note_gone AFTER DELETE ON notes BEGIN
+  DELETE FROM attachments WHERE note_id = OLD.id;
+END;
+`;
+
+/** P10: reminders about notes, on this device only (local notifications). */
+const V5 = `
+CREATE TABLE reminders (
+  id TEXT PRIMARY KEY,
+  note_id TEXT NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
+  space TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  repeat TEXT NOT NULL DEFAULT 'none' CHECK (repeat IN ('none', 'daily', 'weekly')),
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX reminders_note ON reminders (note_id);
+CREATE TABLE widget_notes (
+  note_id TEXT PRIMARY KEY REFERENCES notes (id) ON DELETE CASCADE,
+  space TEXT NOT NULL,
+  pinned_at INTEGER NOT NULL
+);
+`;
+
+/**
+ * P11: per-device preferences about notes (pinned, last opened, locked behind the phone's biometrics)
+ * and the user's own note templates.
+ */
+const V6 = `
+CREATE TABLE note_prefs (
+  note_id TEXT PRIMARY KEY REFERENCES notes (id) ON DELETE CASCADE,
+  space TEXT NOT NULL,
+  pinned_at INTEGER,
+  opened_at INTEGER,
+  locked INTEGER NOT NULL DEFAULT 0 CHECK (locked IN (0, 1))
+);
+CREATE INDEX note_prefs_space ON note_prefs (space);
+CREATE TABLE templates (
+  id TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  name TEXT NOT NULL,
+  body BLOB NOT NULL,
+  created_at INTEGER NOT NULL
+);
+`;
+
+/**
+ * P12: reminders, pins and templates follow the person between devices. Reminders and pins may
+ * arrive before their note does, so they no longer reference notes (readers join live notes);
+ * pins move out of note_prefs into their own table. item_outbox holds the items to send (rev
+ * tells a newer change from the one being sent); item_sync holds each space's cursor.
+ */
+const V7 = `
+CREATE TABLE reminders_v7 (
+  id TEXT PRIMARY KEY,
+  note_id TEXT NOT NULL,
+  space TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  repeat TEXT NOT NULL DEFAULT 'none' CHECK (repeat IN ('none', 'daily', 'weekly')),
+  created_at INTEGER NOT NULL
+);
+INSERT INTO reminders_v7 SELECT id, note_id, space, at, repeat, created_at FROM reminders;
+DROP TABLE reminders;
+ALTER TABLE reminders_v7 RENAME TO reminders;
+CREATE INDEX reminders_note ON reminders (note_id);
+CREATE TABLE pins (
+  space TEXT NOT NULL,
+  note_id TEXT NOT NULL,
+  pinned_at INTEGER NOT NULL,
+  PRIMARY KEY (space, note_id)
+);
+INSERT INTO pins (space, note_id, pinned_at)
+  SELECT space, note_id, pinned_at FROM note_prefs WHERE pinned_at IS NOT NULL;
+UPDATE note_prefs SET pinned_at = NULL;
+CREATE TABLE item_outbox (
+  space TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('reminder', 'pin', 'template')),
+  id TEXT NOT NULL,
+  rev INTEGER NOT NULL,
+  PRIMARY KEY (space, kind, id)
+);
+INSERT INTO item_outbox (space, kind, id, rev)
+  SELECT space, 'reminder', id, 1 FROM reminders
+  UNION ALL SELECT space, 'pin', note_id, 1 FROM pins
+  UNION ALL SELECT space, 'template', id, 1 FROM templates;
+CREATE TABLE item_sync (
+  space TEXT PRIMARY KEY,
+  cursor INTEGER NOT NULL DEFAULT 0
+);
+-- A note that leaves this device for good (purged, revoked, signed out) takes its reminders and
+-- pin here; other devices do the same when they learn of it. Items that arrive later for it are
+-- never shown (readers join live notes).
+CREATE TRIGGER personal_items_note_gone AFTER DELETE ON notes BEGIN
+  DELETE FROM reminders WHERE note_id = OLD.id;
+  DELETE FROM pins WHERE note_id = OLD.id;
+END;
+`;
+
+/** P12: text read from images on this device (OCR), for search. ocr_done: 0 to do, 1 done. */
+const V8 = `
+ALTER TABLE attachments ADD COLUMN ocr_text TEXT;
+ALTER TABLE attachments ADD COLUMN ocr_done INTEGER NOT NULL DEFAULT 0;
+`;
+
 const SEARCH_FTS = `CREATE VIRTUAL TABLE search USING fts5 (note_id UNINDEXED, title, body, tags, tokenize = 'unicode61')`;
 export const SEARCH_PLAIN = `CREATE TABLE search (note_id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, tags TEXT NOT NULL)`;
 
@@ -142,6 +268,42 @@ export function migrateTo(db: Db, target: number): { fts: boolean } {
     db.tx(() => {
       db.exec(V2);
       db.exec("PRAGMA user_version = 2");
+    });
+  }
+  if (version < 3 && target >= 3) {
+    db.tx(() => {
+      db.exec(V3);
+      db.exec("PRAGMA user_version = 3");
+    });
+  }
+  if (version < 4 && target >= 4) {
+    db.tx(() => {
+      db.exec(V4);
+      db.exec("PRAGMA user_version = 4");
+    });
+  }
+  if (version < 5 && target >= 5) {
+    db.tx(() => {
+      db.exec(V5);
+      db.exec("PRAGMA user_version = 5");
+    });
+  }
+  if (version < 6 && target >= 6) {
+    db.tx(() => {
+      db.exec(V6);
+      db.exec("PRAGMA user_version = 6");
+    });
+  }
+  if (version < 7 && target >= 7) {
+    db.tx(() => {
+      db.exec(V7);
+      db.exec("PRAGMA user_version = 7");
+    });
+  }
+  if (version < 8 && target >= 8) {
+    db.tx(() => {
+      db.exec(V8);
+      db.exec("PRAGMA user_version = 8");
     });
   }
   const search = db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'search'");

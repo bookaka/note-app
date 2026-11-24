@@ -39,6 +39,8 @@ function note(o: Partial<RemoteNote> = {}): RemoteNote {
     deleted_with: null,
     created_at: "2026-11-14T18:00:00Z",
     updated_at: "2026-11-14T18:30:00Z",
+    owner_id: "u1",
+    access: "owner",
     ...o,
   };
 }

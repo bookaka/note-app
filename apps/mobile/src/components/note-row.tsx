@@ -12,6 +12,8 @@ export function NoteRow({ note }: { note: Row }) {
     <Pressable style={styles.row} onPress={() => router.push(`/note/${note.id}`)}>
       <View style={styles.main}>
         <Text style={styles.title} numberOfLines={1}>
+          {note.pinned ? "📌 " : ""}
+          {note.locked ? "🔒 " : ""}
           {title}
         </Text>
         {note.tags.length > 0 && (

@@ -28,7 +28,7 @@ export default function NoticesScreen() {
               {openable && (
                 <Pressable
                   style={styles.button}
-                  onPress={() => router.push(`/note/${m.openNoteId}`)}
+                  onPress={() => router.push(m.openPath ?? `/note/${m.openNoteId}`)}
                 >
                   <Text style={styles.primary}>{t("openNote")}</Text>
                 </Pressable>

@@ -19,10 +19,65 @@
           }
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Use the microphone to dictate notes and give voice commands.",
+          "speechRecognitionPermission": "Turn your speech into text for notes and voice commands.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as"
+          ]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose photos to add to your notes.",
+          "cameraPermission": false
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "Todos",
+              "label": "Việc cần làm / To-do",
+              "description": "Open to-dos from your notes",
+              "minWidth": "250dp",
+              "minHeight": "180dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 3,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 0
+            }
+          ]
+        }
+      ],
+      "@bacons/apple-targets",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "reminders"
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use Face ID to open notes you locked on this phone."
+        }
+      ]
     ],
     "extra": {
       "serverUrl": "https://api.note.invalid"
+    },
+    "ios": {
+      "bundleIdentifier": "dev.note.spike",
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.dev.note.spike"]
+      }
     }
   }
 }

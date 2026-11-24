@@ -7,6 +7,12 @@ import { appendBody, compactBody, loadBody } from "./bodies";
 import type { StoreContext } from "./context";
 import type { Db } from "./db";
 import * as folders from "./folders";
+import * as attachments from "./attachments";
+import * as items from "./items";
+import * as prefs from "./prefs";
+import * as reminders from "./reminders";
+import * as templates from "./templates";
+import * as widget from "./widget";
 import * as notes from "./notes";
 import { pendingOutbox } from "./outbox";
 import { mergeOutbox } from "./outbox-merge";
@@ -31,7 +37,7 @@ export { FolderCycleError, FolderInTrashError, FolderNotFoundError } from "./fol
 export { NoteNotFoundError } from "./notes";
 export { InvalidNameError, InvalidTagError, InvalidTitleError } from "./text";
 
-export type SettingKey = "language" | "serverUrl";
+export type SettingKey = "language" | "serverUrl" | "voiceConsent";
 export type LanguageSetting = "system" | "vi" | "en";
 
 export interface LocalStoreOptions {
@@ -161,6 +167,9 @@ export class LocalStore {
   syncWarnings = () => sync.syncWarnings(this.ctx);
   applyRemoteNote = (n: RemoteNote) => this.write(() => remote.applyRemoteNote(this.ctx, n));
   applyRemoteFolder = (f: RemoteFolder) => this.write(() => remote.applyRemoteFolder(this.ctx, f));
+  /** This account no longer has a shared note (it left it, or the feed said revoked). */
+  removeShared = (id: string, warn = true) =>
+    this.write(() => remote.removeShared(this.ctx, id, warn));
   removePurged = (entity: "note" | "folder", id: string) =>
     this.write(() => remote.removePurged(this.ctx, entity, id));
   storeRemoteBody = (noteId: string, update: Uint8Array) =>
@@ -172,6 +181,60 @@ export class LocalStore {
       (applied) => applied > 0,
     );
   docQueue = (limit: number) => sync.docQueue(this.ctx, limit);
+  // Attachments (P6).
+  addAttachment = (a: Parameters<typeof attachments.addAttachment>[1]) =>
+    this.write(() => attachments.addAttachment(this.ctx, a));
+  getAttachment = (noteId: string, id: string) => attachments.getAttachment(this.ctx, noteId, id);
+  pendingUploads = (limit: number) => attachments.pendingUploads(this.ctx, limit);
+  markUploaded = (noteId: string, id: string) =>
+    this.write(() => attachments.markUploaded(this.ctx, noteId, id));
+  dropAttachment = (noteId: string, id: string) =>
+    this.write(() => attachments.dropAttachment(this.ctx, noteId, id));
+  noteRemoteAttachment = (a: Parameters<typeof attachments.noteRemoteAttachment>[1]) =>
+    this.write(() => attachments.noteRemoteAttachment(this.ctx, a));
+  markDownloaded = (noteId: string, id: string, localUri: string) =>
+    this.write(() => attachments.markDownloaded(this.ctx, noteId, id, localUri));
+  referencedFiles = () => attachments.referencedFiles(this.ctx);
+  // Reminders and widget pins (P10).
+  addReminder = (r: { noteId: string; at: number; repeat: reminders.Repeat }) =>
+    this.write(() => reminders.addReminder(this.ctx, r));
+  removeReminder = (id: string) => this.write(() => reminders.removeReminder(this.ctx, id));
+  noteReminders = (noteId: string) => reminders.noteReminders(this.ctx, noteId);
+  activeReminders = () => reminders.activeReminders(this.ctx);
+  pinToWidget = (noteId: string, pinned: boolean) =>
+    this.write(() => widget.pinToWidget(this.ctx, noteId, pinned));
+  isPinnedToWidget = (noteId: string) => widget.isPinnedToWidget(this.ctx, noteId);
+  widgetNotes = () => widget.widgetNotes(this.ctx);
+  // Per-device note preferences and templates (P11).
+  notePrefs = (noteId: string) => prefs.notePrefs(this.ctx, noteId);
+  setPinned = (noteId: string, pinned: boolean) =>
+    this.write(() => prefs.setPinned(this.ctx, noteId, pinned));
+  setLocked = (noteId: string, locked: boolean) =>
+    this.write(() => prefs.setLocked(this.ctx, noteId, locked));
+  markOpened = (noteId: string) => this.write(() => prefs.markOpened(this.ctx, noteId));
+  recentNotes = (limit?: number) =>
+    notes.getNoteRows(this.ctx, prefs.recentNoteIds(this.ctx, limit));
+  lockedNoteIds = () => prefs.lockedNoteIds(this.ctx);
+  listTemplates = () => templates.listTemplates(this.ctx);
+  saveTemplate = (name: string, body: Uint8Array) =>
+    this.write(() => templates.saveTemplate(this.ctx, name, body));
+  deleteTemplate = (id: string) => this.write(() => templates.deleteTemplate(this.ctx, id));
+  templateBody = (id: string) => templates.templateBody(this.ctx, id);
+  // Personal items synced between one person's devices (P12).
+  queuedItems = (limit: number) => items.queuedItems(this.ctx, limit);
+  ackItem = (kind: items.ItemKind, id: string, rev: number) =>
+    items.ackItem(this.ctx, kind, id, rev);
+  applyRemoteItems = (list: items.RemoteItem[]) =>
+    this.write(
+      () => items.applyRemoteItems(this.ctx, list),
+      (n) => n > 0,
+    );
+  itemCursor = () => items.itemCursor(this.ctx);
+  setItemCursor = (cursor: number) => items.setItemCursor(this.ctx, cursor);
+  // On-device text recognition of images, for search (P12).
+  pendingOcr = (limit: number) => attachments.pendingOcr(this.ctx, limit);
+  setOcrText = (noteId: string, id: string, text: string) =>
+    this.write(() => attachments.setOcrText(this.ctx, noteId, id, text));
   storeDoc = (noteId: string, update: Uint8Array | null) =>
     this.write(() => sync.storeDoc(this.ctx, noteId, update));
 

@@ -4,8 +4,10 @@
 // (packages/shared/src/bridge.ts): Yjs updates go out as base64, commands and remote updates come in.
 import { Editor } from "@tiptap/core";
 import Collaboration from "@tiptap/extension-collaboration";
+import Image from "@tiptap/extension-image";
 import * as Y from "yjs";
 import {
+  attachmentRef,
   base64ToBytes,
   bytesToBase64,
   DOC_FRAGMENT_NAME,
@@ -13,6 +15,7 @@ import {
   type BridgeMessage,
 } from "@note/shared";
 import { baseExtensions } from "./extensions";
+import { CURSOR_CSS, localCursor, RemoteCursors, setRemoteCursors } from "./cursors";
 import { insertTextTransaction } from "./insert-text";
 
 declare global {
@@ -42,17 +45,104 @@ function reportMetrics(extra: { loadMs?: number } = {}): void {
   });
 }
 
+// ---- Attachments (P6) --------------------------------------------------------------------------
+// An image's src in the document is att:<id>. The page cannot read the app's files, so it asks the
+// app for each one (needAsset) and shows the data URI it gets back. The document is never changed:
+// only the <img> element's src is.
+const PLACEHOLDER =
+  "data:image/svg+xml;charset=utf-8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect width="240" height="120" fill="#e5e7eb"/></svg>',
+  );
+const assets = new Map<string, string>();
+const waiting = new Map<string, Set<HTMLImageElement>>();
+
+function showImage(img: HTMLImageElement, src: unknown): void {
+  const id = typeof src === "string" ? attachmentRef(src) : null;
+  if (!id) {
+    img.src = typeof src === "string" ? src : "";
+    return;
+  }
+  const known = assets.get(id);
+  if (known !== undefined) {
+    img.src = known || PLACEHOLDER;
+    return;
+  }
+  img.src = PLACEHOLDER;
+  let set = waiting.get(id);
+  if (!set) {
+    set = new Set();
+    waiting.set(id, set);
+    post({ type: "needAsset", id });
+  }
+  set.add(img);
+}
+
+const ImageWithAssets = Image.extend({
+  addNodeView() {
+    return ({ node }) => {
+      const img = document.createElement("img");
+      img.alt = "";
+      showImage(img, node.attrs.src);
+      return {
+        dom: img,
+        update: (next) => {
+          if (next.type.name !== "image") return false;
+          showImage(img, next.attrs.src);
+          return true;
+        },
+        ignoreMutation: () => true, // our own src changes are not document edits
+      };
+    };
+  },
+}).configure({ allowBase64: true });
+
 const element = document.getElementById("editor");
 if (!element) throw new Error("editor element is missing");
 
 const editor = new Editor({
   element,
   extensions: [
-    ...baseExtensions,
+    // The same schema as baseExtensions; only the image's view differs.
+    ...baseExtensions.filter((e) => e.name !== "image"),
+    ImageWithAssets,
     Collaboration.configure({ document: doc, field: DOC_FRAGMENT_NAME }),
+    RemoteCursors,
   ],
 });
 window.__editor = editor;
+
+// ---- Live cursors (P11) ------------------------------------------------------------------------
+{
+  const style = document.createElement("style");
+  style.textContent = CURSOR_CSS;
+  document.head.appendChild(style);
+}
+let lastCursor: string | null = null;
+let cursorTimer: ReturnType<typeof setTimeout> | null = null;
+/** Posts the selection at most every 150 ms, and only when it changed. */
+function reportCursor(): void {
+  if (cursorTimer) return;
+  cursorTimer = setTimeout(() => {
+    cursorTimer = null;
+    const next = editor.isFocused ? localCursor(editor.state) : null;
+    if (next === lastCursor) return;
+    lastCursor = next;
+    post({ type: "cursor", cursor: next });
+  }, 150);
+}
+editor.on("selectionUpdate", reportCursor);
+editor.on("focus", reportCursor);
+editor.on("blur", reportCursor);
+
+// A tap on a file chip (a link to att:<id>) asks the app to open the file.
+element.addEventListener("click", (event) => {
+  const link = (event.target as Element | null)?.closest?.("a[href]");
+  const id = link ? attachmentRef(link.getAttribute("href") ?? "") : null;
+  if (!id) return;
+  event.preventDefault();
+  post({ type: "openAsset", id });
+});
 
 // Local edits (anything not marked REMOTE) go to the React Native layer.
 doc.on("update", (update: Uint8Array, origin: unknown) => {
@@ -74,10 +164,33 @@ function handle(message: BridgeMessage): void {
         editor.commands.focus();
         const tr = insertTextTransaction(editor.state, message.command.text);
         if (tr) editor.view.dispatch(tr);
-      } else {
+      } else if (message.command.name === "insertImage") {
         editor.chain().focus().setImage({ src: message.command.uri }).run();
+      } else {
+        const { id, label } = message.command;
+        editor
+          .chain()
+          .focus()
+          .insertContent([
+            {
+              type: "text",
+              text: `📎 ${label}`,
+              marks: [{ type: "link", attrs: { href: `att:${id}` } }],
+            },
+            { type: "text", text: " " },
+          ])
+          .run();
       }
       break;
+    case "cursors":
+      setRemoteCursors(editor.view, message.cursors);
+      break;
+    case "asset": {
+      assets.set(message.id, message.uri);
+      for (const img of waiting.get(message.id) ?? []) img.src = message.uri || PLACEHOLDER;
+      waiting.delete(message.id);
+      break;
+    }
     default:
       break;
   }

@@ -123,6 +123,67 @@ export class SessionManager {
       body: { email: clean, password },
       auth: false,
     });
+    await this.adopt(res, clean);
+  }
+
+  /**
+   * Creates an account with a team invitation code and signs in with it (the server checks its
+   * account limit and uses up the code in one step). Errors: ApiError 404 invitation_invalid,
+   * 409 account_limit_reached or account_exists (the code stays valid), 400 for a weak password.
+   */
+  async acceptInvitation(code: string, email: string, password: string): Promise<void> {
+    const clean = email.trim();
+    if (!EMAIL_SHAPE.test(clean)) throw new InvalidEmailError();
+    const res = await this.api.request<LoginResponse>("POST", "/v1/invitations/accept", {
+      body: { code: code.trim(), email: clean, password },
+      auth: false,
+    });
+    await this.adopt(res, clean);
+  }
+
+  /**
+   * Google sign-in (P11), step 1: the Google page to open for this PKCE challenge. Errors: ApiError
+   * 404 when the server has no Google sign-in, 400 when it does not accept the app's redirect.
+   */
+  async googleStart(redirectUri: string, challenge: string): Promise<string> {
+    const res = await this.api.request<{ authorization_url: string }>(
+      "POST",
+      "/v1/auth/google/start",
+      {
+        body: { redirect_uri: redirectUri, code_challenge: challenge },
+        auth: false,
+      },
+    );
+    return res.authorization_url;
+  }
+
+  /** Google sign-in, step 2: trades the one-time code and the PKCE verifier for a session. */
+  async signInWithGoogle(code: string, verifier: string): Promise<void> {
+    const res = await this.api.request<LoginResponse>("POST", "/v1/auth/exchange", {
+      body: { code, code_verifier: verifier },
+      auth: false,
+    });
+    await this.adopt(res, res.user.email);
+  }
+
+  /** Linking Google to this account (P11): the password is asked again by the server. */
+  async googleLinkStart(redirectUri: string, challenge: string, password: string): Promise<string> {
+    const res = await this.api.request<{ authorization_url: string }>(
+      "POST",
+      "/v1/auth/google/link/start",
+      { body: { redirect_uri: redirectUri, code_challenge: challenge, password } },
+    );
+    return res.authorization_url;
+  }
+
+  async googleLinkComplete(code: string, verifier: string): Promise<void> {
+    await this.api.request("POST", "/v1/auth/google/link/complete", {
+      body: { code, code_verifier: verifier },
+    });
+  }
+
+  /** Keeps a fresh sign-in's tokens and switches the store to the account's space. */
+  private async adopt(res: LoginResponse, clean: string): Promise<void> {
     await this.keep(res);
     await Promise.all([
       this.storage.set(KEY_USER, res.user.id),

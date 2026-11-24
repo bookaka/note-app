@@ -99,6 +99,16 @@ export class ApiClient {
     return this.o.baseUrl;
   }
 
+  /** The client headers every request carries (for transfers made outside request(), P6). */
+  clientHeaders(): Record<string, string> {
+    return { "X-Client-Version": this.o.clientVersion, "X-Client-Platform": this.o.platform };
+  }
+
+  /** Whether this address may be used (https, or http in development builds). */
+  allows(url: string): boolean {
+    return /^https:\/\//i.test(url) || (this.o.allowHttp && /^http:\/\//i.test(url));
+  }
+
   /** Points the client at another server (development builds: the editable address). */
   setBaseUrl(url: string): void {
     this.o.baseUrl = url;

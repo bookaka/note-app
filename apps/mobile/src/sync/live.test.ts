@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { base64ToBytes, bytesToBase64 } from "@note/shared";
-import { LiveClient, liveUrl, type SocketLike } from "./live";
+import {
+  LiveClient,
+  PING_EVERY_MS,
+  PONG_WITHIN_MS,
+  liveUrl,
+  type PresentUser,
+  type SocketLike,
+} from "./live";
 
 const NOTE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
@@ -36,14 +43,18 @@ async function settle() {
 }
 
 function setup() {
+  const sv: { current: Uint8Array | undefined } = { current: undefined };
   const sockets: FakeSocket[] = [];
+  // Reconnect waits, and (apart) the heartbeat's ping and dead-connection timers.
   const timers: { fn: () => void; ms: number }[] = [];
+  const beats: { fn: () => void; ms: number; cleared: boolean }[] = [];
   const got = {
     updates: [] as [string, number[]][],
     acks: [] as string[],
     rejected: [] as unknown[],
     ended: 0,
     upgrade: 0,
+    presence: [] as [string, PresentUser[]][],
   };
   const live = new LiveClient({
     url: "wss://api.example.test/v1/live",
@@ -59,14 +70,23 @@ function setup() {
     onRejected: (r) => got.rejected.push(r),
     onSessionEnded: () => got.ended++,
     onUpgradeRequired: () => got.upgrade++,
+    onPresence: (note, users) => got.presence.push([note, users]),
+    stateVectorOf: () => sv.current,
     setTimer: (fn, ms) => {
+      if (ms === PING_EVERY_MS || ms === PONG_WITHIN_MS) {
+        const b = { fn, ms, cleared: false };
+        beats.push(b);
+        return b;
+      }
       timers.push({ fn, ms });
       return timers.length;
     },
-    clearTimer: () => {},
+    clearTimer: (h) => {
+      if (typeof h === "object" && h !== null) (h as { cleared: boolean }).cleared = true;
+    },
     random: () => 1,
   });
-  return { live, sockets, timers, got, last: () => sockets.at(-1)! };
+  return { live, sockets, timers, beats, got, sv, last: () => sockets.at(-1)! };
 }
 
 describe("LiveClient", () => {
@@ -187,6 +207,80 @@ describe("LiveClient", () => {
     t.live.close();
     t.last().drop(1000);
     expect(t.timers).toHaveLength(0);
+  });
+});
+
+describe("LiveClient presence, suspend and heartbeat (P5)", () => {
+  it("passes presence on for followed notes and clears it when the note or the socket is lost", async () => {
+    const t = setup();
+    t.live.follow(NOTE);
+    t.last().open();
+    await settle();
+    const users = [
+      { user_id: "u-a", email: "alice@example.test" },
+      { user_id: "u-b", email: "bob@example.test" },
+    ];
+    t.last().frame({ t: "presence", note: NOTE, users });
+    t.last().frame({ t: "presence", note: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", users });
+    expect(t.got.presence).toEqual([
+      [
+        NOTE,
+        [
+          { userId: "u-a", email: "alice@example.test" },
+          { userId: "u-b", email: "bob@example.test" },
+        ],
+      ],
+    ]);
+    t.last().drop(1006);
+    expect(t.got.presence.at(-1)).toEqual([NOTE, []]);
+  });
+
+  it("suspends in the background and reconnects at once on resume with the current state vector", async () => {
+    const t = setup();
+    t.live.follow(NOTE, new Uint8Array([1]));
+    t.last().open();
+    await settle();
+    t.live.send(NOTE, new Uint8Array([7]), "9");
+    t.live.suspend();
+    expect(t.last().readyState).toBe(3);
+    expect(t.sockets).toHaveLength(1);
+    expect(t.timers).toHaveLength(0); // no reconnect while in the background
+    t.live.send(NOTE, new Uint8Array([8]), "10"); // typed offline: goes after resume
+    t.sv.current = new Uint8Array([4, 4]);
+    t.live.resume();
+    expect(t.sockets).toHaveLength(2);
+    t.last().open();
+    await settle();
+    expect(t.last().sent.map((f) => f.t)).toEqual(["auth", "open", "update", "update"]);
+    expect(t.last().sent[1]).toEqual({
+      t: "open",
+      note: NOTE,
+      sv: bytesToBase64(new Uint8Array([4, 4])),
+    });
+  });
+
+  it("pings while connected and replaces a connection that stopped answering", async () => {
+    const t = setup();
+    t.live.follow(NOTE);
+    t.last().open();
+    await settle();
+    const ping = t.beats.find((b) => b.ms === PING_EVERY_MS && !b.cleared)!;
+    ping.fn();
+    expect(t.last().sent.at(-1)).toEqual({ t: "ping" });
+    // A pong in time keeps it.
+    t.last().frame({ t: "pong" });
+    expect(t.beats.find((b) => b.ms === PONG_WITHIN_MS)!.cleared).toBe(true);
+    // Next ping gets no answer: the socket is closed and a reconnect is scheduled.
+    t.beats
+      .filter((b) => b.ms === PING_EVERY_MS && !b.cleared)
+      .at(-1)!
+      .fn();
+    const dead = t.beats.filter((b) => b.ms === PONG_WITHIN_MS && !b.cleared).at(-1)!;
+    dead.fn();
+    expect(t.sockets[0]!.readyState).toBe(3);
+    expect(t.timers.at(-1)!.ms).toBe(500);
+    t.timers.at(-1)!.fn();
+    expect(t.sockets).toHaveLength(2);
   });
 });
 

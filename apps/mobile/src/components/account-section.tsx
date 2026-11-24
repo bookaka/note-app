@@ -6,6 +6,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { errorKey } from "../errors";
 import { useStore, useStoreQuery, useT } from "../store/provider";
 import { useSession } from "../sync/provider";
+import { GoogleLinkDialog } from "./google-link-dialog";
 import { GuestUploadDialog, hasGuestRows } from "./guest-upload-dialog";
 import { PasswordDialog } from "./password-dialog";
 
@@ -16,6 +17,7 @@ export function AccountSection() {
   const guestRows = useStoreQuery((s) => hasGuestRows(s.spaceCounts("guest")));
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [googleOpen, setGoogleOpen] = useState(false);
 
   const failed = (e: unknown) => Alert.alert(t(errorKey(e)));
   const signOut = () => {
@@ -59,6 +61,7 @@ export function AccountSection() {
       {state === "signed_in" && (
         <>
           <Row label={t("changePassword")} onPress={() => setPasswordOpen(true)} />
+          <Row label={t("linkGoogle")} onPress={() => setGoogleOpen(true)} />
           {guestRows && <Row label={t("uploadGuestLater")} onPress={() => setUploadOpen(true)} />}
           <Row label={t("signOutEverywhere")} onPress={signOutEverywhere} />
         </>
@@ -66,6 +69,7 @@ export function AccountSection() {
       {state !== "signed_out" && <Row label={t("signOut")} onPress={signOut} />}
       <PasswordDialog visible={passwordOpen} onClose={() => setPasswordOpen(false)} />
       <GuestUploadDialog visible={uploadOpen} onClose={() => setUploadOpen(false)} />
+      <GoogleLinkDialog visible={googleOpen} onClose={() => setGoogleOpen(false)} />
     </View>
   );
 }

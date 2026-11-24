@@ -7,6 +7,8 @@ export default function MainLayout() {
   return (
     <Drawer drawerContent={(props) => <FolderDrawer {...props} />}>
       <Drawer.Screen name="index" options={{ title: t("appName") }} />
+      <Drawer.Screen name="teams" options={{ title: t("teams") }} />
+      <Drawer.Screen name="ask" options={{ title: t("askAi") }} />
       <Drawer.Screen name="trash" options={{ title: t("trash") }} />
       <Drawer.Screen name="settings" options={{ title: t("settings") }} />
       <Drawer.Screen name="notices" options={{ title: t("notices") }} />
