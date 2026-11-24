@@ -59,6 +59,28 @@ type Note struct {
 	DeletedWith *string    `json:"deleted_with"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
+	OwnerID     string     `json:"owner_id"`
+	// Access is "owner" or "shared" (the caller holds a share of someone else's note).
+	Access string `json:"access"`
+}
+
+// Access values.
+const (
+	AccessOwner  = "owner"
+	AccessShared = "shared"
+)
+
+// ViewFor is the note as actor may see it: a recipient gets access "shared" and never the
+// owner's folder or trash branch (S5).
+func (n Note) ViewFor(actor string) Note {
+	if n.OwnerID == "" || n.OwnerID == actor {
+		n.Access = AccessOwner
+		return n
+	}
+	n.Access = AccessShared
+	n.FolderID = nil
+	n.DeletedWith = nil
+	return n
 }
 
 // Result is the answer of a create or a patch.
@@ -171,11 +193,12 @@ func finish(ctx context.Context, tx pgx.Tx, userID, key string, noteID string, r
 	return idempotency.Store(ctx, tx, userID, key, noteID, reply.Status, reply.Result)
 }
 
-const noteColumns = `id::text, title, folder_id::text, tags, version, deleted_at, purge_after, deleted_with::text, created_at, updated_at`
+const noteColumns = `id::text, title, folder_id::text, tags, version, deleted_at, purge_after, deleted_with::text, created_at, updated_at, owner_id::text`
 
 func scanNote(row pgx.Row) (Note, error) {
 	var n Note
-	err := row.Scan(&n.ID, &n.Title, &n.FolderID, &n.Tags, &n.Version, &n.DeletedAt, &n.PurgeAfter, &n.DeletedWith, &n.CreatedAt, &n.UpdatedAt)
+	err := row.Scan(&n.ID, &n.Title, &n.FolderID, &n.Tags, &n.Version, &n.DeletedAt, &n.PurgeAfter, &n.DeletedWith, &n.CreatedAt, &n.UpdatedAt, &n.OwnerID)
+	n.Access = AccessOwner
 	if n.Tags == nil {
 		n.Tags = []string{}
 	}
@@ -247,7 +270,7 @@ func (s *Service) Create(ctx context.Context, scope permission.Scope, key string
 		if err != nil {
 			return err
 		}
-		if _, err := changelog.Append(ctx, tx, scope.Actor(), note.ID, changelog.KindUpsert, note.Version); err != nil {
+		if _, err := changelog.AppendNote(ctx, tx, note.ID, changelog.KindUpsert, note.Version); err != nil {
 			return err
 		}
 		reply = Reply{Status: http.StatusCreated, Result: Result{Note: note}}
@@ -315,6 +338,10 @@ func (s *Service) Patch(ctx context.Context, scope permission.Scope, noteID, key
 		if !granted.Is(permission.Write) || !granted.HeldBy(tx) {
 			return permission.ErrForbiddenOrMissing
 		}
+		// A recipient may change the title only: folders are per user and tags are the owner's (S4).
+		if granted.Shared() && (folderID != nil || in.ClearFolder || in.Tags != nil) {
+			return permission.ErrNotOwner
+		}
 		note, err := scanNote(tx.QueryRow(ctx,
 			`UPDATE notes SET
 			   title = COALESCE($2, title),
@@ -326,10 +353,10 @@ func (s *Service) Patch(ctx context.Context, scope permission.Scope, noteID, key
 		if err != nil {
 			return err
 		}
-		if _, err := changelog.Append(ctx, tx, scope.Actor(), note.ID, changelog.KindUpsert, note.Version); err != nil {
+		if _, err := changelog.AppendNote(ctx, tx, note.ID, changelog.KindUpsert, note.Version); err != nil {
 			return err
 		}
-		reply = Reply{Status: http.StatusOK, Result: Result{Note: note, Superseded: in.BaseVersion != granted.Version()}}
+		reply = Reply{Status: http.StatusOK, Result: Result{Note: note.ViewFor(scope.Actor()), Superseded: in.BaseVersion != granted.Version()}}
 		return finish(ctx, tx, scope.Actor(), key, note.ID, reply)
 	})
 	return reply, err
@@ -358,10 +385,11 @@ func (s *Service) List(ctx context.Context, scope permission.Scope, limit int, a
 		}
 		afterID = strings.ToLower(string(raw))
 	}
+	// The caller's own live notes and the live notes shared with them through a valid share.
 	rows, err := s.pool.Query(ctx,
-		`SELECT `+noteColumns+` FROM notes
-		 WHERE owner_id = $1::uuid AND deleted_at IS NULL AND id > $2::uuid
-		 ORDER BY id LIMIT $3`, scope.Actor(), afterID, limit+1)
+		`SELECT `+noteColumns+` FROM notes n
+		 WHERE n.deleted_at IS NULL AND n.id > $2::uuid AND `+accessibleSQL+`
+		 ORDER BY n.id LIMIT $3`, scope.Actor(), afterID, limit+1)
 	if err != nil {
 		return ListResult{}, err
 	}
@@ -372,7 +400,7 @@ func (s *Service) List(ctx context.Context, scope permission.Scope, limit int, a
 		if err != nil {
 			return ListResult{}, err
 		}
-		out.Items = append(out.Items, n)
+		out.Items = append(out.Items, n.ViewFor(scope.Actor()))
 	}
 	if err := rows.Err(); err != nil {
 		return ListResult{}, err
@@ -414,6 +442,14 @@ func StoreReply(ctx context.Context, tx pgx.Tx, userID, key, noteID string, repl
 
 // NoteColumns is the column list ScanNote reads.
 const NoteColumns = noteColumns
+
+// accessibleSQL is true for a note (alias n) that $1 owns or holds a valid share of: the share's
+// team still has both the owner and the recipient (the same rule as the permission module).
+const accessibleSQL = `(n.owner_id = $1::uuid OR EXISTS (
+	SELECT 1 FROM shares sh
+	JOIN team_members o ON o.team_id = sh.team_id AND o.user_id = n.owner_id
+	JOIN team_members m ON m.team_id = sh.team_id AND m.user_id = sh.recipient_id
+	WHERE sh.note_id = n.id AND sh.recipient_id = $1::uuid))`
 
 // ScanNote reads a row of NoteColumns.
 func ScanNote(row pgx.Row) (Note, error) { return scanNote(row) }

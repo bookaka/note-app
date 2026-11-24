@@ -51,6 +51,11 @@ const (
 	Restore Action = "restore"
 	// Purge deletes a note for good ("delete now"), live or already deleted.
 	Purge Action = "purge"
+	// Share adds or removes the note's shares (owner only, live note).
+	Share Action = "share"
+	// Recover turns an edit that reached a deleted note into the editor's recovered copy (owner or
+	// recipient; deleted, not purged). It grants nothing on the deleted note itself.
+	Recover Action = "recover"
 )
 
 var (
@@ -74,9 +79,9 @@ func normalize(id string) (string, bool) {
 // deleted notes; nothing works on a purged one.
 func requiresLive(a Action) (live, known bool) {
 	switch a {
-	case Read, Write, Delete:
+	case Read, Write, Delete, Share:
 		return true, true
-	case Restore, Purge:
+	case Restore, Purge, Recover:
 		return false, true
 	}
 	return false, false
@@ -84,21 +89,40 @@ func requiresLive(a Action) (live, known bool) {
 
 func writes(a Action) bool { return a != Read }
 
+// recipientMay lists what a recipient of a valid share may do (S3): read and write the note, and
+// have an edit to the deleted note kept in a recovered copy. Everything else is the owner's.
+func recipientMay(a Action) bool { return a == Read || a == Write || a == Recover }
+
 // decide is the whole policy, as a pure function (see the table test). The order is: permission
-// first (so a stranger learns nothing), then deleted, then purged.
-func decide(actor, owner string, exists, deleted, purged bool, action Action) error {
+// first (so a stranger learns nothing), then deleted, then purged. shared means the actor holds a
+// valid share of the note (both still in the share's team).
+func decide(actor, owner string, shared, exists, deleted, purged bool, action Action) error {
 	live, known := requiresLive(action)
-	if !known || actor == "" || !exists || actor != owner {
+	if !known || actor == "" || !exists || action == Maintain {
 		return ErrForbiddenOrMissing
+	}
+	if actor != owner {
+		if !shared {
+			return ErrForbiddenOrMissing
+		}
+		if !recipientMay(action) {
+			return ErrNotOwner
+		}
 	}
 	if purged {
 		return ErrPurged
+	}
+	if action == Recover && !deleted {
+		return ErrNotDeletedForRecover
 	}
 	if deleted && live {
 		return ErrDeleted
 	}
 	return nil
 }
+
+// ErrNotDeletedForRecover means a Recover was asked for a note that is live (restored meanwhile).
+var ErrNotDeletedForRecover = errors.New("permission: the note is not deleted")
 
 // Granted proves that Authorize allowed an action on a note. Its fields are unexported, so only this
 // package can make a valid one; the zero value is not valid. Service functions must check Valid.
@@ -110,7 +134,14 @@ type Granted struct {
 	actor   string
 	version int64
 	deleted bool
+	owner   string
 }
+
+// Owner is the note's owner (equal to Actor unless the actor is a recipient of a share).
+func (g Granted) Owner() string { return g.owner }
+
+// Shared reports whether the grant was made to a recipient of a share, not to the owner.
+func (g Granted) Shared() bool { return g.ok && g.owner != g.actor }
 
 // Is reports whether this grant authorizes exactly this action. A Read grant (which holds only a
 // share lock) never authorizes a write, a Delete grant never authorizes Purge, and so on.
@@ -193,6 +224,7 @@ type rowState struct {
 	deleted, purged bool
 	version         int64
 	exists          bool
+	shared          bool // the actor holds a valid share (notes only)
 }
 
 func (r resource) read(ctx context.Context, tx pgx.Tx, id, lock string) (rowState, error) {
@@ -206,6 +238,24 @@ func (r resource) read(ctx context.Context, tx pgx.Tx, id, lock string) (rowStat
 	s.exists = err == nil
 	return s, err
 }
+
+// readFor is read plus, for a note the actor does not own, whether the actor holds a valid share:
+// a share row whose team still has both the owner and the recipient as members (S2).
+func (r resource) readFor(ctx context.Context, tx pgx.Tx, actor, id, lock string) (rowState, error) {
+	s, err := r.read(ctx, tx, id, lock)
+	if err != nil || !s.exists || s.owner == actor || r.table != noteResource.table {
+		return s, err
+	}
+	err = tx.QueryRow(ctx, validShareSQL, id, actor, s.owner).Scan(&s.shared)
+	return s, err
+}
+
+// validShareSQL is the one definition of a valid share ($1 note, $2 recipient, $3 owner).
+const validShareSQL = `SELECT EXISTS (
+	SELECT 1 FROM shares sh
+	JOIN team_members o ON o.team_id = sh.team_id AND o.user_id = $3::uuid
+	JOIN team_members m ON m.team_id = sh.team_id AND m.user_id = sh.recipient_id
+	WHERE sh.note_id = $1::uuid AND sh.recipient_id = $2::uuid)`
 
 func (r resource) advisoryLock(ctx context.Context, tx pgx.Tx, id string) error {
 	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, r.namespace, id)
@@ -234,15 +284,16 @@ func (r resource) authorize(ctx context.Context, tx pgx.Tx, actor, id string, ac
 
 	// 1. A lock-free look decides everything a stranger could learn: not the owner, or no such
 	// row, is refused at once, taking no lock and waiting for nothing.
-	s, err = r.read(ctx, tx, rowID, "")
+	s, err = r.readFor(ctx, tx, actorID, rowID, "")
 	if err != nil {
 		return "", "", rowState{}, err
 	}
-	if err := decide(actorID, s.owner, s.exists, s.deleted, s.purged, action); err != nil {
+	if err := decide(actorID, s.owner, s.shared, s.exists, s.deleted, s.purged, action); err != nil {
 		return "", "", rowState{}, err
 	}
 
-	// 2. Only the owner locks, then looks again: the row may have changed while waiting.
+	// 2. Only the owner (or a recipient) locks, then looks again: the row or the share may have
+	// changed while waiting.
 	lock := "FOR SHARE"
 	if writes(action) {
 		if err := r.advisoryLock(ctx, tx, rowID); err != nil {
@@ -250,11 +301,11 @@ func (r resource) authorize(ctx context.Context, tx pgx.Tx, actor, id string, ac
 		}
 		lock = "FOR UPDATE"
 	}
-	s, err = r.read(ctx, tx, rowID, lock)
+	s, err = r.readFor(ctx, tx, actorID, rowID, lock)
 	if err != nil {
 		return "", "", rowState{}, err
 	}
-	if err := decide(actorID, s.owner, s.exists, s.deleted, s.purged, action); err != nil {
+	if err := decide(actorID, s.owner, s.shared, s.exists, s.deleted, s.purged, action); err != nil {
 		return "", "", rowState{}, err
 	}
 	return actorID, rowID, s, nil
@@ -294,7 +345,7 @@ func (a *Authorizer) Authorize(ctx context.Context, tx pgx.Tx, actor, noteID str
 	if err != nil {
 		return Granted{}, err
 	}
-	return Granted{ok: true, action: action, tx: tx, noteID: note, actor: actorID, version: s.version, deleted: s.deleted}, nil
+	return Granted{ok: true, action: action, tx: tx, noteID: note, actor: actorID, version: s.version, deleted: s.deleted, owner: s.owner}, nil
 }
 
 // Maintain is the action of the server's own background jobs (compaction, the purge job). It is
@@ -310,7 +361,7 @@ func (a *Authorizer) Maintain(ctx context.Context, tx pgx.Tx, noteID string) (Gr
 	if err != nil {
 		return Granted{}, err
 	}
-	return Granted{ok: true, action: Maintain, tx: tx, noteID: note, actor: s.owner, version: s.version, deleted: s.deleted}, nil
+	return Granted{ok: true, action: Maintain, tx: tx, noteID: note, actor: s.owner, version: s.version, deleted: s.deleted, owner: s.owner}, nil
 }
 
 // FolderGranted proves that AuthorizeFolder (or MaintainFolder) allowed an action on a folder. Like

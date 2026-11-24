@@ -25,10 +25,13 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"note/api/internal/admin"
+	"note/api/internal/ai"
 	"note/api/internal/apitest"
+	"note/api/internal/attachments"
 	"note/api/internal/audit"
 	"note/api/internal/auth"
 	"note/api/internal/bodysync"
+	"note/api/internal/comments"
 	"note/api/internal/db"
 	"note/api/internal/folders"
 	"note/api/internal/httpapi"
@@ -38,7 +41,10 @@ import (
 	"note/api/internal/notes"
 	"note/api/internal/notices"
 	"note/api/internal/permission"
+	"note/api/internal/shares"
+	"note/api/internal/teams"
 	"note/api/internal/testdb"
+	"note/api/internal/useritems"
 	"note/api/internal/yjs"
 )
 
@@ -63,6 +69,9 @@ type authEnv struct {
 	clock    *time.Time // the sign-in throttle's clock
 	// sessionTime moves the session store's and the access tokens' clock: real time plus this offset.
 	sessionTime *atomic.Int64
+	teams       *teams.Service
+	attach      *attachments.Service
+	aiProvider  *recordingProvider
 }
 
 func newAuthEnv(t *testing.T) authEnv {
@@ -117,21 +126,39 @@ func newAuthEnvOn(t *testing.T, pool *pgxpool.Pool, aliveTTL time.Duration) auth
 	life.SetNotifier(gone)
 	folderSvc := folders.New(pool, permission.New())
 	folderSvc.SetAudit(audit.New(auditOut))
+	teamSvc := teams.New(pool, permission.New(), audit.New(auditOut))
+	shareSvc := shares.New(pool, permission.New(), audit.New(auditOut))
+	blobs, err := attachments.NewFSStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	attachSvc := attachments.New(pool, permission.New(), blobs, 30<<20)
+	aiProvider := &recordingProvider{}
+	aiSvc := ai.New(pool, permission.New(), yjs.New(), aiProvider, ai.Caps{Requests: 3, Tokens: 1_000_000})
 	router := httpapi.NewRouter(httpapi.Deps{
 		DB: pool, Tokens: tokens, Sessions: alive, Logger: log, ServerVersion: "test",
 		Auth: &httpapi.AuthDeps{Accounts: auth.NewPGAccounts(pool), Store: sessions, Throttle: throttle, Boss: handler,
 			Pool: pool, Audit: audit.New(auditOut), RefreshLimiter: auth.NewLimiter(time.Now, 1000, time.Minute)},
-		Notes:     notes.New(pool, permission.New()),
-		Folders:   folderSvc,
-		Body:      body,
-		Lifecycle: life,
-		Notices:   notices.New(pool),
+		Notes:       notes.New(pool, permission.New()),
+		Folders:     folderSvc,
+		Body:        body,
+		Lifecycle:   life,
+		Notices:     notices.New(pool),
+		Teams:       teamSvc,
+		Shares:      shareSvc,
+		Attachments: attachSvc,
+		AI:          aiSvc,
+		Comments:    comments.New(pool, permission.New()),
+		UserItems:   useritems.New(pool),
+		TeamLimits: httpapi.TeamLimiters{
+			Invite: auth.NewLimiter(time.Now, 1000, time.Hour), Public: auth.NewLimiter(time.Now, 1000, time.Minute),
+		},
 	})
 	client := apitest.New(t, router.Handler())
 	client.RemoteAddr = "198.51.100.1:5000"
 	addUser(t, pool, "owner@example.test", "boss", ownerPassword, false)
 	return authEnv{pool: pool, body: body, life: life, auditOut: auditOut, gone: gone, client: client, handler: router.Handler(), sessions: sessions, signIn: hook,
-		throttle: throttle, clock: clock, sessionTime: offset}
+		throttle: throttle, clock: clock, sessionTime: offset, teams: teamSvc, attach: attachSvc, aiProvider: aiProvider}
 }
 
 // signInHook wraps the account lookup of the sign-in. After the next successful lookup it runs

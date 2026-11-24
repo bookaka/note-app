@@ -165,7 +165,7 @@ func (s *Service) Append(ctx context.Context, scope permission.Scope, noteID str
 		if err != nil {
 			return err
 		}
-		out, err = appendLocked(ctx, tx, g, update, ref)
+		out, err = appendLocked(ctx, tx, s.engine, g, update, ref)
 		return err
 	})
 	if err != nil {
@@ -178,9 +178,12 @@ func (s *Service) Append(ctx context.Context, scope permission.Scope, noteID str
 
 // appendLocked stores the update under a Write grant held by tx. It is the only function that
 // inserts into yjs_updates for a live note.
-func appendLocked(ctx context.Context, tx pgx.Tx, g permission.Granted, update []byte, ref string) (Appended, error) {
+func appendLocked(ctx context.Context, tx pgx.Tx, engine yjs.Engine, g permission.Granted, update []byte, ref string) (Appended, error) {
 	if !g.Is(permission.Write) || !g.HeldBy(tx) {
 		return Appended{}, permission.ErrForbiddenOrMissing
+	}
+	if err := rollSession(ctx, tx, engine, g); err != nil {
+		return Appended{}, err
 	}
 	var snapBytes, logBytes int64
 	var logCount int
@@ -205,7 +208,7 @@ func appendLocked(ctx context.Context, tx pgx.Tx, g permission.Granted, update [
 		g.NoteID()).Scan(&version); err != nil {
 		return Appended{}, err
 	}
-	if _, err := changelog.Append(ctx, tx, g.Actor(), g.NoteID(), changelog.KindUpsert, version); err != nil {
+	if _, err := changelog.AppendNote(ctx, tx, g.NoteID(), changelog.KindUpsert, version); err != nil {
 		return Appended{}, err
 	}
 	return Appended{
@@ -326,7 +329,7 @@ func (s *Service) AppendInTx(ctx context.Context, tx pgx.Tx, g permission.Grante
 	if err != nil {
 		return Appended{}, err
 	}
-	return appendLocked(ctx, tx, g, update, ref)
+	return appendLocked(ctx, tx, s.engine, g, update, ref)
 }
 
 // Committed runs the after-commit listeners for an append made with AppendInTx.

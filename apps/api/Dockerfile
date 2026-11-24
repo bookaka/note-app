@@ -6,10 +6,15 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
+# An empty directory for the audit file (AUDIT_LOG_PATH). A named volume mounted there takes the
+# directory's owner on first use, so the non-root server can append to it.
+RUN mkdir -p /out/audit /out/attachments
 
 # Run stage: no shell, no package manager, non-root user (65532).
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 COPY --from=build /out/api /api
+COPY --from=build --chown=65532:65532 /out/audit /var/log/note
+COPY --from=build --chown=65532:65532 /out/attachments /var/lib/note/attachments
 USER nonroot:nonroot
 EXPOSE 8080
 HEALTHCHECK --interval=5s --timeout=4s --retries=10 CMD ["/api", "healthcheck"]

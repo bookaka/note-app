@@ -33,6 +33,8 @@ const (
 	KindTombstone = "tombstone"
 	KindPurged    = "purged"
 	KindNotice    = "notice"
+	// KindRevoked tells one recipient that their access to a shared note ended (P4).
+	KindRevoked = "revoked"
 )
 
 // Entities a row can describe.
@@ -60,7 +62,7 @@ var uuidShape = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4
 
 func validKind(kind string) bool {
 	switch kind {
-	case KindUpsert, KindTombstone, KindPurged, KindNotice:
+	case KindUpsert, KindTombstone, KindPurged, KindNotice, KindRevoked:
 		return true
 	}
 	return false
@@ -69,6 +71,55 @@ func validKind(kind string) bool {
 // Append adds a note row for audience inside the caller's transaction and returns its sequence number.
 func Append(ctx context.Context, tx pgx.Tx, audience, noteID, kind string, version int64) (int64, error) {
 	return appendRow(ctx, tx, EntityNote, audience, noteID, kind, version)
+}
+
+// AppendNote adds a note row for every user who can see the note: its owner and every recipient
+// of a share (P4, S6). The shares are read inside the caller's transaction, which holds the note's
+// lock, so the audience matches the access at commit. It returns the owner's row number.
+func AppendNote(ctx context.Context, tx pgx.Tx, noteID, kind string, version int64) (int64, error) {
+	audience, err := NoteAudience(ctx, tx, noteID)
+	if err != nil {
+		return 0, err
+	}
+	if len(audience) == 0 {
+		return 0, errors.New("changelog: the note has no owner")
+	}
+	first := int64(0)
+	for i, user := range audience {
+		seq, err := appendRow(ctx, tx, EntityNote, user, noteID, kind, version)
+		if err != nil {
+			return 0, err
+		}
+		if i == 0 {
+			first = seq
+		}
+	}
+	return first, nil
+}
+
+// NoteAudience is the note's owner followed by the recipients of its shares, in id order. Every
+// share row counts: a share whose team membership ended is deleted in the same transaction as
+// that membership, so rows and validity agree at commit.
+func NoteAudience(ctx context.Context, tx pgx.Tx, noteID string) ([]string, error) {
+	rows, err := tx.Query(ctx,
+		`SELECT owner_id::text, 0 AS o FROM notes WHERE id = $1::uuid
+		 UNION ALL
+		 SELECT recipient_id::text, 1 FROM shares WHERE note_id = $1::uuid
+		 ORDER BY 2, 1`, noteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		var order int
+		if err := rows.Scan(&id, &order); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 // AppendFolder adds a folder row for audience inside the caller's transaction and returns its

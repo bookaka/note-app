@@ -58,11 +58,11 @@ func TestDecisionTable(t *testing.T) {
 		{"anyone writes a note that does not exist", stranger, missing, Write, ErrForbiddenOrMissing},
 
 		{"an empty actor", "", live, Read, ErrForbiddenOrMissing},
-		{"an unknown action is denied", owner, live, Action("share"), ErrForbiddenOrMissing},
+		{"an unknown action is denied", owner, live, Action("bogus"), ErrForbiddenOrMissing},
 		{"the zero action is denied", owner, live, Action(""), ErrForbiddenOrMissing},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := decide(tc.actor, tc.s.owner, tc.s.exists, tc.s.deleted, tc.s.purged, tc.action)
+			got := decide(tc.actor, tc.s.owner, false, tc.s.exists, tc.s.deleted, tc.s.purged, tc.action)
 			if !errors.Is(got, tc.want) && !(got == nil && tc.want == nil) {
 				t.Errorf("decide = %v, want %v", got, tc.want)
 			}
@@ -77,7 +77,7 @@ func TestAStrangerGetsTheSameErrorValueForEveryHiddenState(t *testing.T) {
 		{exists: true, owner: owner, deleted: true},
 		{exists: true, owner: owner, deleted: true, purged: true},
 	} {
-		err := decide(stranger, s.owner, s.exists, s.deleted, s.purged, Read)
+		err := decide(stranger, s.owner, false, s.exists, s.deleted, s.purged, Read)
 		if err == nil {
 			t.Fatal("a stranger must never be granted access")
 		}
@@ -141,7 +141,7 @@ func TestAGrantRecordsItsActionSoAWeakerGrantCannotAuthorizeAStrongerOperation(t
 func TestDecideNeverGrantsMaintainToAUser(t *testing.T) {
 	owner := "3f2b1c1e-0d7a-4c63-9d57-0f6b2f1a9e11"
 	for _, deleted := range []bool{false, true} {
-		if err := decide(owner, owner, true, deleted, false, Maintain); err != ErrForbiddenOrMissing {
+		if err := decide(owner, owner, false, true, deleted, false, Maintain); err != ErrForbiddenOrMissing {
 			t.Errorf("owner asking for Maintain (deleted=%v): %v", deleted, err)
 		}
 	}
@@ -174,7 +174,7 @@ func TestFolderDecisionTable(t *testing.T) {
 	} {
 		for _, a := range actions {
 			t.Run(tc.name+"/"+string(a), func(t *testing.T) {
-				got := decide(tc.actor, tc.s.owner, tc.s.exists, tc.s.deleted, tc.s.purged, a)
+				got := decide(tc.actor, tc.s.owner, false, tc.s.exists, tc.s.deleted, tc.s.purged, a)
 				want := tc.want[a]
 				if got != want {
 					t.Errorf("decide = %v, want %v", got, want)
@@ -183,8 +183,8 @@ func TestFolderDecisionTable(t *testing.T) {
 		}
 	}
 	// Maintain and unknown actions are never granted to a user, folders included.
-	for _, a := range []Action{Maintain, Action("share"), Action("")} {
-		if err := decide(owner, owner, true, false, false, a); err != ErrForbiddenOrMissing {
+	for _, a := range []Action{Maintain, Action("bogus"), Action("")} {
+		if err := decide(owner, owner, false, true, false, false, a); err != ErrForbiddenOrMissing {
 			t.Errorf("owner asking for %q on a live folder: %v", a, err)
 		}
 	}
@@ -212,5 +212,50 @@ func TestAFolderGrantRecordsItsAction(t *testing.T) {
 	}
 	if (FolderGranted{ok: true, action: Write}).Action() != Write {
 		t.Error("Action returns the granted action")
+	}
+}
+
+// Recipients of a valid share (S3): read, write and recover; everything else is the owner's, and
+// they are told so (they already know the note exists). Without a valid share they are strangers.
+func TestRecipientDecisionTable(t *testing.T) {
+	const recipient = "33333333-3333-4333-8333-333333333333"
+	for _, tc := range []struct {
+		name                    string
+		shared, deleted, purged bool
+		action                  Action
+		want                    error
+	}{
+		{"recipient reads", true, false, false, Read, nil},
+		{"recipient writes", true, false, false, Write, nil},
+		{"recipient deletes", true, false, false, Delete, ErrNotOwner},
+		{"recipient restores", true, true, false, Restore, ErrNotOwner},
+		{"recipient purges", true, false, false, Purge, ErrNotOwner},
+		{"recipient shares on", true, false, false, Share, ErrNotOwner},
+		{"recipient reads a deleted note", true, true, false, Read, ErrDeleted},
+		{"recipient writes a deleted note", true, true, false, Write, ErrDeleted},
+		{"recipient recovers an edit to a deleted note", true, true, false, Recover, nil},
+		{"recover of a live note", true, false, false, Recover, ErrNotDeletedForRecover},
+		{"recipient writes a purged note", true, true, true, Write, ErrPurged},
+		{"recipient never gets Maintain", true, false, false, Maintain, ErrForbiddenOrMissing},
+		{"revoked recipient reads", false, false, false, Read, ErrForbiddenOrMissing},
+		{"revoked recipient deletes", false, false, false, Delete, ErrForbiddenOrMissing},
+		{"revoked recipient, deleted note", false, true, false, Recover, ErrForbiddenOrMissing},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := decide(recipient, owner, tc.shared, true, tc.deleted, tc.purged, tc.action)
+			if got != tc.want {
+				t.Errorf("decide = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	// The owner may share a live note and recover an edit to a deleted one, not share a deleted one.
+	if err := decide(owner, owner, false, true, false, false, Share); err != nil {
+		t.Errorf("owner shares: %v", err)
+	}
+	if err := decide(owner, owner, false, true, true, false, Share); err != ErrDeleted {
+		t.Errorf("owner shares a deleted note: %v", err)
+	}
+	if err := decide(owner, owner, false, true, true, false, Recover); err != nil {
+		t.Errorf("owner recovers: %v", err)
 	}
 }

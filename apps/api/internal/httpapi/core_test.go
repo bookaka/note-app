@@ -18,16 +18,22 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	apidoc "note/api/api"
+	"note/api/internal/ai"
 	"note/api/internal/apitest"
 	"note/api/internal/apperr"
+	"note/api/internal/attachments"
 	"note/api/internal/auth"
 	"note/api/internal/bodysync"
+	"note/api/internal/comments"
 	"note/api/internal/folders"
 	"note/api/internal/lifecycle"
 	"note/api/internal/logx"
 	"note/api/internal/notes"
 	"note/api/internal/notices"
 	"note/api/internal/permission"
+	"note/api/internal/shares"
+	"note/api/internal/teams"
+	"note/api/internal/useritems"
 	"note/api/internal/yjs"
 )
 
@@ -127,6 +133,12 @@ func newEnv(t *testing.T, mutate func(*Deps)) testEnv {
 	deps.Live = stubLive{}
 	deps.Lifecycle = lifecycle.New(nil, permission.New(), nil, nil, deps.Logger)
 	deps.Notices = notices.New(nil)
+	deps.Teams = teams.New(nil, permission.New(), nil)
+	deps.Shares = shares.New(nil, permission.New(), nil)
+	deps.Attachments = attachments.New(nil, permission.New(), nil, 0)
+	deps.AI = ai.New(nil, permission.New(), yjs.New(), nil, ai.Caps{})
+	deps.Comments = comments.New(nil, permission.New())
+	deps.UserItems = useritems.New(nil)
 	if mutate != nil {
 		mutate(&deps)
 	}

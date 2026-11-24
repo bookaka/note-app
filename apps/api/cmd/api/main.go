@@ -1,11 +1,12 @@
 // Command api is the note server: the HTTP API (api/openapi.yaml), the live socket (api/live-protocol.md),
 // the compaction worker, the purge job and the cleanup loop, plus the operator subcommands
-// `api admin bootstrap|reset-password` and `api healthcheck` (used by the container probe). See README.md.
+// `api admin bootstrap|reset-password|account-limit|remove-user|replay-audit` and `api healthcheck` (used by the container probe). See README.md.
 package main
 
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -16,9 +17,12 @@ import (
 	"time"
 
 	"note/api/internal/admin"
+	"note/api/internal/ai"
+	"note/api/internal/attachments"
 	"note/api/internal/audit"
 	"note/api/internal/auth"
 	"note/api/internal/bodysync"
+	"note/api/internal/comments"
 	"note/api/internal/config"
 	"note/api/internal/db"
 	"note/api/internal/folders"
@@ -30,6 +34,9 @@ import (
 	"note/api/internal/notices"
 	"note/api/internal/permission"
 	"note/api/internal/serve"
+	"note/api/internal/shares"
+	"note/api/internal/teams"
+	"note/api/internal/useritems"
 	"note/api/internal/yjs"
 )
 
@@ -114,15 +121,47 @@ func run(cfg config.Config, log *slog.Logger) error {
 		OriginPatterns: originHosts(cfg.CORSAllowedOrigins),
 	}, tokens, alive, bodySvc, log) // sockets sign in like requests, then follow their session
 	hub.AddRevokeObserver(alive) // before Listen: no announcement is missed
+	// Presence frames name people by their email (P5).
+	hub.SetDirectory(func(ctx context.Context, userID string) (string, error) {
+		u, err := accounts.FindByID(ctx, userID)
+		if err != nil {
+			return "", err
+		}
+		return u.Email, nil
+	})
 	if err := hub.Listen(ctx, pool); err != nil {
 		return err
 	}
-	lifecycleAudit := audit.New(os.Stdout)
-	lifecycleSvc := lifecycle.New(pool, authz, bodySvc, lifecycleAudit, log)
-	folderSvc.SetAudit(lifecycleAudit)
+	auditOut, err := openAuditFile(cfg.AuditLogPath)
+	if err != nil {
+		return err
+	}
+	if auditOut != nil {
+		defer auditOut.Close()
+	}
+	// One audit logger for the whole server: stdout, plus the audit file when one is set.
+	auditLog := audit.New(auditWriter(os.Stdout, cfg.AuditLogPath, auditOut))
+	lifecycleSvc := lifecycle.New(pool, authz, bodySvc, auditLog, log)
+	folderSvc.SetAudit(auditLog)
 	hub.SetRecoverer(lifecycleSvc.RecoverUpdate)
 	lifecycleSvc.SetNotifier(hub)
+	teamSvc := teams.New(pool, authz, auditLog)
+	teamSvc.SetShareNotifier(hub)
+	shareSvc := shares.New(pool, authz, auditLog)
+	shareSvc.SetNotifier(hub)
+	blobs, err := attachments.NewFSStore(cfg.AttachmentsDir)
+	if err != nil {
+		return err
+	}
+	attachmentSvc := attachments.New(pool, authz, blobs, cfg.AttachmentQuotaBytes)
+	// AI answers (P8): the provider is a strategy chosen by AI_PROVIDER; unset means off.
+	aiProvider, err := ai.NewProvider(cfg.AIProvider, os.Getenv)
+	if err != nil {
+		return err
+	}
+	aiSvc := ai.New(pool, authz, yjs.New(), aiProvider, ai.Caps{Requests: cfg.AIDailyRequests, Tokens: cfg.AIDailyTokens})
 	go purgeLoop(ctx, lifecycleSvc, cfg.PurgeInterval, log)
+	go sweepLoop(ctx, attachmentSvc, log)
 	go cleanupLoop(ctx, flows, noteSvc, log)
 	handler := httpapi.NewHandler(httpapi.Deps{
 		DB: pool, Tokens: tokens, Sessions: alive, Logger: log, ServerVersion: version,
@@ -132,14 +171,20 @@ func run(cfg config.Config, log *slog.Logger) error {
 			Accounts: accounts, Store: sessions, Throttle: auth.NewThrottle(time.Now), Boss: boss,
 			Flows: flows, Google: google, Limiter: auth.NewLimiter(time.Now, 20, time.Minute),
 			RefreshLimiter: auth.NewLimiter(time.Now, 30, time.Minute),
-			Pool:           pool, Audit: audit.New(os.Stdout),
+			Pool:           pool, Audit: auditLog,
 		},
-		Notes:     noteSvc,
-		Body:      bodySvc,
-		Live:      hub,
-		Lifecycle: lifecycleSvc,
-		Notices:   notices.New(pool),
-		Folders:   folderSvc,
+		Notes:       noteSvc,
+		Body:        bodySvc,
+		Live:        hub,
+		Lifecycle:   lifecycleSvc,
+		Notices:     notices.New(pool),
+		Folders:     folderSvc,
+		Teams:       teamSvc,
+		Shares:      shareSvc,
+		Attachments: attachmentSvc,
+		AI:          aiSvc,
+		Comments:    comments.New(pool, authz),
+		UserItems:   useritems.New(pool),
 	})
 
 	server := &http.Server{
@@ -188,10 +233,33 @@ func purgeLoop(ctx context.Context, svc *lifecycle.Service, every time.Duration,
 				log.Warn("purge job cannot read the database clock", "error_type", fmt.Sprintf("%T", err))
 				continue
 			}
+			if n, err := bodysync.PruneVersions(ctx, svc.Pool()); err != nil {
+				log.Warn("pruning old versions failed", "error_type", fmt.Sprintf("%T", err))
+			} else if n > 0 {
+				log.Info("old note versions removed", "count", n)
+			}
 			if n, err := svc.PurgeDue(ctx, now); err != nil {
 				log.Warn("purge job failed", "error_type", fmt.Sprintf("%T", err))
 			} else if n > 0 {
 				log.Info("deleted notes purged", "count", n)
+			}
+		}
+	}
+}
+
+// sweepLoop deletes stored attachment bytes no note refers to any more (after a purge), hourly.
+func sweepLoop(ctx context.Context, svc *attachments.Service, log *slog.Logger) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if n, err := svc.Sweep(ctx, time.Now()); err != nil {
+				log.Warn("attachment sweep failed", "error_type", fmt.Sprintf("%T", err))
+			} else if n > 0 {
+				log.Info("unreferenced attachment files removed", "count", n)
 			}
 		}
 	}
@@ -239,8 +307,38 @@ func runAdmin(args []string) int {
 		return 1
 	}
 	defer pool.Close()
-	env := &admin.Env{Pool: pool, Audit: audit.New(os.Stderr)}
+	path := os.Getenv("AUDIT_LOG_PATH")
+	auditOut, err := openAuditFile(path)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	if auditOut != nil {
+		defer auditOut.Close()
+	}
+	env := admin.NewEnv(pool, audit.New(auditWriter(os.Stderr, path, auditOut)))
 	return admin.Run(ctx, env, args, os.Stdin, os.Stdout, os.Stderr)
+}
+
+// openAuditFile opens the audit file for appending (nil when no path is set). The file lives
+// outside the database, so the audit lines survive a restore and can be replayed (design D16).
+func openAuditFile(path string) (*os.File, error) {
+	if path == "" {
+		return nil, nil
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("AUDIT_LOG_PATH: the audit file cannot be opened for appending")
+	}
+	return f, nil
+}
+
+// auditWriter is where audit lines go: the stream, and also the audit file when one is open.
+func auditWriter(stream io.Writer, path string, file *os.File) io.Writer {
+	if path == "" || file == nil {
+		return stream
+	}
+	return io.MultiWriter(stream, file)
 }
 
 // healthURL turns the listen address into a local URL for the container health probe.

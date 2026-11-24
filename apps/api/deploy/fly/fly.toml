@@ -1,0 +1,54 @@
+# DRAFT for the production server on Fly.io (P9). Not deployed: the host is the user's decision
+# (it costs money and publishes the service). Before the first deploy, replace every REPLACE_ME and
+# read docs/runbook.md "First deploy". Secrets are set with `fly secrets set`, never in this file:
+#   DATABASE_URL (managed Postgres with encryption at rest and daily backups), JWT_SIGNING_KEY,
+#   POSTGRES_PASSWORD is not used here, and the AI provider's key once one is added.
+app = "REPLACE_ME"
+primary_region = "sin" # Singapore: the closest region to the team (Vietnam)
+
+[build]
+  dockerfile = "../../Dockerfile"
+
+[deploy]
+  # Migrations run once per release, before the new machines start. Take a backup first
+  # (runbook: "Every release").
+  release_command = "admin migrate"
+  strategy = "immediate" # one instance: the live hub is in memory (README "Known limits")
+
+[env]
+  API_ADDR = "0.0.0.0:8080"
+  MIGRATE_ON_START = "false"
+  LOG_LEVEL = "info"
+  PURGE_INTERVAL = "1h"
+  MIN_APP_VERSION = ""
+  TRUSTED_PROXIES = "" # set to Fly's proxy range once verified, so client addresses are real
+  PUBLIC_BASE_URL = "https://REPLACE_ME.fly.dev"
+  # One volume per machine on Fly: attachments and the audit file share it. The audit file must
+  # still be copied off the machine daily (runbook), so a restore can replay it.
+  ATTACHMENTS_DIR = "/data/attachments"
+  AUDIT_LOG_PATH = "/data/audit/audit.log"
+  AI_PROVIDER = ""
+
+[[mounts]]
+  source = "note_data"
+  destination = "/data"
+  # To verify on the first deploy: the server runs as uid 65532 and must be able to create
+  # /data/attachments and /data/audit (see runbook "First deploy").
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off" # live sockets need the machine running
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "15s"
+    timeout = "3s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -29,6 +29,7 @@ updates) are base64, as in the P1 spike. The URL carries no token and no note id
 | `{"t":"open","note":"<uuid>","sv":"<base64 state vector, optional>"}`                    | Follow a note. The server checks access, then answers `sync` (or `denied`).                                                                                                                                                                                                                                                                                                    |
 | `{"t":"update","note":"<uuid>","data":"<base64 Yjs update>","ref":"<client reference>"}` | Append an update. Answered by `ack`, or `rejected`/`denied`.                                                                                                                                                                                                                                                                                                                   |
 | `{"t":"close_note","note":"<uuid>"}`                                                     | Stop following a note.                                                                                                                                                                                                                                                                                                                                                         |
+| `{"t":"cursor","note":"<uuid>","data":"<base64, at most 512 bytes; empty clears>"}`      | Share this device's cursor or selection in a note it has open (P11). The data is the client's own encoding (two Yjs relative positions as JSON). Dropped silently unless the socket is present in the note; never stored. Counts toward the frame rate limit: send at most a few per second.                                                                                   |
 | `{"t":"ping"}`                                                                           | Keep-alive; answered by `pong`.                                                                                                                                                                                                                                                                                                                                                |
 
 ## Frames from the server
@@ -41,11 +42,23 @@ updates) are base64, as in the P1 spike. The URL carries no token and no note id
 | `{"t":"denied","note":"<uuid>"}`                                                                                                                   | The note cannot be followed: it belongs to someone else, does not exist, or was deleted or lost while followed. The server stops following it. Further updates for it are refused. The socket stays open. |
 | `{"t":"rejected","note":"<uuid>","ref":"...","reason":"deleted"\|"purged"\|"too_large"\|"invalid","recovered_note_id":"<uuid, only for deleted>"}` | The update was not applied. For a deleted note a recovered copy owned by the editor was created.                                                                                                          |
 | `{"t":"pong"}`                                                                                                                                     | Answer to `ping`.                                                                                                                                                                                         |
+| `{"t":"presence","note":"<uuid>","users":[{"user_id":"<uuid>","email":"..."}]}`                                                                    | Who has the note open (one entry per person, the receiver included, sorted by email). Sent to everyone with the note open while two or more people have it open, and once more when it drops back to one. |
+| `{"t":"cursor","note":"<uuid>","from":"<socket id>","user_id":"<uuid>","email":"...","data":"<base64>"}`                                           | Another socket's cursor in a note this socket has open (P11). `from` tells one person's devices apart; empty `data` means the cursor is gone. Drop the cursors of people who leave the presence list.     |
 
 Normally one `open` is answered by one `sync`. If the server cannot combine the stored parts, it
 sends them as several `sync` frames in a row (only the last carries `head`, the others have
 `head: 0`); apply each one. Updates relayed while the sync is being prepared are sent after it, so
 nothing committed in between is missed (an update may arrive twice; Yjs ignores duplicates).
+`update` frames are relayed to every socket that has the note open: the owner's other devices and
+the people it is shared with (P4). Someone whose access ends (revoked, left, removed from the team)
+gets `denied` for the note at once; the others are not affected.
+
+Presence (P5): a socket counts as present in a note once its `open` succeeded (a refused `open`
+never shows up), until `close_note`, `denied` or the socket closes. A note edited alone gets no
+presence frames. Clients should keep the socket alive with `ping` (for example every 25 s) and treat
+a missing `pong` as a lost connection; after the app comes back from the background, reconnect and
+`open` again with the current state vector.
+
 An update to a deleted note is not applied to it: it goes into the editor's recovered copy (one copy per
 deleted note and editor; later edits, retries and other devices add to the same copy), and the answer
 is `rejected` with `recovered_note_id`. If the note was restored at that very moment the id is

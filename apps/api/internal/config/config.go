@@ -31,6 +31,12 @@ type Config struct {
 	GoogleIssuer          string // OpenID issuer; Google's own unless a test or proxy provider is used
 	PublicBaseURL         string // how clients reach this server; the Google callback URL is built from it
 	JWTSigningKey         []byte // secret; HMAC key for access tokens, decoded from base64
+	AuditLogPath          string // optional file the audit lines are also appended to (kept outside the database)
+	AttachmentsDir        string // where attachment bytes are stored
+	AttachmentQuotaBytes  int64  // the most attachment bytes one account may upload
+	AIProvider            string // "" or "disabled": AI answers off; see internal/ai
+	AIDailyRequests       int    // AI requests per user per UTC day
+	AIDailyTokens         int64  // AI tokens per user per UTC day
 }
 
 // GoogleCallbackURL is the redirect URL registered with Google.
@@ -56,11 +62,13 @@ func Load(getenv func(string) string) (Config, error) {
 	bad := func(name, why string) { errs = append(errs, fmt.Errorf("%s: %s", name, why)) }
 
 	cfg := Config{
-		Addr:          "127.0.0.1:8080",
-		LogLevel:      slog.LevelInfo,
-		PurgeInterval: time.Hour,
-		GoogleIssuer:  "https://accounts.google.com",
-		PublicBaseURL: "http://127.0.0.1:8080",
+		Addr:                 "127.0.0.1:8080",
+		LogLevel:             slog.LevelInfo,
+		PurgeInterval:        time.Hour,
+		GoogleIssuer:         "https://accounts.google.com",
+		PublicBaseURL:        "http://127.0.0.1:8080",
+		AttachmentsDir:       "data/attachments",
+		AttachmentQuotaBytes: 1 << 30,
 	}
 
 	cfg.DatabaseURL = getenv("DATABASE_URL")
@@ -131,6 +139,35 @@ func Load(getenv func(string) string) (Config, error) {
 			cfg.GoogleIssuer = v
 		}
 	}
+	cfg.AuditLogPath = strings.TrimSpace(getenv("AUDIT_LOG_PATH"))
+	if v := strings.TrimSpace(getenv("ATTACHMENTS_DIR")); v != "" {
+		cfg.AttachmentsDir = v
+	}
+	cfg.AIProvider = strings.TrimSpace(getenv("AI_PROVIDER"))
+	if v := getenv("AI_DAILY_REQUESTS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			bad("AI_DAILY_REQUESTS", "must be a whole number of at least 1")
+		} else {
+			cfg.AIDailyRequests = n
+		}
+	}
+	if v := getenv("AI_DAILY_TOKENS"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 1000 {
+			bad("AI_DAILY_TOKENS", "must be a whole number of at least 1000")
+		} else {
+			cfg.AIDailyTokens = n
+		}
+	}
+	if v := getenv("ATTACHMENT_QUOTA_BYTES"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 1<<20 {
+			bad("ATTACHMENT_QUOTA_BYTES", "must be a number of bytes, at least 1048576")
+		} else {
+			cfg.AttachmentQuotaBytes = n
+		}
+	}
 	cfg.GoogleClientID = getenv("GOOGLE_CLIENT_ID")
 	cfg.GoogleClientSecret = getenv("GOOGLE_CLIENT_SECRET")
 	if v := strings.TrimSpace(getenv("JWT_SIGNING_KEY")); v == "" {
@@ -193,6 +230,9 @@ func (c Config) LogValue() slog.Value {
 		slog.String("min_app_version", c.MinAppVersion),
 		slog.Duration("purge_interval", c.PurgeInterval),
 		slog.Int("trusted_proxies", len(c.TrustedProxies)),
+		slog.Bool("audit_file", c.AuditLogPath != ""),
+		slog.Int64("attachment_quota_bytes", c.AttachmentQuotaBytes),
+		slog.String("ai_provider", c.AIProvider),
 	)
 }
 

@@ -8,12 +8,18 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/term"
 
 	"note/api/internal/auth"
+	"note/api/internal/db"
+	"note/api/internal/teams"
 )
+
+const usage = "usage: api admin <bootstrap|reset-password|account-limit|remove-user|replay-audit|migrate> ..."
 
 // BootstrapArgs are the parsed flags of "api admin bootstrap".
 type BootstrapArgs struct{ Email string }
@@ -99,7 +105,7 @@ func Run(ctx context.Context, e *Env, args []string, stdin io.Reader, stdout, st
 		return 1
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: api admin <bootstrap|reset-password> ...")
+		fmt.Fprintln(stderr, usage)
 		return 2
 	}
 	switch args[0] {
@@ -138,8 +144,115 @@ func Run(ctx context.Context, e *Env, args []string, stdin io.Reader, stdout, st
 		}
 		fmt.Fprintln(stdout, "the password was changed and every session of that account ended")
 		return 0
+	case "account-limit":
+		set, err := ParseAccountLimitArgs(args[1:])
+		if err != nil {
+			return fail(err)
+		}
+		if set > 0 {
+			if err := e.Teams.SetAccountLimit(ctx, set); err != nil {
+				return fail(errors.New(teams.Message(err)))
+			}
+		}
+		u, err := e.Teams.Accounts(ctx)
+		if err != nil {
+			return fail(errors.New("cannot read the account limit (is the database migrated?)"))
+		}
+		fmt.Fprintf(stdout, "accounts in use: %d, limit: %d\n", u.Used, u.Limit)
+		if u.Used > u.Limit {
+			fmt.Fprintln(stdout, "the limit is below the number of accounts: existing accounts keep working, no new account can join")
+		}
+		return 0
+	case "remove-user":
+		email, err := parseEmailArg("remove-user", args[1:])
+		if err != nil {
+			return fail(err)
+		}
+		user, err := auth.NewPGAccounts(e.Pool).FindByEmail(ctx, email)
+		if err != nil {
+			return fail(errors.New("no active account has that email address"))
+		}
+		rep, err := e.Teams.RemoveAccount(ctx, user.ID)
+		if errors.Is(err, teams.ErrUserNotFound) {
+			return fail(errors.New("no active account has that email address"))
+		}
+		if err != nil {
+			return fail(errors.New("the account could not be removed; nothing was changed"))
+		}
+		fmt.Fprintf(stdout, "removed account %s: every session ended, left %d team(s), deleted %d team(s) it was alone in\n",
+			user.ID, len(rep.TeamsLeft), len(rep.TeamsDeleted))
+		for team, owner := range rep.Promoted {
+			fmt.Fprintf(stdout, "  team %s: %s became owner (it was the last owner)\n", team, owner)
+		}
+		return 0
+	case "migrate":
+		if len(args) > 1 {
+			return fail(errors.New("usage: api admin migrate"))
+		}
+		if err := db.Migrate(ctx, e.Pool); err != nil {
+			return fail(errors.New("the migrations could not be applied: " + err.Error()))
+		}
+		fmt.Fprintln(stdout, "migrations applied")
+		return 0
+	case "replay-audit":
+		since, err := ParseReplayArgs(args[1:])
+		if err != nil {
+			return fail(err)
+		}
+		rep, err := ReplayAudit(ctx, e, stdin, since)
+		PrintReplayReport(stdout, rep)
+		if err != nil {
+			return fail(err)
+		}
+		return 0
 	default:
-		fmt.Fprintln(stderr, "usage: api admin <bootstrap|reset-password> ...")
+		fmt.Fprintln(stderr, usage)
 		return 2
 	}
+}
+
+// ParseAccountLimitArgs reads an optional --set N (0 when absent: only print).
+func ParseAccountLimitArgs(args []string) (int, error) {
+	fs, _ := newFlags("account-limit")
+	var set string
+	fs.StringVar(&set, "set", "", "the new limit")
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
+		return 0, errors.New("usage: api admin account-limit [--set <number>]")
+	}
+	if set == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(set)
+	if err != nil || n < 1 {
+		return 0, errors.New("--set must be a whole number of at least 1")
+	}
+	return n, nil
+}
+
+func parseEmailArg(name string, args []string) (string, error) {
+	fs, _ := newFlags(name)
+	var email string
+	fs.StringVar(&email, "email", "", "email address of the account")
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
+		return "", errors.New("usage: api admin " + name + " --email <address>")
+	}
+	if email == "" {
+		return "", errors.New("--email is required")
+	}
+	return email, nil
+}
+
+// ParseReplayArgs reads --since (required): the time the backup was taken, RFC 3339.
+func ParseReplayArgs(args []string) (time.Time, error) {
+	fs, _ := newFlags("replay-audit")
+	var since string
+	fs.StringVar(&since, "since", "", "when the restored backup was taken (RFC 3339)")
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || since == "" {
+		return time.Time{}, errors.New("usage: api admin replay-audit --since <RFC 3339 time>  (audit lines on standard input)")
+	}
+	t, err := time.Parse(time.RFC3339, since)
+	if err != nil {
+		return time.Time{}, errors.New("--since must be an RFC 3339 time such as 2026-11-20T03:00:00Z")
+	}
+	return t, nil
 }

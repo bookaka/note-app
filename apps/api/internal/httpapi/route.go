@@ -28,6 +28,11 @@ const (
 	FolderRead      Permission = "folder_read"
 	FolderWrite     Permission = "folder_write"
 	FolderOwnerOnly Permission = "folder_owner_only"
+	// TeamMember and TeamOwnerOnly need a session AND are checked per team by the permission
+	// module (AuthorizeTeam) before any team data is touched; a non-member gets the same answer as
+	// for a team that does not exist.
+	TeamMember    Permission = "team_member"
+	TeamOwnerOnly Permission = "team_owner_only"
 	// Socket is the live WebSocket: the upgrade request carries no token, the socket authenticates
 	// in its first frame (api/live-protocol.md), and the route is not part of openapi.yaml.
 	Socket Permission = "socket"

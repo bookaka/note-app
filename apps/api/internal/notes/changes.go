@@ -138,7 +138,7 @@ func (s *Service) notesWhere(ctx context.Context, tx pgx.Tx, scope permission.Sc
 		return live, nil
 	}
 	rows, err := tx.Query(ctx,
-		`SELECT `+noteColumns+` FROM notes WHERE owner_id = $1::uuid AND `+state+` AND id = ANY($2::uuid[])`,
+		`SELECT `+noteColumns+` FROM notes n WHERE `+accessibleSQL+` AND `+state+` AND n.id = ANY($2::uuid[])`,
 		scope.Actor(), ids)
 	if err != nil {
 		return nil, err
@@ -149,7 +149,7 @@ func (s *Service) notesWhere(ctx context.Context, tx pgx.Tx, scope permission.Sc
 		if err != nil {
 			return nil, err
 		}
-		live[n.ID] = n
+		live[n.ID] = n.ViewFor(scope.Actor())
 	}
 	return live, rows.Err()
 }

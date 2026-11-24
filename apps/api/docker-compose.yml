@@ -1,4 +1,7 @@
 # Local development stack for the Go API. Run from apps/api (or with `pnpm api:up`).
+# Profiles: default (db + api), "tls" (Caddy in front), "test" (throwaway test database and the
+# race-detector run; used by `pnpm api:test-int`, `pnpm api:test-race`, `pnpm sync:e2e`,
+# `pnpm db:restore-drill`).
 # The database password is never stored here: set POSTGRES_PASSWORD in your shell or in a
 # git-ignored apps/api/.env (compose reads it automatically). Nothing is published beyond localhost.
 #
@@ -26,6 +29,18 @@ x-api: &api
     PURGE_INTERVAL: ${PURGE_INTERVAL:-1h}
     TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-}
+    # The audit lines also go to a file on their own volume, outside the database, so a restore
+    # drill can replay what happened after a backup (pnpm db:restore-drill).
+    AUDIT_LOG_PATH: /var/log/note/audit.log
+    # Attachment bytes (P6): back this volume up together with the database.
+    ATTACHMENTS_DIR: /var/lib/note/attachments
+    ATTACHMENT_QUOTA_BYTES: ${ATTACHMENT_QUOTA_BYTES:-1073741824}
+    AI_PROVIDER: ${AI_PROVIDER:-}
+    AI_DAILY_REQUESTS: ${AI_DAILY_REQUESTS:-20}
+    AI_DAILY_TOKENS: ${AI_DAILY_TOKENS:-200000}
+  volumes:
+    - auditlog:/var/log/note
+    - attachments:/var/lib/note/attachments
   read_only: true
   cap_drop: [ALL]
   security_opt:
@@ -90,6 +105,63 @@ services:
         ipv4_address: 172.30.77.10
     restart: unless-stopped
 
+  # ---- Profile "test": throwaway Postgres and the race-detector run (no data outside memory) ----
+  # The integration tests, `pnpm sync:e2e` and `pnpm db:restore-drill` use this when
+  # TEST_DATABASE_ADMIN_URL is not set (scripts/testdb.mjs starts it). Its data lives in memory and
+  # is gone when it stops; it is reachable only from this PC. Trust auth is acceptable only because of
+  # both (the same as the CI service).
+  testdb:
+    image: postgres:17-alpine@sha256:c7526c0f6c3f30260a563d7bcf8ad778effac59a44f8ffa86678c35418338609
+    profiles: [test]
+    environment:
+      POSTGRES_USER: note
+      POSTGRES_DB: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+    # Durability settings off: this database is thrown away (faster tests).
+    command:
+      [
+        "postgres",
+        "-c",
+        "max_connections=300",
+        "-c",
+        "fsync=off",
+        "-c",
+        "synchronous_commit=off",
+        "-c",
+        "full_page_writes=off",
+      ]
+    tmpfs:
+      - /var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${TEST_DB_PORT:-55432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U note -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The Go tests with the race detector (needs cgo, so Linux): `pnpm api:test-race`.
+  gotest:
+    image: golang:1.26-alpine@sha256:a2012b4a1d1f9f7e9f44e0d39b805a901e856b1dd80b4e6ee4338db547050308
+    profiles: [test]
+    depends_on:
+      testdb:
+        condition: service_healthy
+    working_dir: /src
+    volumes:
+      - .:/src
+      - gomodcache:/go/pkg/mod
+      - gobuildcache:/root/.cache/go-build
+    environment:
+      CGO_ENABLED: "1"
+      TEST_DATABASE_ADMIN_URL: postgres://note@testdb:5432/postgres?sslmode=disable
+    command:
+      [
+        "sh",
+        "-c",
+        "apk add --no-cache build-base >/dev/null && go test -race -tags integration -count=1 ./...",
+      ]
+
 networks:
   tls:
     ipam:
@@ -98,5 +170,9 @@ networks:
 
 volumes:
   dbdata:
+  auditlog:
+  attachments:
+  gomodcache:
+  gobuildcache:
   caddydata:
   caddyconfig:

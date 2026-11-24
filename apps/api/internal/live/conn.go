@@ -45,6 +45,7 @@ type conn struct {
 
 	// Set once by the reader at authentication, read afterwards. The token itself is not kept.
 	userID    string
+	email     string // for presence frames ("" when unknown)
 	sessionID string
 	scope     permission.Scope
 	checkedAt time.Time
@@ -242,6 +243,14 @@ func (c *conn) authenticate() bool {
 		return false
 	}
 	c.userID, c.sessionID, c.scope = userID, claims.SessionID, scope
+	if c.hub.directory != nil {
+		// The name others see in presence. A failed lookup is not fatal: presence shows the id.
+		dctx, dcancel := context.WithTimeout(c.ctx, 2*time.Second)
+		if email, err := c.hub.directory(dctx, userID); err == nil {
+			c.email = email
+		}
+		dcancel()
+	}
 	if !c.hub.authenticated(c) {
 		return false
 	}
@@ -284,6 +293,8 @@ func (c *conn) handle(f parsed) {
 		c.unfollow(f.note)
 	case "update":
 		c.update(f.note, f.data, f.ref)
+	case "cursor":
+		c.hub.cursor(f.note, c, f.data)
 	}
 }
 
@@ -333,9 +344,14 @@ func (c *conn) open(note string, sv []byte) {
 		}
 		f.syncing, f.held = false, nil
 	}
+	synced := c.following[note] == f
 	c.mu.Unlock()
 	if !ok {
 		c.close(CodeLimit, "send queue overflow")
+		return
+	}
+	if synced {
+		c.hub.markPresent(note, c) // only after a successful sync: a refused socket never shows
 	}
 }
 

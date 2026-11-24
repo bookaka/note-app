@@ -12,12 +12,18 @@ import (
 	"github.com/gin-gonic/gin"
 
 	apidoc "note/api/api"
+	"note/api/internal/ai"
+	"note/api/internal/attachments"
 	"note/api/internal/auth"
 	"note/api/internal/bodysync"
+	"note/api/internal/comments"
 	"note/api/internal/folders"
 	"note/api/internal/lifecycle"
 	"note/api/internal/notes"
 	"note/api/internal/notices"
+	"note/api/internal/shares"
+	"note/api/internal/teams"
+	"note/api/internal/useritems"
 )
 
 // Pinger is the part of the database pool the health check needs.
@@ -50,11 +56,18 @@ type Deps struct {
 	TrustedProxies     []string  // empty = trust no forwarding header
 	Auth               *AuthDeps // nil = the sign-in routes are not mounted (tests of the core only)
 	Notes              *notes.Service
-	Body               *bodysync.Service  // nil = the body routes are not mounted
-	Live               LiveGateway        // nil = no live socket
-	Lifecycle          *lifecycle.Service // nil = delete, restore and delete now are not mounted
-	Notices            *notices.Service   // nil = the notice routes are not mounted
-	Folders            *folders.Service   // nil = the folder routes are not mounted
+	Body               *bodysync.Service    // nil = the body routes are not mounted
+	Live               LiveGateway          // nil = no live socket
+	Lifecycle          *lifecycle.Service   // nil = delete, restore and delete now are not mounted
+	Notices            *notices.Service     // nil = the notice routes are not mounted
+	Folders            *folders.Service     // nil = the folder routes are not mounted
+	Teams              *teams.Service       // nil = the team and invitation routes are not mounted
+	Shares             *shares.Service      // nil = the share routes are not mounted
+	Attachments        *attachments.Service // nil = the attachment routes are not mounted
+	AI                 *ai.Service          // nil = the AI routes are not mounted
+	Comments           *comments.Service    // nil = the comment routes are not mounted (P11)
+	UserItems          *useritems.Service   // nil = the personal item routes are not mounted (P12)
+	TeamLimits         TeamLimiters         // rate limiters of the team routes; zero = the defaults
 }
 
 // Router wraps the Gin engine. Routes are added only through Register.
@@ -64,6 +77,7 @@ type Router struct {
 	registered []Registered
 	// refreshLimiter limits POST /v1/auth/refresh per address (AuthDeps.RefreshLimiter or the default).
 	refreshLimiter *auth.Limiter
+	teamLimits     TeamLimiters
 }
 
 // NewRouter builds the engine with the global middleware chain and the meta routes.
@@ -76,7 +90,7 @@ func NewRouter(deps Deps) *Router {
 		panic("httpapi: invalid trusted proxies: " + err.Error())
 	}
 
-	r := &Router{deps: deps, engine: engine}
+	r := &Router{deps: deps, engine: engine, teamLimits: deps.TeamLimits}
 	// Order matters: the logger wraps the recover step so a panicking request is still logged.
 	engine.Use(requestID(), r.logRequests(), r.recoverPanics(), r.cors(), r.VersionGate())
 	engine.NoRoute(func(c *gin.Context) { Fail(c, ErrNotFound()) })
@@ -96,6 +110,7 @@ func NewRouter(deps Deps) *Router {
 	}
 	if deps.Body != nil {
 		r.registerBody()
+		r.registerVersions()
 	}
 	if deps.Live != nil {
 		r.registerLive()
@@ -109,6 +124,24 @@ func NewRouter(deps Deps) *Router {
 	if deps.Folders != nil {
 		r.registerFolders()
 		r.registerFolderLifecycle()
+	}
+	if deps.Teams != nil {
+		r.registerTeams()
+	}
+	if deps.Shares != nil {
+		r.registerShares()
+	}
+	if deps.Attachments != nil {
+		r.registerAttachments()
+	}
+	if deps.AI != nil {
+		r.registerAI()
+	}
+	if deps.Comments != nil {
+		r.registerComments()
+	}
+	if deps.UserItems != nil {
+		r.registerUserItems()
 	}
 	return r
 }

@@ -147,7 +147,7 @@ func (s *Service) Delete(ctx context.Context, scope permission.Scope, noteID, ke
 		if err != nil {
 			return err
 		}
-		if _, err := changelog.Append(ctx, tx, g.Actor(), g.NoteID(), changelog.KindTombstone, note.Version); err != nil {
+		if _, err := changelog.AppendNote(ctx, tx, g.NoteID(), changelog.KindTombstone, note.Version); err != nil {
 			return err
 		}
 		changed = true
@@ -219,7 +219,7 @@ func (s *Service) Restore(ctx context.Context, scope permission.Scope, noteID, k
 			if err != nil {
 				return err
 			}
-			if _, err := changelog.Append(ctx, tx, g.Actor(), g.NoteID(), changelog.KindUpsert, note.Version); err != nil {
+			if _, err := changelog.AppendNote(ctx, tx, g.NoteID(), changelog.KindUpsert, note.Version); err != nil {
 				return err
 			}
 		}
@@ -271,6 +271,11 @@ func purgeLocked(ctx context.Context, tx pgx.Tx, g permission.Granted) error {
 	if !(g.Is(permission.Purge) || g.Is(permission.Maintain)) || !g.HeldBy(tx) {
 		return permission.ErrForbiddenOrMissing
 	}
+	// Everyone who saw the note learns it is gone; the shares go with it (S7).
+	audience, err := changelog.NoteAudience(ctx, tx, g.NoteID())
+	if err != nil {
+		return err
+	}
 	for _, q := range purgeDeletes {
 		if _, err := tx.Exec(ctx, q, g.NoteID()); err != nil {
 			return err
@@ -289,8 +294,12 @@ func purgeLocked(ctx context.Context, tx pgx.Tx, g permission.Granted) error {
 		 WHERE id = $1::uuid RETURNING version`, g.NoteID()).Scan(&version); err != nil {
 		return err
 	}
-	_, err := changelog.Append(ctx, tx, g.Actor(), g.NoteID(), changelog.KindPurged, version)
-	return err
+	for _, user := range audience {
+		if _, err := changelog.Append(ctx, tx, user, g.NoteID(), changelog.KindPurged, version); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // purgeDeletes remove everything a purged note's content lives in. Each takes the note id.
@@ -298,6 +307,13 @@ var purgeDeletes = []string{
 	`DELETE FROM yjs_updates WHERE note_id = $1::uuid`,
 	`DELETE FROM yjs_snapshots WHERE note_id = $1::uuid`,
 	`DELETE FROM notices WHERE note_id = $1::uuid`,
+	`DELETE FROM shares WHERE note_id = $1::uuid`,
+	// The attachment rows; their blobs are swept from storage once nothing points at them (P6, A7).
+	`DELETE FROM attachments WHERE note_id = $1::uuid`,
+	// Its history goes too (P10): a purged note keeps nothing.
+	`DELETE FROM note_versions WHERE note_id = $1::uuid`,
+	`DELETE FROM note_comments WHERE note_id = $1::uuid`,
+	`DELETE FROM note_edit_sessions WHERE note_id = $1::uuid`,
 }
 
 // PurgeDue purges every deleted note whose restore window ended at now (the job passes database
@@ -369,6 +385,9 @@ func (s *Service) PurgeDue(ctx context.Context, now time.Time) (int, error) {
 	return len(done) + len(purgedFolders), nil
 }
 
+// Pool is the service's database pool (for the purge job's other steps).
+func (s *Service) Pool() *pgxpool.Pool { return s.pool }
+
 // DatabaseNow reads the database clock (the purge job's "now" in production).
 func (s *Service) DatabaseNow(ctx context.Context) (time.Time, error) {
 	var now time.Time
@@ -382,4 +401,26 @@ func errClass(err error) string {
 		return "pg " + pgErr.SQLState()
 	}
 	return "error"
+}
+
+// PurgeForReplay purges one note at once, whatever its state, for `api admin replay-audit` after
+// a restore (a note deleted for good after the backup must not come back). It uses the background
+// jobs' Maintain grant and the single purge routine; a purged or missing note reports false.
+func PurgeForReplay(ctx context.Context, pool *pgxpool.Pool, authz *permission.Authorizer, noteID string) (bool, error) {
+	purged := false
+	err := db.InTx(ctx, pool, func(tx pgx.Tx) error {
+		g, err := authz.Maintain(ctx, tx, noteID)
+		if err != nil {
+			return err
+		}
+		if err := purgeLocked(ctx, tx, g); err != nil {
+			return err
+		}
+		purged = true
+		return nil
+	})
+	if errors.Is(err, permission.ErrPurged) || errors.Is(err, permission.ErrForbiddenOrMissing) {
+		return false, nil
+	}
+	return purged, err
 }
