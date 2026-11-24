@@ -21,10 +21,15 @@
     "api:vet": "node scripts/api.mjs vet",
     "api:test": "node scripts/api.mjs test",
     "api:test-int": "node scripts/api.mjs test-int",
+    "api:test-race": "node scripts/api.mjs test-race",
+    "api:testdb-up": "node scripts/api.mjs testdb-up",
+    "api:testdb-down": "node scripts/api.mjs testdb-down",
     "api:up": "node scripts/api.mjs up",
     "api:down": "node scripts/api.mjs down",
     "api:tls-check": "node scripts/check-tls.mjs",
-    "sync:e2e": "node scripts/sync-e2e.mjs"
+    "sync:e2e": "node scripts/sync-e2e.mjs",
+    "db:backup": "node scripts/db-backup.mjs",
+    "db:restore-drill": "node scripts/restore-drill.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

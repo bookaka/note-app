@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -91,5 +92,15 @@ describe("scanTree, Go API files", () => {
       "environment:\n  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it}\n",
     );
     expect(scanTree(dir)).toEqual([]);
+  });
+
+  it("allows a git-ignored local env file and still flags one git would commit", () => {
+    const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    if (git("init", "-q").status !== 0) return; // no git on this machine: nothing to check
+    writeFileSync(join(dir, ".gitignore"), ".env\n");
+    writeFileSync(join(dir, ".env"), "LOCAL_ONLY=1\n");
+    expect(scanTree(dir)).toEqual([]);
+    writeFileSync(join(dir, ".env.local"), "X=1\n");
+    expect(scanTree(dir)).toEqual([".env.local:1 forbidden-env-file"]);
   });
 });

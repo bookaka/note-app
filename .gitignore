@@ -6,6 +6,12 @@ build/
 coverage/
 *.log
 
+# Database backups and restore-drill reports hold user data: never commit them.
+backups/
+
+# Attachment bytes of a server run from apps/api without ATTACHMENTS_DIR (user data).
+apps/api/data/
+
 # Secrets: never commit real env files. Only .env.example is allowed.
 .env
 .env.*

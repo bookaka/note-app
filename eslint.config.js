@@ -25,7 +25,11 @@ export default tseslint.config(
   },
   {
     // CommonJS files that Metro loads (the bundler config and its shim).
-    files: ["apps/mobile/shims/*.js", "apps/mobile/metro.config.js"],
+    files: [
+      "apps/mobile/shims/*.js",
+      "apps/mobile/metro.config.js",
+      "apps/mobile/targets/*/expo-target.config.js",
+    ],
     languageOptions: { sourceType: "commonjs", globals: globals.node },
   },
   {

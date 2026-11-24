@@ -5,6 +5,7 @@
 // maintained scanner in phase P3a.
 //
 // It never prints a matched value: only "file:line rule".
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,6 +49,17 @@ function isForbiddenEnvFile(name) {
 }
 
 /**
+ * True when git ignores the file (it cannot be committed by accident). Outside a git work tree, or
+ * without git, nothing counts as ignored. The file itself is never read.
+ * @param {string} full
+ * @returns {boolean}
+ */
+function ignoredByGit(full) {
+  const r = spawnSync("git", ["check-ignore", "-q", "--", full], { cwd: join(full, "..") });
+  return !r.error && r.status === 0;
+}
+
+/**
  * @param {Buffer} buffer
  * @returns {boolean}
  */
@@ -75,7 +87,9 @@ export function scanTree(root) {
       if (!entry.isFile()) continue;
       const rel = relative(root, full).split("\\").join("/");
       if (isForbiddenEnvFile(entry.name)) {
-        findings.push(`${rel}:1 forbidden-env-file`);
+        // A git-ignored local env file (for example apps/api/.env made by `pnpm api:up`) is allowed:
+        // the scan exists to keep secrets out of commits. Any other env file is a finding.
+        if (!ignoredByGit(full)) findings.push(`${rel}:1 forbidden-env-file`);
         continue;
       }
       if (IGNORED_FILES.has(entry.name)) continue;

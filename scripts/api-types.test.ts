@@ -45,7 +45,9 @@ describe("generated API types", () => {
   it("mention every operation of the contract", () => {
     const ids = [...yaml.matchAll(/operationId:\s*(\w+)/g)].map((m) => m[1]);
     // 24 + refreshTokens (P3a task 3) + changePassword (P3a task 5) + three folder routes (task 8)
-    expect(ids.length).toBe(32);
+    // + ten team routes and three invitation routes (P3b) + four share routes (P4)
+    // + three attachment routes (P6) + four AI routes (P8) + two version routes (P10) + four comment routes (P11) + three personal item routes (P12)
+    expect(ids.length).toBe(65);
     for (const id of ids) expect(generated, `operation ${id}`).toContain(`${id}: {`);
   });
 
