@@ -281,6 +281,12 @@ func TestCORSPreflightFromAListedOriginIsAccepted(t *testing.T) {
 			t.Errorf("allow-headers lacks %s: %q", want, h.Get("Access-Control-Allow-Headers"))
 		}
 	}
+	// The web version syncs a person's items with PUT, and uploads attachments with it.
+	for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE"} {
+		if !strings.Contains(h.Get("Access-Control-Allow-Methods"), m) {
+			t.Errorf("allow-methods lacks %s: %q", m, h.Get("Access-Control-Allow-Methods"))
+		}
+	}
 	if h.Get("Access-Control-Allow-Credentials") != "" {
 		t.Error("credentials must not be allowed: tokens travel in the Authorization header")
 	}
