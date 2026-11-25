@@ -1,15 +1,17 @@
 /** Small building blocks shared by the screens (P14). */
 import * as Haptics from "expo-haptics";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, type TextStyle, View, type ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
+  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from "react-native-svg";
 import { Glass } from "./glass";
+import { FadeScreen } from "./motion";
 import { Icon, type IconName } from "./icon";
 import { usePalette } from "./theme";
 
@@ -30,7 +32,7 @@ export function Screen({ children, style }: { children: ReactNode; style?: ViewS
         </Defs>
         <Rect x="0" y="0" width="100%" height={WASH_HEIGHT} fill={`url(#${id})`} />
       </Svg>
-      {children}
+      <FadeScreen>{children}</FadeScreen>
     </View>
   );
 }
@@ -197,46 +199,56 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   const p = usePalette();
+  const [width, setWidth] = useState(0);
+  const segment = Math.max(0, (width - 8) / options.length);
+  const index = Math.max(
+    0,
+    options.findIndex((o) => o.value === value),
+  );
+  // The raised thumb slides to the chosen option.
+  const x = useSharedValue(0);
+  useEffect(() => {
+    x.value = withSpring(index * segment, { damping: 22, stiffness: 260, mass: 0.8 });
+  }, [index, segment, x]);
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
     <Glass radius={21} style={{ height: 42 }}>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={label}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         style={{ flex: 1, flexDirection: "row", padding: 4 }}
       >
+        {segment > 0 && (
+          <Animated.View
+            pointerEvents="none"
+            style={[{ position: "absolute", left: 4, top: 4, bottom: 4, width: segment }, thumb]}
+          >
+            <Glass radius={17} raised style={{ flex: 1 }}>
+              <View style={{ flex: 1 }} />
+            </Glass>
+          </Animated.View>
+        )}
         {options.map((o) => {
           const on = o.value === value;
-          const inner = (
-            <Text
-              style={{
-                fontSize: 13,
-                fontWeight: on ? "700" : "500",
-                color: on ? p.text : p.textMuted,
-              }}
-              numberOfLines={1}
-            >
-              {o.label}
-            </Text>
-          );
           return (
             <Pressable
               key={o.value}
               onPress={() => onChange(o.value)}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
-              style={{ flex: 1 }}
+              style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
             >
-              {on ? (
-                <Glass radius={17} raised style={{ flex: 1 }}>
-                  <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-                    {inner}
-                  </View>
-                </Glass>
-              ) : (
-                <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-                  {inner}
-                </View>
-              )}
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: on ? "700" : "500",
+                  color: on ? p.text : p.textMuted,
+                }}
+                numberOfLines={1}
+              >
+                {o.label}
+              </Text>
             </Pressable>
           );
         })}

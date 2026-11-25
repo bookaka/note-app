@@ -1,5 +1,6 @@
 /** One task in a list (P14): the tick, the title, and a line of time, reminder, repeat and source. */
 import * as Haptics from "expo-haptics";
+import { useEffect } from "react";
 import { router } from "expo-router";
 import { scheduleOnRN } from "react-native-worklets";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -41,6 +42,12 @@ export function TaskRow({
   const steps = useStoreQuery((s) => s.subtasksOf(task.id));
   const stepsDone = steps.filter((s) => s.doneDay !== null).length;
   const done = isDoneOn(task, today);
+  // The title settles to a muted look when the task is done instead of switching at once.
+  const doneAnim = useSharedValue(done ? 1 : 0);
+  useEffect(() => {
+    doneAnim.value = withTiming(done ? 1 : 0, { duration: 320 });
+  }, [done, doneAnim]);
+  const titleFade = useAnimatedStyle(() => ({ opacity: 1 - 0.35 * doneAnim.value }));
   const overdue = task.repeat === "none" && task.day !== null && task.day < today && !done;
   const noteTitle = useStoreQuery((s) => (task.noteId ? s.getNote(task.noteId)?.title : undefined));
   const time = rangeLabel(task, lang);
@@ -108,8 +115,9 @@ export function TaskRow({
             }
           />
           <View style={styles.main}>
-            <Text
+            <Animated.Text
               style={[
+                titleFade,
                 styles.title,
                 {
                   color: done ? p.textFaint : p.text,
@@ -119,7 +127,7 @@ export function TaskRow({
               numberOfLines={2}
             >
               {task.title}
-            </Text>
+            </Animated.Text>
             {(when !== "" ||
               task.remindMin !== null ||
               task.repeat !== "none" ||

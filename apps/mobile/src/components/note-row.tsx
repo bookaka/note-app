@@ -5,6 +5,7 @@ import { Text } from "../ui/text";
 import type { NoteRow as Row } from "../store";
 import { useT } from "../store/provider";
 import { Icon } from "../ui/icon";
+import { pressable } from "../ui/motion";
 import { usePalette } from "../ui/theme";
 
 export function noteTitle(note: Row, empty: string): string {
@@ -22,7 +23,7 @@ export function NoteRow({ note }: { note: Row }) {
     .join(" · ");
   return (
     <Pressable
-      style={styles.row}
+      style={pressable(styles.row)}
       onPress={() => router.push(`/note/${note.id}`)}
       accessibilityRole="button"
     >
@@ -72,7 +73,7 @@ export function NoteCard({ note }: { note: Row }) {
     <Pressable
       onPress={() => router.push(`/note/${note.id}`)}
       accessibilityRole="button"
-      style={[styles.card, { backgroundColor: p.surface, borderColor: p.hairline }]}
+      style={pressable([styles.card, { backgroundColor: p.surface, borderColor: p.hairline }])}
     >
       <View style={styles.top}>
         <View style={[styles.pin, { backgroundColor: p.accentSoft }]}>

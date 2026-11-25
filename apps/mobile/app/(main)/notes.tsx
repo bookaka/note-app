@@ -7,6 +7,7 @@ import { NewFolderButton } from "../../src/components/folder-actions";
 import { NoteCard, NoteRow } from "../../src/components/note-row";
 import type { FolderNode } from "../../src/store";
 import { Icon } from "../../src/ui/icon";
+import { Appear, pressable } from "../../src/ui/motion";
 import { useStoreQuery, useT } from "../../src/store/provider";
 import { useUiState } from "../../src/ui-state";
 import { Card, Divider, GlassButton, Screen, SectionLabel, Title } from "../../src/ui/kit";
@@ -111,12 +112,12 @@ export default function NotesScreen() {
           {folders.length > 0 && (
             <Card>
               {folders.map((f, i) => (
-                <View key={f.id}>
+                <Appear key={f.id} index={i}>
                   {i > 0 && <Divider inset={64} />}
                   <Pressable
                     onPress={() => setPlace({ kind: "folder", id: f.id })}
                     accessibilityRole="button"
-                    style={styles.folderRow}
+                    style={pressable(styles.folderRow)}
                   >
                     <View
                       style={[
@@ -140,7 +141,7 @@ export default function NotesScreen() {
                     </View>
                     <Icon name="chevron-right" size={18} color={p.textFaint} />
                   </Pressable>
-                </View>
+                </Appear>
               ))}
             </Card>
           )}
@@ -162,10 +163,10 @@ export default function NotesScreen() {
           {rest.length > 0 && (
             <Card>
               {rest.map((n, i) => (
-                <View key={n.id}>
+                <Appear key={n.id} index={i}>
                   {i > 0 && <Divider inset={16} />}
                   <NoteRow note={n} />
-                </View>
+                </Appear>
               ))}
             </Card>
           )}

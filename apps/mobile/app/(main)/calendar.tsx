@@ -13,6 +13,9 @@ import { todayGroups } from "../../src/tasks/groups";
 import type { Task } from "../../src/tasks/model";
 import { useTasks } from "../../src/tasks/use-tasks";
 import { Icon } from "../../src/ui/icon";
+import { Appear, pressable } from "../../src/ui/motion";
+import { ZoomIn } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import {
   Card,
   Divider,
@@ -190,10 +193,10 @@ export default function CalendarScreen() {
         ) : (
           <Card>
             {dayTasks.map((task, i) => (
-              <View key={task.id}>
+              <Appear key={task.id} index={i}>
                 {i > 0 && <Divider />}
                 <TaskRow task={task} today={selected} />
-              </View>
+              </Appear>
             ))}
           </Card>
         )}
@@ -208,21 +211,19 @@ export default function CalendarScreen() {
           </Pressable>
         )}
       </ScrollView>
-      <Pressable
-        onPress={() => router.push({ pathname: "/quick-add", params: { day: selected } })}
-        accessibilityRole="button"
-        accessibilityLabel={t("addTask")}
-        style={[
-          styles.fab,
-          {
-            bottom: Math.max(insets.bottom, 10) + 8 + 78,
-            backgroundColor: p.accent,
-            shadowColor: p.shadow,
-          },
-        ]}
+      <Animated.View
+        entering={ZoomIn.springify().damping(14).delay(120)}
+        style={[styles.fabWrap, { bottom: Math.max(insets.bottom, 10) + 8 + 78 }]}
       >
-        <Icon name="plus" size={24} color={p.onAccent} />
-      </Pressable>
+        <Pressable
+          onPress={() => router.push({ pathname: "/quick-add", params: { day: selected } })}
+          accessibilityRole="button"
+          accessibilityLabel={t("addTask")}
+          style={pressable([styles.fab, { backgroundColor: p.accent, shadowColor: p.shadow }])}
+        >
+          <Icon name="plus" size={24} color={p.onAccent} />
+        </Pressable>
+      </Animated.View>
     </Screen>
   );
 }
@@ -238,9 +239,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1.5,
   },
+  fabWrap: { position: "absolute", right: 22 },
   fab: {
-    position: "absolute",
-    right: 22,
     width: 56,
     height: 56,
     borderRadius: 28,

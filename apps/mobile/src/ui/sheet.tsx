@@ -1,6 +1,7 @@
 /** A bottom sheet on glass over a scrim (P14). Tapping the scrim closes it. */
 import { type ReactNode } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import Animated, { FadeIn, SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "../store/provider";
 import { Glass } from "./glass";
@@ -36,34 +37,41 @@ export function Sheet({
   );
   return (
     <View style={styles.root}>
-      <Pressable
+      <Animated.View
+        entering={FadeIn.duration(180)}
         style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim }]}
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel={t("close")}
-      />
+      >
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={t("close")}
+        />
+      </Animated.View>
       <KeyboardAvoidingView behavior="padding" style={styles.keyboard} pointerEvents="box-none">
-        <Glass
-          radius={30}
-          dense
-          style={{
-            marginHorizontal: 8,
-            marginBottom: Math.max(insets.bottom, 8),
-            maxHeight: "92%",
-          }}
-        >
-          {scroll ? (
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              bounces={false}
-              style={{ flexShrink: 1 }}
-            >
-              {body}
-            </ScrollView>
-          ) : (
-            body
-          )}
-        </Glass>
+        <Animated.View entering={SlideInDown.duration(280)}>
+          <Glass
+            radius={30}
+            dense
+            style={{
+              marginHorizontal: 8,
+              marginBottom: Math.max(insets.bottom, 8),
+              maxHeight: "92%",
+            }}
+          >
+            {scroll ? (
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                bounces={false}
+                style={{ flexShrink: 1 }}
+              >
+                {body}
+              </ScrollView>
+            ) : (
+              body
+            )}
+          </Glass>
+        </Animated.View>
       </KeyboardAvoidingView>
     </View>
   );

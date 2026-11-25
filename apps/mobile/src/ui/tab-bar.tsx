@@ -3,13 +3,44 @@
  * glass, drawn over the screens.
  */
 import { router, usePathname } from "expo-router";
+import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+  ZoomIn,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNewNote } from "../new-note";
 import { useT } from "../store/provider";
 import { Glass } from "./glass";
 import { Icon, type IconName } from "./icon";
+import { pressable } from "./motion";
 import { usePalette } from "./theme";
+
+/** The icon of a tab: it gives a small bounce when the tab becomes the chosen one. */
+function TabIcon({ name, on, color }: { name: IconName; on: boolean; color: string }) {
+  const scale = useSharedValue(1);
+  const was = useRef(on);
+  useEffect(() => {
+    if (on && !was.current) {
+      scale.value = withSequence(
+        withTiming(0.8, { duration: 90 }),
+        withSpring(1, { damping: 7, stiffness: 240 }),
+      );
+    }
+    was.current = on;
+  }, [on, scale]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return (
+    <Animated.View style={style}>
+      <Icon name={name} size={21} color={color} />
+    </Animated.View>
+  );
+}
 
 export type TabKey = "index" | "calendar" | "notes" | "search";
 
@@ -63,19 +94,22 @@ export function FloatingBars() {
         </View>
       )}
       {tab === "notes" && (
-        <Pressable
-          onPress={newNote}
-          onLongPress={() => router.push("/templates")}
-          accessibilityRole="button"
-          accessibilityLabel={t("newNote")}
-          accessibilityHint={t("newNoteHint")}
-          style={[
-            styles.fab,
-            { bottom: bottom + 78, backgroundColor: p.accent, shadowColor: p.shadow },
-          ]}
+        <Animated.View
+          key="fab"
+          entering={ZoomIn.springify().damping(14)}
+          style={[styles.fabWrap, { bottom: bottom + 78 }]}
         >
-          <Icon name="plus" size={24} color={p.onAccent} />
-        </Pressable>
+          <Pressable
+            onPress={newNote}
+            onLongPress={() => router.push("/templates")}
+            accessibilityRole="button"
+            accessibilityLabel={t("newNote")}
+            accessibilityHint={t("newNoteHint")}
+            style={pressable([styles.fab, { backgroundColor: p.accent, shadowColor: p.shadow }])}
+          >
+            <Icon name="plus" size={24} color={p.onAccent} />
+          </Pressable>
+        </Animated.View>
       )}
       <View style={[styles.tabs, { bottom }]} pointerEvents="box-none">
         <Glass radius={32} style={{ height: 64 }}>
@@ -84,7 +118,7 @@ export function FloatingBars() {
               const on = it.key === tab;
               const inner = (
                 <View style={styles.tabInner}>
-                  <Icon name={it.icon} size={21} color={on ? p.accent : p.textMuted} />
+                  <TabIcon name={it.icon} on={on} color={on ? p.accent : p.textMuted} />
                   <Text
                     style={{
                       fontSize: 10,
@@ -131,9 +165,8 @@ const styles = StyleSheet.create({
   quick: { position: "absolute", left: 16, right: 16, flexDirection: "row" },
   quickRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 18 },
   quickText: { flex: 1, fontSize: 14 },
+  fabWrap: { position: "absolute", right: 22 },
   fab: {
-    position: "absolute",
-    right: 22,
     width: 56,
     height: 56,
     borderRadius: 28,

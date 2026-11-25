@@ -4,7 +4,7 @@
  * shows how much of today is finished.
  */
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../src/ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -37,10 +37,22 @@ import {
 import { BAR_SPACE } from "../../src/ui/tab-bar";
 import { TaskRow } from "../../src/ui/task-row";
 import { Icon } from "../../src/ui/icon";
+import { Appear, pressable } from "../../src/ui/motion";
 import { usePullRefresh } from "../../src/ui/pull-refresh";
 import { usePalette } from "../../src/ui/theme";
 import { useToast } from "../../src/ui/toast";
+import * as Haptics from "expo-haptics";
+import Animated, {
+  useAnimatedProps,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const RING = 74;
 const RING_W = 7;
@@ -89,6 +101,31 @@ export default function ChecklistScreen() {
   const prog = progress(tasks, today);
   const next = nextToday(tasks, today, nowMin);
   const fraction = prog.total === 0 ? 0 : prog.done / prog.total;
+  // The ring fills smoothly when a task is done.
+  const ringValue = useSharedValue(fraction);
+  useEffect(() => {
+    ringValue.value = withTiming(fraction, { duration: 600 });
+  }, [fraction, ringValue]);
+  // Finishing the day gives the ring a small pulse and a tap of haptics.
+  const pulse = useSharedValue(1);
+  const wasFull = useRef(fraction === 1);
+  useEffect(() => {
+    const full = fraction === 1 && prog.total > 0;
+    if (full && !wasFull.current) {
+      pulse.value = withSequence(
+        withTiming(1.14, { duration: 200 }),
+        withSpring(1, { damping: 8 }),
+      );
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => undefined,
+      );
+    }
+    wasFull.current = full;
+  }, [fraction, prog.total, pulse]);
+  const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
+  const ringProps = useAnimatedProps(() => ({
+    strokeDashoffset: 2 * Math.PI * RING_R * (1 - ringValue.value),
+  }));
 
   const groupLabel = (g: Group): string => {
     if (g.key.startsWith("day:")) return relativeDay(lang, g.key.slice(4), today);
@@ -190,109 +227,116 @@ export default function ChecklistScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
-        {selecting ? (
-          <View style={styles.header}>
-            <View style={{ gap: 2 }}>
-              <Text style={{ fontSize: 13, color: p.textMuted }}>{t("selecting")}</Text>
-              <Title>{t("selectedCount", { n: picked.size })}</Title>
-            </View>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {neighbours.length > 1 && (
-                <>
-                  <GlassButton icon="arrow-up" label={t("moveUp")} onPress={() => shift(-1)} />
-                  <GlassButton icon="arrow-down" label={t("moveDown")} onPress={() => shift(1)} />
-                </>
-              )}
-              <GlassButton icon="check" label={t("actionDone")} onPress={doneAll} />
-              <GlassButton icon="sunrise" label={t("moveToTomorrow")} onPress={tomorrowAll} />
-              <GlassButton icon="trash-2" label={t("deleteTask")} onPress={deleteAll} />
-              <GlassButton icon="x" label={t("cancel")} onPress={() => setPicked(new Set())} />
-            </View>
-          </View>
-        ) : (
-          <View style={[styles.header, { alignItems: "center", gap: 14 }]}>
-            {filter === "today" && (
-              <View
-                accessibilityRole="progressbar"
-                accessibilityLabel={t("progressToday", { done: prog.done, total: prog.total })}
-                accessibilityValue={{ min: 0, max: prog.total, now: prog.done }}
-                style={styles.ring}
-              >
-                <Svg width={RING} height={RING}>
-                  <Circle
-                    cx={RING / 2}
-                    cy={RING / 2}
-                    r={RING_R}
-                    stroke={p.fill}
-                    strokeWidth={RING_W}
-                    fill="none"
-                  />
-                  <Circle
-                    cx={RING / 2}
-                    cy={RING / 2}
-                    r={RING_R}
-                    stroke={p.accent}
-                    strokeWidth={RING_W}
-                    strokeLinecap="round"
-                    fill="none"
-                    strokeDasharray={`${2 * Math.PI * RING_R}`}
-                    strokeDashoffset={2 * Math.PI * RING_R * (1 - fraction)}
-                    transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
-                  />
-                </Svg>
-                <Text style={styles.ringText}>
-                  {prog.done}/{prog.total}
-                </Text>
+        <Appear index={0}>
+          {selecting ? (
+            <View style={styles.header}>
+              <View style={{ gap: 2 }}>
+                <Text style={{ fontSize: 13, color: p.textMuted }}>{t("selecting")}</Text>
+                <Title>{t("selectedCount", { n: picked.size })}</Title>
               </View>
-            )}
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: 13, fontWeight: "500", color: p.textMuted }}>
-                {longDate(lang, today)}
-              </Text>
-              <Title>{t("checklistTitle")}</Title>
-              {filter === "today" && (
-                <Text style={{ fontSize: 13.5, color: p.textMuted }}>
-                  {prog.total - prog.done > 0
-                    ? t("leftToday", { n: prog.total - prog.done })
-                    : prog.total > 0
-                      ? t("allDoneToday")
-                      : t("progressToday", { done: 0, total: 0 })}
-                </Text>
-              )}
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                {neighbours.length > 1 && (
+                  <>
+                    <GlassButton icon="arrow-up" label={t("moveUp")} onPress={() => shift(-1)} />
+                    <GlassButton icon="arrow-down" label={t("moveDown")} onPress={() => shift(1)} />
+                  </>
+                )}
+                <GlassButton icon="check" label={t("actionDone")} onPress={doneAll} />
+                <GlassButton icon="sunrise" label={t("moveToTomorrow")} onPress={tomorrowAll} />
+                <GlassButton icon="trash-2" label={t("deleteTask")} onPress={deleteAll} />
+                <GlassButton icon="x" label={t("cancel")} onPress={() => setPicked(new Set())} />
+              </View>
             </View>
-            <GlassButton
-              label={t("account")}
-              text={avatar}
-              onPress={() => router.push("/settings")}
-            />
-          </View>
-        )}
+          ) : (
+            <View style={[styles.header, { alignItems: "center", gap: 14 }]}>
+              {filter === "today" && (
+                <Animated.View
+                  accessibilityRole="progressbar"
+                  accessibilityLabel={t("progressToday", { done: prog.done, total: prog.total })}
+                  accessibilityValue={{ min: 0, max: prog.total, now: prog.done }}
+                  style={[styles.ring, pulseStyle]}
+                >
+                  <Svg width={RING} height={RING}>
+                    <Circle
+                      cx={RING / 2}
+                      cy={RING / 2}
+                      r={RING_R}
+                      stroke={p.fill}
+                      strokeWidth={RING_W}
+                      fill="none"
+                    />
+                    <AnimatedCircle
+                      cx={RING / 2}
+                      cy={RING / 2}
+                      r={RING_R}
+                      stroke={p.accent}
+                      strokeWidth={RING_W}
+                      strokeLinecap="round"
+                      fill="none"
+                      animatedProps={ringProps}
+                      strokeDasharray={`${2 * Math.PI * RING_R}`}
+                      transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
+                    />
+                  </Svg>
+                  <Text style={styles.ringText}>
+                    {prog.done}/{prog.total}
+                  </Text>
+                </Animated.View>
+              )}
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontSize: 13, fontWeight: "500", color: p.textMuted }}>
+                  {longDate(lang, today)}
+                </Text>
+                <Title>{t("checklistTitle")}</Title>
+                {filter === "today" && (
+                  <Text style={{ fontSize: 13.5, color: p.textMuted }}>
+                    {prog.total - prog.done > 0
+                      ? t("leftToday", { n: prog.total - prog.done })
+                      : prog.total > 0
+                        ? t("allDoneToday")
+                        : t("progressToday", { done: 0, total: 0 })}
+                  </Text>
+                )}
+              </View>
+              <GlassButton
+                label={t("account")}
+                text={avatar}
+                onPress={() => router.push("/settings")}
+              />
+            </View>
+          )}
+        </Appear>
 
         {filter === "today" && !selecting && next?.startMin != null && (
-          <Pressable
-            onPress={() => router.push(`/task/${next.id}`)}
-            accessibilityRole="button"
-            style={[styles.nextCard, { backgroundColor: p.surface, borderColor: p.hairline }]}
-          >
-            <View style={[styles.nextIcon, { backgroundColor: p.accentSoft }]}>
-              <Icon name="clock" size={21} color={p.accent} />
-            </View>
-            <View style={{ flex: 1, gap: 1 }}>
-              <Text style={{ fontSize: 12, fontWeight: "600", color: p.accent }}>
-                {t("nextUp", { time: timeLabel(next.startMin, lang) })}
-              </Text>
-              <Text style={{ fontSize: 15.5, fontWeight: "600" }} numberOfLines={1}>
-                {next.title}
-              </Text>
-              <Text style={{ fontSize: 12.5, color: p.textMuted }}>
-                {t("startsIn", { n: Math.max(0, next.startMin - nowMin) })}
-              </Text>
-            </View>
-            <Icon name="chevron-right" size={18} color={p.textFaint} />
-          </Pressable>
+          <Appear index={1}>
+            <Pressable
+              onPress={() => router.push(`/task/${next.id}`)}
+              accessibilityRole="button"
+              style={pressable([
+                styles.nextCard,
+                { backgroundColor: p.surface, borderColor: p.hairline },
+              ])}
+            >
+              <View style={[styles.nextIcon, { backgroundColor: p.accentSoft }]}>
+                <Icon name="clock" size={21} color={p.accent} />
+              </View>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={{ fontSize: 12, fontWeight: "600", color: p.accent }}>
+                  {t("nextUp", { time: timeLabel(next.startMin, lang) })}
+                </Text>
+                <Text style={{ fontSize: 15.5, fontWeight: "600" }} numberOfLines={1}>
+                  {next.title}
+                </Text>
+                <Text style={{ fontSize: 12.5, color: p.textMuted }}>
+                  {t("startsIn", { n: Math.max(0, next.startMin - nowMin) })}
+                </Text>
+              </View>
+              <Icon name="chevron-right" size={18} color={p.textFaint} />
+            </Pressable>
+          </Appear>
         )}
 
-        <View style={{ marginTop: 4 }}>
+        <Appear index={2} style={{ marginTop: 4 }}>
           <Segmented
             label={t("filterLabel")}
             value={filter}
@@ -303,7 +347,7 @@ export default function ChecklistScreen() {
               { value: "nodate", label: `${t("filterNoDate")} · ${counts.nodate}` },
             ]}
           />
-        </View>
+        </Appear>
 
         {lists.length > 0 && (
           <ScrollView
@@ -396,7 +440,7 @@ export default function ChecklistScreen() {
             </View>
             <Card>
               {g.tasks.map((task, i) => (
-                <View key={task.id}>
+                <Appear key={task.id} index={i}>
                   {i > 0 && <Divider />}
                   <TaskRow
                     task={task}
@@ -407,7 +451,7 @@ export default function ChecklistScreen() {
                       toggle: () => toggle(task.id),
                     }}
                   />
-                </View>
+                </Appear>
               ))}
             </Card>
           </View>
