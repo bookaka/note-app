@@ -30,6 +30,7 @@ import (
 	"note/api/internal/logx"
 	"note/api/internal/notes"
 	"note/api/internal/notices"
+	"note/api/internal/oauth"
 	"note/api/internal/permission"
 	"note/api/internal/shares"
 	"note/api/internal/teams"
@@ -139,6 +140,7 @@ func newEnv(t *testing.T, mutate func(*Deps)) testEnv {
 	deps.AI = ai.New(nil, permission.New(), yjs.New(), nil, ai.Caps{})
 	deps.Comments = comments.New(nil, permission.New())
 	deps.UserItems = useritems.New(nil)
+	deps.Agents = noGrants{}
 	if mutate != nil {
 		mutate(&deps)
 	}
@@ -870,3 +872,9 @@ func TestPerResourceRoutesDeclareTheirResourceClass(t *testing.T) {
 		t.Errorf("per-resource routes seen: %d note, %d folder", notesSeen, foldersSeen)
 	}
 }
+
+// noGrants is the connected-apps stand-in of the router tests: nobody has allowed an agent.
+type noGrants struct{}
+
+func (noGrants) Grants(context.Context, string) ([]oauth.Grant, error) { return nil, nil }
+func (noGrants) Revoke(context.Context, string, string) error          { return oauth.ErrNotFound }

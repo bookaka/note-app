@@ -13,10 +13,12 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"note/api/internal/admin"
+	"note/api/internal/agent"
 	"note/api/internal/ai"
 	"note/api/internal/attachments"
 	"note/api/internal/audit"
@@ -30,8 +32,10 @@ import (
 	"note/api/internal/lifecycle"
 	"note/api/internal/live"
 	"note/api/internal/logx"
+	"note/api/internal/mcp"
 	"note/api/internal/notes"
 	"note/api/internal/notices"
+	"note/api/internal/oauth"
 	"note/api/internal/permission"
 	"note/api/internal/serve"
 	"note/api/internal/shares"
@@ -163,7 +167,21 @@ func run(cfg config.Config, log *slog.Logger) error {
 	go purgeLoop(ctx, lifecycleSvc, cfg.PurgeInterval, log)
 	go sweepLoop(ctx, attachmentSvc, log)
 	go cleanupLoop(ctx, flows, noteSvc, log)
-	handler := httpapi.NewHandler(httpapi.Deps{
+	// Agent access (MCP): the sign-in for agents, the endpoint, and the "connected apps" routes.
+	var agentGrants httpapi.AgentGrants
+	var agentAuth *oauth.Server
+	if cfg.MCPEnabled {
+		agentAuth, err = oauth.New(oauth.Config{
+			BaseURL: cfg.PublicBaseURL, Resource: strings.TrimRight(cfg.PublicBaseURL, "/") + "/mcp", Secret: cfg.JWTSigningKey,
+		}, oauth.NewPGStore(pool), accounts, auth.NewThrottle(time.Now), auditLog, log, time.Now)
+		if err != nil {
+			return err
+		}
+		agentGrants = agentAuth
+		go oauthCleanupLoop(ctx, oauth.NewPGStore(pool), log)
+	}
+	userItems := useritems.New(pool)
+	apiHandler := httpapi.NewHandler(httpapi.Deps{
 		DB: pool, Tokens: tokens, Sessions: alive, Logger: log, ServerVersion: version,
 		MinAppVersion: cfg.MinAppVersion, CORSAllowedOrigins: cfg.CORSAllowedOrigins,
 		TrustedProxies: cfg.TrustedProxies,
@@ -184,8 +202,21 @@ func run(cfg config.Config, log *slog.Logger) error {
 		Attachments: attachmentSvc,
 		AI:          aiSvc,
 		Comments:    comments.New(pool, authz),
-		UserItems:   useritems.New(pool),
+		UserItems:   userItems,
+		Agents:      agentGrants,
 	})
+	handler := apiHandler
+	if cfg.MCPEnabled {
+		backend := agent.New(noteSvc, bodySvc, lifecycleSvc, userItems, yjs.New())
+		mcpHandler := mcp.New(mcp.Config{BaseURL: cfg.PublicBaseURL, Version: version}, agentAuth, backend, auditLog, log, time.Now)
+		mux := http.NewServeMux()
+		mux.Handle("/mcp", mcpHandler)
+		mux.Handle("/oauth/", agentAuth.Handler())
+		mux.Handle("/.well-known/", agentAuth.Handler())
+		mux.Handle("/", apiHandler)
+		handler = mux
+		log.Info("agent access is on", "endpoint", strings.TrimRight(cfg.PublicBaseURL, "/")+"/mcp")
+	}
 
 	server := &http.Server{
 		Addr:              cfg.Addr,
@@ -204,6 +235,22 @@ func run(cfg config.Config, log *slog.Logger) error {
 	case <-ctx.Done():
 		log.Info("shutting down")
 		return serve.Graceful(server, hub.Shutdown, serve.ShutdownTimeout)
+	}
+}
+
+// oauthCleanupLoop removes agent sign-in requests, codes and grants past their time, every ten minutes.
+func oauthCleanupLoop(ctx context.Context, store oauth.Store, log *slog.Logger) {
+	ticker := time.NewTicker(10 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := store.DeleteExpired(ctx, time.Now()); err != nil {
+				log.Warn("agent sign-in cleanup failed", "error_type", fmt.Sprintf("%T", err))
+			}
+		}
 	}
 }
 

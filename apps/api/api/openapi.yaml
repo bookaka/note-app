@@ -37,6 +37,7 @@ tags:
   - name: ai
   - name: comments
   - name: items
+  - name: connections
 paths:
   /health:
     get:
@@ -2301,6 +2302,63 @@ paths:
           $ref: "#/components/responses/UpgradeRequired"
         "500":
           $ref: "#/components/responses/Internal"
+  /v1/me/connections:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: listConnections
+      summary: The AI agents the signed-in person has allowed to use their notes
+      description: |
+        Each entry is one agreement made on the consent page (OAuth) with an agent such as Claude: its
+        name and what it may do (`notes:read`, `notes:write`, `tasks:read`, `tasks:write`). Only
+        present when the server has agent access turned on.
+      tags:
+        - connections
+      responses:
+        "200":
+          description: Connections
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectionList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/me/connections/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    delete:
+      operationId: revokeConnection
+      summary: End an agent's access at once
+      description: |
+        The agent's tokens stop working and it must ask the person again. An unknown connection, or one
+        that belongs to someone else, answers like one already ended.
+      tags:
+        - connections
+      responses:
+        "204":
+          description: Ended
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
 components:
   securitySchemes:
     bearerAuth:
@@ -3613,6 +3671,42 @@ components:
         refused:
           type: boolean
           description: The AI service declined; `answer` explains it
+      additionalProperties: false
+    ConnectionList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Connection"
+      additionalProperties: false
+    Connection:
+      type: object
+      required:
+        - id
+        - client_name
+        - scopes
+        - created_at
+        - last_used_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        client_name:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
       additionalProperties: false
     UserItem:
       type: object

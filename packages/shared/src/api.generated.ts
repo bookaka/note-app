@@ -1360,6 +1360,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/connections": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The AI agents the signed-in person has allowed to use their notes
+         * @description Each entry is one agreement made on the consent page (OAuth) with an agent such as Claude: its
+         *     name and what it may do (`notes:read`, `notes:write`, `tasks:read`, `tasks:write`). Only
+         *     present when the server has agent access turned on.
+         */
+        get: operations["listConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End an agent's access at once
+         * @description The agent's tokens stop working and it must ask the person again. An unknown connection, or one
+         *     that belongs to someone else, answers like one already ended.
+         */
+        delete: operations["revokeConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1827,6 +1880,19 @@ export interface components {
             truncated: boolean;
             /** @description The AI service declined; `answer` explains it */
             refused: boolean;
+        };
+        ConnectionList: {
+            items: components["schemas"]["Connection"][];
+        };
+        Connection: {
+            /** Format: uuid */
+            id: string;
+            client_name: string;
+            scopes: string[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_used_at: string | null;
         };
         UserItem: {
             /** @enum {string} */
@@ -4341,6 +4407,62 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listConnections: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    revokeConnection: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended */
             204: {
                 headers: {
                     [name: string]: unknown;

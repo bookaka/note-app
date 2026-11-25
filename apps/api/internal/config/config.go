@@ -37,6 +37,9 @@ type Config struct {
 	AIProvider            string // "" or "disabled": AI answers off; see internal/ai
 	AIDailyRequests       int    // AI requests per user per UTC day
 	AIDailyTokens         int64  // AI tokens per user per UTC day
+	// MCPEnabled turns on the agent endpoint (/mcp) and its sign-in (/oauth/*, /.well-known/*). Off by
+	// default: it lets AI agents act on a person's notes, so the operator chooses to open it.
+	MCPEnabled bool
 }
 
 // GoogleCallbackURL is the redirect URL registered with Google.
@@ -84,6 +87,13 @@ func Load(getenv func(string) string) (Config, error) {
 			bad("MIGRATE_ON_START", "must be true or false")
 		}
 		cfg.MigrateOnStart = b
+	}
+	if v := getenv("MCP_ENABLED"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			bad("MCP_ENABLED", "must be true or false")
+		}
+		cfg.MCPEnabled = b
 	}
 	if v := getenv("LOG_LEVEL"); v != "" {
 		var level slog.Level

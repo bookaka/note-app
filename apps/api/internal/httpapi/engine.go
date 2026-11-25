@@ -67,6 +67,7 @@ type Deps struct {
 	AI                 *ai.Service          // nil = the AI routes are not mounted
 	Comments           *comments.Service    // nil = the comment routes are not mounted (P11)
 	UserItems          *useritems.Service   // nil = the personal item routes are not mounted (P12)
+	Agents             AgentGrants          // nil = the connected-apps routes are not mounted
 	TeamLimits         TeamLimiters         // rate limiters of the team routes; zero = the defaults
 }
 
@@ -139,6 +140,9 @@ func NewRouter(deps Deps) *Router {
 	}
 	if deps.Comments != nil {
 		r.registerComments()
+	}
+	if deps.Agents != nil {
+		r.registerConnections()
 	}
 	if deps.UserItems != nil {
 		r.registerUserItems()

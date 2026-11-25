@@ -268,6 +268,28 @@ func (s *Service) Delete(ctx context.Context, scope permission.Scope, kind, id s
 	})
 }
 
+// Get returns one item of the caller (ErrInvalid for an unknown kind or id, permission.ErrForbiddenOrMissing
+// when it does not exist or was removed).
+func (s *Service) Get(ctx context.Context, scope permission.Scope, kind, id string) (Item, error) {
+	if !scope.Valid() {
+		return Item{}, permission.ErrForbiddenOrMissing
+	}
+	id = strings.ToLower(id)
+	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate && kind != KindTask) {
+		return Item{}, ErrInvalid
+	}
+	var it Item
+	err := s.pool.QueryRow(ctx,
+		`SELECT kind, id::text, data, deleted, seq, updated_at FROM user_items
+		 WHERE user_id = $1::uuid AND kind = $2 AND id = $3::uuid AND NOT deleted`,
+		scope.Actor(), kind, id).Scan(&it.Kind, &it.ID, &it.Data, &it.Deleted, &it.Seq, &it.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Item{}, permission.ErrForbiddenOrMissing
+	}
+	it.UpdatedAt = it.UpdatedAt.UTC()
+	return it, err
+}
+
 // List returns the caller's items changed after the cursor (0: everything).
 func (s *Service) List(ctx context.Context, scope permission.Scope, after int64, limit int) (Page, error) {
 	if !scope.Valid() {

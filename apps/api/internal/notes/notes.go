@@ -413,6 +413,28 @@ func (s *Service) List(ctx context.Context, scope permission.Scope, limit int, a
 	return out, nil
 }
 
+// Get returns one live note the scope owns or holds a share of (as the list shows it). A note that
+// is missing, in the trash, or not the caller's is ErrIDUnavailable, so the answers look the same.
+func (s *Service) Get(ctx context.Context, scope permission.Scope, noteID string) (Note, error) {
+	if !scope.Valid() {
+		return Note{}, permission.ErrForbiddenOrMissing
+	}
+	id := strings.ToLower(noteID)
+	if !uuidShape.MatchString(id) {
+		return Note{}, ErrIDUnavailable
+	}
+	n, err := scanNote(s.pool.QueryRow(ctx,
+		`SELECT `+noteColumns+` FROM notes n WHERE n.id = $2::uuid AND n.deleted_at IS NULL AND `+accessibleSQL,
+		scope.Actor(), id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Note{}, ErrIDUnavailable
+	}
+	if err != nil {
+		return Note{}, err
+	}
+	return n.ViewFor(scope.Actor()), nil
+}
+
 // DeleteOldIdempotencyKeys drops stored answers older than the cutoff and returns how many.
 func (s *Service) DeleteOldIdempotencyKeys(ctx context.Context, olderThan time.Time) (int, error) {
 	tag, err := s.pool.Exec(ctx, `DELETE FROM idempotency_keys WHERE created_at < $1`, olderThan)

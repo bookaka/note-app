@@ -1,0 +1,78 @@
+# Letting AI agents work on your notes (MCP)
+
+An agent such as Claude, Cursor or ChatGPT connects to the server over the Model Context Protocol
+(MCP), signs in as a person with OAuth, and can then search, read, create and edit that person's notes
+(as Markdown) and tasks. Everything it writes syncs to the person's devices and is kept in the note's
+history. The person can end an agent's access at any time in the app (Settings > Connected apps).
+
+## Turning it on (operator)
+
+Off by default. Set these on the API server:
+
+- `MCP_ENABLED=true`
+- `PUBLIC_BASE_URL=https://notes.example.com` — the address agents reach the server at. It must be
+  https for agents that run on the web (Claude, ChatGPT). It is the issuer of the agents' tokens, so
+  changing it signs every agent out.
+- `JWT_SIGNING_KEY` — already required; the agents' access tokens use a key derived from it.
+
+The server then also answers:
+
+| Path | What |
+|---|---|
+| `POST /mcp` | the MCP endpoint (Streamable HTTP, JSON-RPC 2.0) |
+| `/.well-known/oauth-protected-resource` | RFC 9728: tells an agent where to sign in |
+| `/.well-known/oauth-authorization-server`, `/.well-known/openid-configuration` | RFC 8414 / OpenID Connect discovery |
+| `POST /oauth/register` | RFC 7591 dynamic client registration (the agent registers itself) |
+| `GET /oauth/authorize` | the sign-in and consent page |
+| `POST /oauth/token`, `POST /oauth/revoke` | tokens, refresh, revocation |
+| `GET /oauth/userinfo`, `GET /oauth/jwks.json` | OpenID Connect |
+| `GET /v1/me/connections`, `DELETE /v1/me/connections/{id}` | the app's "Connected apps" screen |
+
+Put the server behind HTTPS (see `docs/runbook.md`). Run migration 0021 (it runs with
+`MIGRATE_ON_START`).
+
+## Connecting an agent (person)
+
+Give the agent the server's MCP address, `https://notes.example.com/mcp`. It opens a page to sign in
+(email and password) and to choose what to allow: read notes, edit notes, read tasks, edit tasks. For
+Claude: Settings > Connectors > Add custom connector. For Claude Code:
+`claude mcp add --transport http notes https://notes.example.com/mcp`.
+
+## What the agent can do
+
+`search_notes`, `list_notes`, `read_note`, `create_note`, `append_to_note`, `replace_section`,
+`update_note`, `trash_note` (to the trash, never deleted for good), `list_tasks`, `create_task`,
+`update_task`, `complete_task`. Notes are Markdown: headings, lists, checklists, quotes, code, tables,
+callouts (`> [!NOTE]`) and toggles (`<details><summary>`).
+
+## How it stays safe
+
+- OAuth 2.1 with PKCE (S256 only), exact redirect URIs (loopback may use any port), single-use codes
+  that expire in a minute, access tokens of 30 minutes bound to the MCP endpoint, rotating refresh
+  tokens with reuse detection (a retired token sent later ends the grant).
+- Access tokens use a key and issuer of their own: the app's own tokens do not work on `/mcp` and the
+  agents' tokens do not work on `/v1`.
+- Each grant has scopes the person picks; a tool outside them is refused and not offered.
+- Revoking a grant stops it at once (this server forgets it immediately; other servers within 5 s).
+- Every call runs as the person through the same permission checks as the app (`permission.Scope`);
+  a note that is not theirs looks the same as one that does not exist. Sign-in attempts on the consent
+  page are throttled like the app's own; registrations and MCP calls are rate limited.
+- Audit lines (ids only, never text): `agent_grant_created`, `agent_grant_revoked`,
+  `agent_grant_reuse`, `agent_tool`.
+- Markdown is converted on the server to the editor's own structure (`internal/mdnote`) and checked
+  against the editor's schema in `apps/mobile/editor-web/mdnote-go.test.ts`.
+
+## Known limits
+
+- Rate limits (registrations, sign-in tries) key on the connecting address. Behind a proxy that is the
+  proxy's address until trusted-proxy handling is added to these endpoints, so the limits are shared.
+- The consent page shows the app's name and where it sends the person back to. Any program can register
+  under any name (that is how dynamic registration works), so the person is asked to check the address.
+- The consent page signs in with a password. An account that only has Google sign-in needs a password
+  first (Settings > Account).
+- The ID token's signing key lives for the life of the process (JWKS is republished on restart).
+- Search looks at titles and tags of up to 400 notes and the text of the 120 newest ones.
+- A task linked to a checklist item follows that item in the app, so completing it from an agent may
+  not show until the item is ticked.
+- `third_party/ygo` is a patched copy of the Yjs library (typed attributes); see
+  `apps/api/third_party/ygo/NOTE-LOCAL-CHANGES.md`.
