@@ -127,6 +127,8 @@ export default function SettingsSheet() {
           summaryOn ? t("on") : t("off"),
         )}
         <Divider inset={14} />
+        {link("link", t("connectedApps"), () => go("/connections"))}
+        <Divider inset={14} />
         {link("users", t("teams"), () => go("/teams"))}
         <Divider inset={14} />
         {link("star", t("askAi"), () => go("/ask"))}

@@ -52,6 +52,7 @@ function Screens() {
       />
       <Stack.Screen name="settings" options={sheet} />
       <Stack.Screen name="folders" options={sheet} />
+      <Stack.Screen name="connections" options={sheet} />
       <Stack.Screen name="quick-add" options={sheet} />
       <Stack.Screen name="task/[id]" options={sheet} />
     </Stack>
