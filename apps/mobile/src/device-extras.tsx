@@ -13,6 +13,7 @@ import {
   ACTION_SNOOZE,
   expoScheduler,
   noteOfResponse,
+  dismissNotification,
   registerTaskActions,
   SNOOZE_MINUTES,
   snoozeTask,
@@ -122,6 +123,7 @@ export function DeviceExtras() {
       const found = store.getTask(task.taskId);
       if (task.action === ACTION_DONE || task.action === ACTION_SNOOZE) {
         store.setSetting("lastNotifAction", key ?? "");
+        if (last) void dismissNotification(last.notification.request.identifier);
         if (found && task.action === ACTION_DONE) {
           completeTask(store, found, true, toDay(new Date()));
         } else if (found) {

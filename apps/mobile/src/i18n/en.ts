@@ -366,7 +366,7 @@ export const en: Record<MessageKey, string> = {
   moveDown: "Move down",
   selecting: "Select tasks",
   selectedCount: "{n} selected",
-  tasksDeleted: "{n} tasks deleted",
+  tasksDeleted: "{n} deleted",
   allLists: "All lists",
   unfinishedTonight: "{n} not done yet today",
   moveToTomorrow: "Move to tomorrow",

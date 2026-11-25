@@ -98,6 +98,11 @@ export async function snoozeTask(o: {
   });
 }
 
+/** Takes a notification off the shade (a button of it was used). */
+export async function dismissNotification(identifier: string): Promise<void> {
+  await Notifications.dismissNotificationAsync(identifier).catch(() => undefined);
+}
+
 /** What a tapped notification is for: a task (and the button used, if any). */
 export function taskOfResponse(
   r: Notifications.NotificationResponse | null | undefined,
