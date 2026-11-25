@@ -1304,3 +1304,83 @@ iframe.editor {
     bottom: 84px;
   }
 }
+
+.version-text {
+  white-space: pre-wrap;
+  background: var(--fill);
+  border-radius: 14px;
+  padding: 12px 14px;
+  max-height: 46vh;
+  overflow: auto;
+  font: inherit;
+  margin: 0;
+}
+.ai-answer {
+  white-space: pre-wrap;
+  background: var(--accent-soft);
+  border-radius: 14px;
+  padding: 14px;
+  line-height: 1.55;
+}
+.sheet.wide {
+  max-width: 640px;
+}
+
+/* ---- polish: focus you can see, a splash, suggestions on an empty day ------------------------- */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.field:focus-visible,
+.titleinput:focus-visible {
+  outline: none;
+}
+.splash {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
+.splash::after {
+  content: "";
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--accent);
+  animation: splash-pulse 1.1s ease-in-out infinite alternate;
+}
+@keyframes splash-pulse {
+  from {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.suggest button {
+  border: 1px dashed var(--faint);
+  background: none;
+  color: var(--muted);
+  padding: 7px 13px;
+  border-radius: 999px;
+}
+.suggest button:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.offline-bar {
+  background: var(--accent-soft);
+  color: var(--text);
+  text-align: center;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}

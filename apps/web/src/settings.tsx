@@ -3,8 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { ConnectionsClient, SCOPE_KEYS, type Connection } from "../../mobile/src/sync/connections";
 import { defaultRemind } from "../../mobile/src/tasks/edit";
+import { askNotifications, notificationsState } from "./notify";
 import { useSession } from "./sync";
 import { Icon, go } from "./ui";
+import { ask } from "./confirm";
 
 export function SettingsPage() {
   const { t } = useT();
@@ -23,6 +25,7 @@ export function SettingsPage() {
         .then(setItems)
         .catch(() => setItems([]));
   }, [client, state]);
+  const [notif, setNotif] = useState(notificationsState());
   const when = (iso: string) => new Date(iso).toLocaleString();
   return (
     <div className="page">
@@ -82,6 +85,35 @@ export function SettingsPage() {
         ))}
       </select>
 
+      <div className="label">{t("webNotifications")}</div>
+      <div className="card row">
+        <span className="grow">
+          <span className="meta soft" style={{ whiteSpace: "normal" }}>
+            {t("webNotificationsHint")}
+          </span>
+        </span>
+        {notif === "granted" ? (
+          <span className="chip">{t("webOn")}</span>
+        ) : notif === "denied" ? (
+          <span className="meta">{t("webBlocked")}</span>
+        ) : notif === "unsupported" ? (
+          <span className="meta">{t("webUnsupported")}</span>
+        ) : (
+          <button
+            className="btn"
+            onClick={() => void askNotifications().then(() => setNotif(notificationsState()))}
+          >
+            {t("webAllow")}
+          </button>
+        )}
+      </div>
+
+      <div className="label">{t("webShortcuts")}</div>
+      <div className="sub">{t("webShortcutsText")}</div>
+      <div className="sub">
+        {t("webInstall")}: {t("webInstallHint")}
+      </div>
+
       <div className="label">{t("account")}</div>
       <div className="card">
         <div className="row">
@@ -99,8 +131,8 @@ export function SettingsPage() {
         </button>
         <button
           className="row menu-row"
-          onClick={() => {
-            if (confirm(t("confirmSignOutEverywhere")))
+          onClick={async () => {
+            if (await ask(t("confirmSignOutEverywhere")))
               void session.signOutEverywhere().then(() => go("#/"));
           }}
         >
@@ -149,9 +181,9 @@ export function SettingsPage() {
               </span>
               <button
                 className="btn danger small"
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    confirm(
+                    await ask(
                       `${t("disconnectApp", { name: c.client_name })}\n${t("disconnectHint")}`,
                     )
                   ) {
@@ -211,8 +243,8 @@ export function TrashPage() {
               </button>
               <button
                 className="btn danger small"
-                onClick={() => {
-                  if (!confirm(t("confirmDeleteForever"))) return;
+                onClick={async () => {
+                  if (!(await ask(t("confirmDeleteForever")))) return;
                   if (it.kind === "folder") store.purgeFolder(it.id);
                   else store.purgeNote(it.id);
                 }}

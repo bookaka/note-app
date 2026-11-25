@@ -1,6 +1,6 @@
 /** The web app: the public page and sign-in for visitors, and the app (tabs) once signed in. */
 import { useEffect, useState } from "react";
-import { useStoreQuery, useT } from "../../mobile/src/store/provider";
+import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { CalendarPage } from "./calendar";
 import { ChecklistPage } from "./checklist";
 import { Landing, Login } from "./landing";
@@ -9,6 +9,9 @@ import { NotesPage } from "./notes";
 import { SearchPage } from "./search";
 import { SettingsPage, TrashPage } from "./settings";
 import { useSession, useSyncStatus } from "./sync";
+import { useReminders } from "./notify";
+import { ConfirmHost } from "./confirm";
+import { statusKey } from "../../mobile/src/sync/status-text";
 import { Toasts } from "./toast";
 import { Icon } from "./ui";
 
@@ -43,8 +46,78 @@ const TABS = [
   { key: "search", icon: "search", label: "tabSearch" },
 ] as const;
 
+/** Keyboard shortcuts: N new note, T new task, / search, G then C, K or N to go somewhere. */
+function useShortcuts(): void {
+  const store = useStore();
+  useEffect(() => {
+    let goPending = 0;
+    const on = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (
+        el &&
+        (el.tagName === "INPUT" ||
+          el.tagName === "TEXTAREA" ||
+          el.tagName === "SELECT" ||
+          el.isContentEditable)
+      )
+        return;
+      const k = e.key.toLowerCase();
+      if (goPending > Date.now()) {
+        goPending = 0;
+        if (k === "c") location.hash = "#/";
+        else if (k === "k") location.hash = "#/calendar";
+        else if (k === "n") location.hash = "#/notes";
+        else if (k === "s") location.hash = "#/search";
+        else return;
+        e.preventDefault();
+        return;
+      }
+      if (k === "g") goPending = Date.now() + 1200;
+      else if (k === "/") {
+        e.preventDefault();
+        location.hash = "#/search";
+      } else if (k === "t") {
+        e.preventDefault();
+        location.hash = "#/";
+        setTimeout(() => document.querySelector<HTMLInputElement>("form.add input")?.focus(), 80);
+      } else if (k === "n") {
+        e.preventDefault();
+        location.hash = `#/note/${store.createNote({}).id}`;
+      }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [store]);
+}
+
+const TITLES: Record<
+  string,
+  "tabChecklist" | "tabCalendar" | "tabNotes" | "tabSearch" | "settings" | "trash"
+> = {
+  "": "tabChecklist",
+  calendar: "tabCalendar",
+  notes: "tabNotes",
+  note: "tabNotes",
+  tag: "tabNotes",
+  search: "tabSearch",
+  settings: "settings",
+  trash: "trash",
+};
+
+/** The tab's title says where you are. */
+function useDocumentTitle(route: string[]): void {
+  const { t } = useT();
+  const key = TITLES[route[0] ?? ""];
+  useEffect(() => {
+    document.title = key ? `${t(key)} · Notes` : "Notes";
+  }, [key, t]);
+}
+
 function Shell({ route }: { route: string[] }) {
   const { t } = useT();
+  useShortcuts();
+  useReminders();
   const { email } = useSession();
   const status = useSyncStatus();
   const page = route[0] ?? "";
@@ -78,13 +151,18 @@ function Shell({ route }: { route: string[] }) {
           <span className="who">
             <span>{email}</span>
             <small className={`dot-${status.kind}`}>
-              {status.kind}
+              {statusKey(status.kind) ? t(statusKey(status.kind) as never) : ""}
               {status.waiting > 0 ? ` · ${status.waiting}` : ""}
             </small>
           </span>
         </a>
       </nav>
       <main className="main" key="main">
+        {status.kind === "offline" && (
+          <div className="offline-bar" role="status">
+            {t("syncOffline")}
+          </div>
+        )}
         {page === "" && <ChecklistPage />}
         {page === "calendar" && <CalendarPage />}
         {page === "notes" && <NotesPage folderId={route[1] ?? null} />}
@@ -100,6 +178,7 @@ function Shell({ route }: { route: string[] }) {
 
 export function App() {
   const route = useRoute();
+  useDocumentTitle(route);
   const { ready, state } = useSession();
   useTheme();
   if (!ready) return <div className="splash" aria-busy="true" />;
@@ -108,6 +187,7 @@ export function App() {
     <>
       <Shell route={route[0] === "login" ? [] : route} />
       <Toasts />
+      <ConfirmHost />
     </>
   );
 }

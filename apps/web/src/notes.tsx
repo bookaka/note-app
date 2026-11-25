@@ -4,7 +4,10 @@ import { errorKey } from "../../mobile/src/errors";
 import { translate } from "../../mobile/src/i18n";
 import type { FolderNode, NoteRow } from "../../mobile/src/store";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
+import { TemplateSheet } from "./templates";
 import { Icon, NameSheet, go } from "./ui";
+import { showToast } from "./toast";
+import { ask } from "./confirm";
 
 function findPath(nodes: FolderNode[], id: string, trail: FolderNode[] = []): FolderNode[] | null {
   for (const n of nodes) {
@@ -59,13 +62,13 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
       ? s.listNotes({ kind: "tag", tag })
       : s.listNotes(folderId ? { kind: "folder", id: folderId } : { kind: "all" }),
   );
-  const [sheet, setSheet] = useState<"folder" | "rename" | null>(null);
+  const [sheet, setSheet] = useState<"folder" | "rename" | "template" | null>(null);
   const path = folderId ? findPath(roots, folderId) : null;
   const current = path?.[path.length - 1];
   const folders = tag ? [] : current ? current.children : roots;
   const pinned = notes.filter((n) => n.pinned);
   const rest = notes.filter((n) => !n.pinned);
-  const fail = (e: unknown) => alert(translate(lang, errorKey(e)));
+  const fail = (e: unknown) => showToast(translate(lang, errorKey(e)));
   const newNote = () => {
     try {
       const n = store.createNote({ folderId: tag ? null : folderId, tags: tag ? [tag] : [] });
@@ -100,9 +103,9 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
             </button>
             <button
               className="btn danger small"
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  confirm(
+                  await ask(
                     t("confirmDeleteFolder", { name: current.name, count: countNotes(current) }),
                   )
                 ) {
@@ -121,6 +124,9 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
         )}
         <button className="btn ghost" onClick={() => setSheet("folder")}>
           <Icon name="folder" size={16} /> {t("newFolder")}
+        </button>
+        <button className="btn ghost" onClick={() => setSheet("template")}>
+          <Icon name="copy" size={16} /> {t("fromTemplate")}
         </button>
         <button className="btn" onClick={newNote}>
           <Icon name="plus" size={16} /> {t("newNote")}
@@ -193,6 +199,9 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
         </div>
       )}
 
+      {sheet === "template" && (
+        <TemplateSheet folderId={tag ? null : folderId} onClose={() => setSheet(null)} />
+      )}
       {sheet === "folder" && (
         <NameSheet
           title={t("newFolder")}

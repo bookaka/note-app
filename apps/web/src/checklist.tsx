@@ -304,6 +304,22 @@ export function ChecklistPage() {
                 ? t("emptyUpcoming")
                 : t("emptyNoDate")}
           </div>
+          <div className="suggest">
+            {(lang === "vi"
+              ? ["Họp nhóm 9h-10h", "Đọc sách 30 phút 20h", "Gọi điện cho mẹ ngày mai"]
+              : ["Team meeting 9-10am", "Read 30 minutes 8pm", "Call mom tomorrow"]
+            ).map((x) => (
+              <button
+                key={x}
+                onClick={() => {
+                  setText(x);
+                  document.querySelector<HTMLInputElement>("form.add input")?.focus();
+                }}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {groups.map((g) => (

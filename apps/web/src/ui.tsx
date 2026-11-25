@@ -37,6 +37,9 @@ const PATHS: Record<string, string> = {
     "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18",
   hash: "M5 9h14M5 15h14M10 4L8 20M16 4l-2 16",
   pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v8",
+  copy: "M9 9h10v11H9zM5 15V4h10",
+  message: "M4 5h16v11H9l-5 4z",
+  upload: "M12 20V8M7 13l5-5 5 5M5 4h14",
 };
 
 export function Icon({ name, size = 20 }: { name: keyof typeof PATHS | string; size?: number }) {
@@ -69,6 +72,11 @@ export function Sheet({
   children: ReactNode;
   wide?: boolean;
 }) {
+  // The control that opened the sheet gets the focus back when it closes.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    return () => opener?.focus?.();
+  }, []);
   useEffect(() => {
     const on = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", on);

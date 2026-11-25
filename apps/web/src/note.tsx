@@ -7,10 +7,17 @@ import { exportFileName, toMarkdown } from "../../mobile/src/export";
 import { translate } from "../../mobile/src/i18n";
 import type { FolderNode } from "../../mobile/src/store";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
+import { MAX_MARKDOWN_CHARS } from "@note/shared";
+import { transcriptToMessage } from "../../mobile/src/dictation";
+import { plainText } from "../../mobile/src/note-text";
+import { stateOf } from "../../mobile/src/templates";
 import { editorHtml } from "./editor-html";
+import { AiPanel, CommentsPanel, HistoryPanel, SharePanel } from "./panels";
+import { canDictate, canRead, dictate, readAloud } from "./speech";
 import { FrameBridge } from "./frame-bridge";
 import { useSession } from "./sync";
 import { download, Icon, NameSheet, Sheet, go } from "./ui";
+import { showToast } from "./toast";
 
 function flatten(nodes: FolderNode[], depth = 0): { id: string; label: string }[] {
   return nodes.flatMap((n) => [
@@ -30,7 +37,12 @@ export function NotePage({ id }: { id: string }) {
   const folderTree = useStoreQuery((s) => s.folderTree());
   const nestTargets = useStoreQuery((s) => s.recentNotes(30)).filter((n) => n.id !== id);
   const [title, setTitle] = useState(note?.title ?? "");
-  const [panel, setPanel] = useState<"menu" | "tags" | "move" | "nest" | null>(null);
+  const [panel, setPanel] = useState<
+    "menu" | "tags" | "move" | "nest" | "share" | "comments" | "history" | "ai" | "template" | null
+  >(null);
+  const [reading, setReading] = useState<(() => void) | null>(null);
+  const [listening, setListening] = useState<(() => void) | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const bridge = useMemo(() => new FrameBridge(), []);
   const host = useMemo(
@@ -114,12 +126,50 @@ export function NotePage({ id }: { id: string }) {
         <div className="empty">{t("noNotes")}</div>
       </div>
     );
-  const fail = (e: unknown) => alert(translate(lang, errorKey(e)));
+  const fail = (e: unknown) => showToast(translate(lang, errorKey(e)));
   const addSubPage = () => {
     try {
       const child = store.createNote({ folderId: note.folderId });
       store.setParent(child.id, id);
       go(`#/note/${child.id}`);
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const startReading = () => {
+    const text = [note.title, plainText(host.doc)].filter((x) => x.trim()).join(". ");
+    if (!text) return;
+    const stop = readAloud(text, lang, () => setReading(null));
+    setReading(() => stop);
+  };
+  const toggleDictation = () => {
+    if (listening) {
+      listening();
+      setListening(null);
+      return;
+    }
+    const stop = dictate(
+      lang,
+      (text) => {
+        const message = transcriptToMessage(text);
+        if (message) bridge.send(message);
+      },
+      () => setListening(null),
+    );
+    setListening(() => stop);
+  };
+  const importMarkdown = (file: File | undefined) => {
+    if (!file) return;
+    void file.text().then((text) => {
+      if (text.length > MAX_MARKDOWN_CHARS) showToast(t("markdownTooLarge"));
+      else bridge.send({ type: "command", command: { name: "insertMarkdown", markdown: text } });
+    });
+  };
+  const saveTemplate = () => {
+    const name = note.title.trim() || t("emptyNote");
+    try {
+      store.saveTemplate(name, stateOf(store.loadBody(id)));
+      showToast(`${t("saveAsTemplate")}: ${name}`);
     } catch (e) {
       fail(e);
     }
@@ -217,18 +267,59 @@ export function NotePage({ id }: { id: string }) {
                   fail(e);
                 }
               })}
+            {!note.shared && action("copy", t("saveAsTemplate"), saveTemplate)}
             <div className="label">{t("menuGroupShare")}</div>
+            {state === "signed_in" &&
+              !note.shared &&
+              action("users", t("share"), () => setPanel("share"))}
             {action("download", t("webDownloadMd"), () =>
               download(
                 `${exportFileName(note.title, "note")}.md`,
                 toMarkdown(host.doc, note.title),
               ),
             )}
+            {action("upload", t("importMarkdown"), () => fileInput.current?.click())}
+            <div className="label">{t("menuGroupAi")}</div>
+            {canRead() &&
+              (reading
+                ? action("x", t("stopReading"), () => reading())
+                : action("mic", t("readAloud"), startReading))}
+            {canDictate() && action("mic", t("dictate"), toggleDictation)}
+            {state === "signed_in" && action("spark", t("aiSummary"), () => setPanel("ai"))}
+            {state === "signed_in" && (
+              <>
+                <div className="label">{t("menuGroupHistory")}</div>
+                {action("message", t("comments"), () => setPanel("comments"))}
+                {action("clock", t("versionHistory"), () => setPanel("history"))}
+              </>
+            )}
             <div className="label">{t("menuGroupDanger")}</div>
             {action("trash", t("delete"), remove, true)}
           </div>
         </Sheet>
       )}
+      {panel === "share" && <SharePanel noteId={id} onClose={() => setPanel(null)} />}
+      {panel === "comments" && <CommentsPanel noteId={id} onClose={() => setPanel(null)} />}
+      {panel === "history" && (
+        <HistoryPanel
+          noteId={id}
+          onRestore={(st) => host.restore(st)}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel === "ai" && (
+        <AiPanel noteId={id} version={note.version} onClose={() => setPanel(null)} />
+      )}
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".md,.markdown,.txt,text/markdown,text/plain"
+        hidden
+        onChange={(e) => {
+          importMarkdown(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
       {panel === "tags" && (
         <NameSheet
           title={t("editTags")}

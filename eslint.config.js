@@ -24,6 +24,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    // The web version's service worker.
+    files: ["apps/web/public/sw.js"],
+    languageOptions: { globals: globals.serviceworker },
+  },
+  {
     // CommonJS files that Metro loads (the bundler config and its shim).
     files: [
       "apps/mobile/shims/*.js",

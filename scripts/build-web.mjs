@@ -57,7 +57,13 @@ await build({
 });
 
 copyFileSync(join(web, "src", "styles.css"), join(dist, "styles.css"));
-copyFileSync(join(web, "public", "index.html"), join(dist, "index.html"));
+for (const f of ["index.html", "manifest.webmanifest", "icon.svg"]) {
+  copyFileSync(join(web, "public", f), join(dist, f));
+}
+writeFileSync(
+  join(dist, "sw.js"),
+  readFileSync(join(web, "public", "sw.js"), "utf8").replace("__VERSION__", String(Date.now())),
+);
 copyFileSync(
   join(root, "node_modules", "@sqlite.org", "sqlite-wasm", "dist", "sqlite3.wasm"),
   join(dist, "sqlite3.wasm"),

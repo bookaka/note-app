@@ -41,3 +41,10 @@ async function start(): Promise<void> {
 }
 
 void start();
+
+// Keep the app's files so the page opens without a network (and can be installed).
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("sw.js").catch(() => undefined);
+  });
+}

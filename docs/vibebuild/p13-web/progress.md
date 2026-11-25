@@ -44,12 +44,22 @@ not run against the live server from the browser. Not committed.
   sub-pages, the note menu and the calendar; offline data survives a reload.
 - `WEB_PREVIEW=1` builds without the sign-in gate, only to look at the screens (never a release).
 
-## Not in this slice
-- Sharing a note with people, comments, version history, templates, reminders (no notifications
-  in the browser yet), images and attachments, voice, AI summaries, teams, live cursors.
-- Google sign-in on the web; a service worker for installing and loading offline.
-- Not run: signing in and syncing against the real server from the browser (CORS and the PUT
-  method were fixed after finding them by hand; the sign-in itself uses the app's code).
+## Added after the first slice
+- Sharing a note (through a team), comments with @mentions, version history with restore, AI summary
+  (with the consent step), templates (built in, your own, "save as template"), import a Markdown
+  file, read aloud and dictation (the browser's own speech support), notes keep their rich content
+  (tables, callouts, toggles).
+- Reminders as browser notifications while the page is open (Settings asks for permission).
+- Installable and opens without a network: a manifest and a service worker keep the app's files.
+- Keyboard shortcuts (N new note, T new task, / search, G then C, K, N or S to go somewhere).
+- UX: in-page confirmations instead of the browser's dialogs, toasts for results and errors, a
+  translated sync status and an offline bar, page titles per screen, visible keyboard focus, focus
+  returns to what opened a sheet, a splash while the saved session is checked, ideas to start from
+  on an empty day (also in the app).
+
+## Not done
+- Attachments and images, Google sign-in, teams and invitations, live cursors, drag to reorder
+  tasks, selecting several tasks, a background push for reminders when the page is closed.
 
 ## How to run
 ```
