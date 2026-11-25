@@ -172,7 +172,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 	var agentAuth *oauth.Server
 	if cfg.MCPEnabled {
 		agentAuth, err = oauth.New(oauth.Config{
-			BaseURL: cfg.PublicBaseURL, Resource: strings.TrimRight(cfg.PublicBaseURL, "/") + "/mcp", Secret: cfg.JWTSigningKey,
+			BaseURL: cfg.PublicBaseURL, Resource: strings.TrimRight(cfg.PublicBaseURL, "/") + "/mcp", Secret: cfg.JWTSigningKey, TrustedProxies: cfg.TrustedProxies,
 		}, oauth.NewPGStore(pool), accounts, auth.NewThrottle(time.Now), auditLog, log, time.Now)
 		if err != nil {
 			return err

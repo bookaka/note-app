@@ -62,10 +62,22 @@ callouts (`> [!NOTE]`) and toggles (`<details><summary>`).
 - Markdown is converted on the server to the editor's own structure (`internal/mdnote`) and checked
   against the editor's schema in `apps/mobile/editor-web/mdnote-go.test.ts`.
 
+## How it was checked
+
+- Unit tests for every part, an in-process journey of an agent (`internal/mcp/e2e_test.go`), and integration
+  tests against PostgreSQL for the OAuth store and for the agent service over the real notes, body,
+  lifecycle and user-item services (`pnpm api:test-int`).
+- A real server (the built binary, migrations applied, `MCP_ENABLED=true`) driven over HTTP: sign-in
+  metadata, registration, consent, token, all 12 tools, the app's own API seeing the note and task, the
+  connections list, and agent and app tokens refused on each other's routes. Vietnamese text and emoji
+  survive in titles, bodies and search.
+- Not checked with a real agent (Claude, Cursor): that needs the server on HTTPS with a domain.
+
 ## Known limits
 
-- Rate limits (registrations, sign-in tries) key on the connecting address. Behind a proxy that is the
-  proxy's address until trusted-proxy handling is added to these endpoints, so the limits are shared.
+- Rate limits (registrations, sign-in tries) key on the connecting address. Behind a reverse proxy set
+  `TRUSTED_PROXIES` (already used by the API) so the address in `X-Forwarded-For` is used; without it
+  every person looks like the proxy and shares one limit.
 - The consent page shows the app's name and where it sends the person back to. Any program can register
   under any name (that is how dynamic registration works), so the person is asked to check the address.
 - The consent page signs in with a password. An account that only has Google sign-in needs a password

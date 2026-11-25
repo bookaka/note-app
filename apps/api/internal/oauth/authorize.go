@@ -146,7 +146,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	retry := func(status int, key string) {
 		s.page(w, status, lang, "loginPage", pageData{Request: r.PostForm.Get("request"), ClientName: name, Returns: returnsOf(req.RedirectURI), Message: msg(lang, key), Email: email})
 	}
-	address := clientIP(r)
+	address := s.clientIP(r)
 	if wait := s.throttle.Reserve(email, address); wait > 0 {
 		retry(http.StatusTooManyRequests, "throttled")
 		return

@@ -24,6 +24,9 @@ type Config struct {
 	Resource string
 	// Secret is the server's signing secret; the agents' access key is derived from it.
 	Secret []byte
+	// TrustedProxies are the addresses (IPs or CIDR ranges) of reverse proxies whose X-Forwarded-For
+	// header may be believed, to tell people apart for rate limits. Empty: the connecting address.
+	TrustedProxies []string
 }
 
 // Server is the authorization server. Its Handler serves /.well-known/*, /oauth/*.
@@ -39,6 +42,7 @@ type Server struct {
 	accessKey []byte
 	id        *idSigner
 	grants    *grantCache
+	proxies   []*net.IPNet
 }
 
 // New returns the server.
@@ -58,6 +62,19 @@ func New(cfg Config, store Store, accounts auth.Accounts, throttle *auth.Throttl
 		cfg: cfg, store: store, accounts: accounts, throttle: throttle, audit: a, log: log, now: now,
 		register:  auth.NewLimiter(now, 20, time.Hour),
 		accessKey: derive(cfg.Secret, "note-agent-access-v1"), id: signer,
+	}
+	for _, entry := range cfg.TrustedProxies {
+		if ip := net.ParseIP(entry); ip != nil {
+			bits := 8 * len(ip.To16())
+			if ip.To4() != nil {
+				ip, bits = ip.To4(), 32
+			}
+			s.proxies = append(s.proxies, &net.IPNet{IP: ip, Mask: net.CIDRMask(bits, bits)})
+		} else if _, n, err := net.ParseCIDR(entry); err == nil {
+			s.proxies = append(s.proxies, n)
+		} else {
+			return nil, fmt.Errorf("oauth: trusted proxy %q is not an IP address or a CIDR range", entry)
+		}
 	}
 	s.grants = &grantCache{store: store, ttl: 5 * time.Second, seen: map[string]cached{}}
 	return s, nil
@@ -189,7 +206,7 @@ type registration struct {
 }
 
 func (s *Server) registerClient(w http.ResponseWriter, r *http.Request) {
-	if wait := s.register.Allow(clientIP(r)); wait > 0 {
+	if wait := s.register.Allow(s.clientIP(r)); wait > 0 {
 		oauthError(w, http.StatusTooManyRequests, "temporarily_unavailable", "Too many registrations; try again later.")
 		return
 	}
@@ -286,10 +303,41 @@ func sameRedirect(registered, requested string) bool {
 	return a.Path == b.Path && a.RawQuery == b.RawQuery
 }
 
-func clientIP(r *http.Request) string {
+func remoteHost(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
+	}
+	return host
+}
+
+func (s *Server) trusted(host string) bool {
+	ip := net.ParseIP(host)
+	for _, n := range s.proxies {
+		if ip != nil && n.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// clientIP is the address the request came from. When it comes through a trusted proxy, the address
+// in X-Forwarded-For is used: read from the right, skipping trusted proxies, the first other address
+// (anything a caller put further left is never believed).
+func (s *Server) clientIP(r *http.Request) string {
+	host := remoteHost(r)
+	if !s.trusted(host) {
+		return host
+	}
+	parts := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		p := strings.TrimSpace(parts[i])
+		if net.ParseIP(p) == nil {
+			return host
+		}
+		if !s.trusted(p) {
+			return p
+		}
 	}
 	return host
 }

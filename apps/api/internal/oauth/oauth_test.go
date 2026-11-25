@@ -470,3 +470,35 @@ func TestDiscoveryDocuments(t *testing.T) {
 		t.Errorf("headers: %v", h)
 	}
 }
+
+func TestClientAddressBehindATrustedProxy(t *testing.T) {
+	srv, err := New(Config{BaseURL: base, Resource: resource, Secret: []byte(strings.Repeat("k", 32)), TrustedProxies: []string{"10.0.0.0/8", "192.0.2.1"}},
+		NewMemStore(), fakeAccounts{}, auth.NewThrottle(time.Now), audit.New(io.Discard), slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ip := func(remote string, xff ...string) string {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = remote
+		for _, h := range xff {
+			r.Header.Add("X-Forwarded-For", h)
+		}
+		return srv.clientIP(r)
+	}
+	for _, c := range []struct{ got, want string }{
+		{ip("203.0.113.9:1", "198.51.100.1"), "203.0.113.9"},         // not a proxy: the header is not believed
+		{ip("10.1.2.3:1", "198.51.100.1"), "198.51.100.1"},           // a proxy: the client it reports
+		{ip("10.1.2.3:1", "6.6.6.6, 198.51.100.1"), "198.51.100.1"},  // what a caller put further left is ignored
+		{ip("10.1.2.3:1", "198.51.100.1, 10.9.9.9"), "198.51.100.1"}, // a second proxy in the chain is skipped
+		{ip("192.0.2.1:1"), "192.0.2.1"},                             // no header: the proxy itself
+		{ip("10.1.2.3:1", "not an ip"), "10.1.2.3"},                  // junk: the connecting address
+	} {
+		if c.got != c.want {
+			t.Errorf("got %s, want %s", c.got, c.want)
+		}
+	}
+	if _, err := New(Config{BaseURL: base, Resource: resource, Secret: []byte(strings.Repeat("k", 32)), TrustedProxies: []string{"nope"}},
+		NewMemStore(), fakeAccounts{}, nil, nil, nil, nil); err == nil {
+		t.Error("a bad proxy entry was accepted")
+	}
+}

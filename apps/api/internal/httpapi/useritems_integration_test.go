@@ -205,7 +205,7 @@ func TestUserItemsKeepTasksAndRefuseNonsense(t *testing.T) {
 		"bad day":             with("day", "2026-02-30"),
 		"minute out of range": with("start", 1500),
 		"reminder no start":   with("remind", 5),
-		"unknown repeat":      with("repeat", "monthly"),
+		"unknown repeat":      with("repeat", "yearly"),
 		"item without note":   with("note_id", nil),
 		"bad item key":        with("item_key", "abc"),
 		"no creation time":    with("created_at", 0),
