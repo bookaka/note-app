@@ -415,6 +415,32 @@ export default function ChecklistScreen() {
                   ? t("emptyUpcoming")
                   : t("emptyNoDate")}
             </Text>
+            {/* a few ideas to start from: tapping one opens quick add with it filled in */}
+            <View
+              style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" }}
+            >
+              {(lang === "vi"
+                ? ["Họp nhóm 9h-10h", "Đọc sách 30 phút 20h", "Gọi điện cho mẹ ngày mai"]
+                : ["Team meeting 9-10am", "Read 30 minutes 8pm", "Call mom tomorrow"]
+              ).map((x) => (
+                <Pressable
+                  key={x}
+                  onPress={() => router.push({ pathname: "/quick-add", params: { text: x } })}
+                  accessibilityRole="button"
+                  style={pressable({
+                    paddingHorizontal: 14,
+                    height: 34,
+                    borderRadius: 17,
+                    borderWidth: 1,
+                    borderStyle: "dashed",
+                    borderColor: p.textFaint,
+                    justifyContent: "center",
+                  })}
+                >
+                  <Text style={{ fontSize: 13, color: p.textMuted }}>{x}</Text>
+                </Pressable>
+              ))}
+            </View>
           </View>
         )}
 

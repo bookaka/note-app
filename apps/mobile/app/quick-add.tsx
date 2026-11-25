@@ -30,8 +30,11 @@ export default function QuickAddSheet() {
   const voice = useVoice();
   const { today } = useClock();
   const remind = defaultRemind(useStoreQuery((s) => s.getSetting("defaultRemind")));
-  const { day: presetDay } = useLocalSearchParams<{ day?: string }>();
-  const [text, setText] = useState("");
+  const { day: presetDay, text: presetText } = useLocalSearchParams<{
+    day?: string;
+    text?: string;
+  }>();
+  const [text, setText] = useState(presetText ?? "");
   const [manual, setManual] = useState<TimeValue | null>(null);
   const [priority, setPriority] = useState<boolean | null>(null);
   const [details, setDetails] = useState(false);
