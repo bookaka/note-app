@@ -74,6 +74,61 @@ describe("export (P11)", () => {
     expect(html).not.toContain("att:");
   });
 
+  it("writes tables, callouts and toggles in forms other apps read", () => {
+    const cell = (type: string, text: string) => ({
+      type,
+      content: [{ type: "paragraph", content: [t(text)] }],
+    });
+    const rich = prosemirrorJSONToYDoc(
+      schema,
+      {
+        type: "doc",
+        content: [
+          {
+            type: "table",
+            content: [
+              {
+                type: "tableRow",
+                content: [cell("tableHeader", "Tên"), cell("tableHeader", "SL")],
+              },
+              {
+                type: "tableRow",
+                content: [cell("tableCell", "Sữa | tươi"), cell("tableCell", "2")],
+              },
+            ],
+          },
+          {
+            type: "callout",
+            attrs: { kind: "warning" },
+            content: [{ type: "paragraph", content: [t("Mang laptop")] }],
+          },
+          {
+            type: "details",
+            content: [
+              { type: "detailsSummary", content: [t("Chi tiết")] },
+              {
+                type: "detailsContent",
+                content: [{ type: "paragraph", content: [t("Bên trong")] }],
+              },
+            ],
+          },
+        ],
+      },
+      DOC_FRAGMENT_NAME,
+    );
+    const md = toMarkdown(rich, "");
+    expect(md).toContain("| Tên | SL |");
+    expect(md).toContain("| --- | --- |");
+    expect(md).toContain("| Sữa \\| tươi | 2 |");
+    expect(md).toContain("> [!WARNING]\n> Mang laptop");
+    expect(md).toContain("<details>\n<summary>Chi tiết</summary>");
+    expect(md).toContain("Bên trong");
+    const html = toHtml(rich, "");
+    expect(html).toContain("<table>");
+    expect(html).toContain('<div class="callout warning">');
+    expect(html).toContain("<summary>Chi tiết</summary>");
+  });
+
   it("makes safe file names", () => {
     expect(exportFileName('Báo cáo: "tuần" 3/11', "note")).toBe("Báo cáo tuần 3 11");
     expect(exportFileName("  ", "note")).toBe("note");

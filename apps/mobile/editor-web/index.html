@@ -269,6 +269,139 @@
         color: var(--muted);
       }
 
+      /* Tables, callouts and toggles. */
+      .ProseMirror table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 0.8em 0;
+        table-layout: fixed;
+      }
+      .ProseMirror td,
+      .ProseMirror th {
+        border: 1px solid var(--hairline);
+        padding: 6px 8px;
+        vertical-align: top;
+        min-width: 3em;
+        word-break: break-word;
+      }
+      .ProseMirror th {
+        background: var(--fill);
+        font-weight: 600;
+        text-align: left;
+      }
+      .ProseMirror td > p,
+      .ProseMirror th > p {
+        margin: 0;
+      }
+      .ProseMirror .selectedCell {
+        background: var(--accent-soft);
+      }
+      .callout {
+        margin: 0.7em 0;
+        padding: 10px 14px 10px 44px;
+        border-radius: 14px;
+        background: var(--fill);
+        position: relative;
+      }
+      .callout::before {
+        position: absolute;
+        left: 14px;
+        top: 10px;
+        font-size: 18px;
+        content: "💡";
+      }
+      .callout[data-callout="tip"] {
+        background: rgba(60, 170, 110, 0.14);
+      }
+      .callout[data-callout="tip"]::before {
+        content: "✅";
+      }
+      .callout[data-callout="warning"] {
+        background: rgba(230, 160, 40, 0.16);
+      }
+      .callout[data-callout="warning"]::before {
+        content: "⚠️";
+      }
+      .callout[data-callout="caution"] {
+        background: rgba(220, 80, 66, 0.14);
+      }
+      .callout[data-callout="caution"]::before {
+        content: "⛔";
+      }
+      .callout > :first-child {
+        margin-top: 0;
+      }
+      .callout > :last-child {
+        margin-bottom: 0;
+      }
+      [data-type="details"] {
+        display: flex;
+        gap: 6px;
+        margin: 0.6em 0;
+      }
+      [data-type="details"] > button {
+        flex: none;
+        width: 26px;
+        height: 28px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      [data-type="details"] > button::before {
+        content: "▸";
+      }
+      [data-type="details"].is-open > button::before {
+        content: "▾";
+      }
+      [data-type="details"] > div {
+        flex: 1;
+        min-width: 0;
+      }
+      [data-type="details"] summary,
+      [data-type="details"] > div > :first-child {
+        font-weight: 600;
+      }
+      [data-type="details"] > div > [data-type="detailsContent"] {
+        padding-left: 4px;
+        border-left: 2px solid var(--hairline);
+        margin-left: 2px;
+      }
+      [data-type="detailsContent"][hidden] {
+        display: none;
+      }
+      #tabletools {
+        position: fixed;
+        left: 50%;
+        bottom: 70px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 2px;
+        padding: 4px;
+        border-radius: 22px;
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        box-shadow: 0 6px 20px rgba(20, 20, 40, 0.16);
+        z-index: 15;
+      }
+      #tabletools[hidden] {
+        display: none;
+      }
+      #tabletools button {
+        height: 34px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 17px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-size: 14px;
+      }
+      #tabletools button:active {
+        background: var(--fill);
+      }
+
       /* Code blocks and quotes read as in a document. */
       .ProseMirror pre code {
         background: transparent;
@@ -325,6 +458,13 @@
   </head>
   <body>
     <div id="editor"></div>
+    <div id="tabletools" role="toolbar" aria-label="Table" hidden>
+      <button data-table="addRowAfter" aria-label="Add row">＋ ▤</button>
+      <button data-table="addColumnAfter" aria-label="Add column">＋ ▥</button>
+      <button data-table="deleteRow" aria-label="Delete row">－ ▤</button>
+      <button data-table="deleteColumn" aria-label="Delete column">－ ▥</button>
+      <button data-table="deleteTable" aria-label="Delete table">🗑</button>
+    </div>
     <div id="toolbar" role="toolbar" aria-label="Format">
       <!-- Symbols only: the toolbar reads the same in Vietnamese and English (P2). -->
       <button data-action="h2" aria-label="Heading"><b>H</b></button>

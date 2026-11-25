@@ -290,6 +290,37 @@ function loadFixture(): void {
   reportMetrics({ loadMs: Math.round(performance.now() - start) });
 }
 
+// Table tools: shown while the cursor is in a table.
+const tableTools = document.getElementById("tabletools");
+function showTableTools(): void {
+  if (tableTools) tableTools.hidden = !editor.isActive("table");
+}
+editor.on("selectionUpdate", showTableTools);
+editor.on("transaction", showTableTools);
+tableTools?.querySelectorAll<HTMLButtonElement>("button[data-table]").forEach((button) => {
+  button.addEventListener("mousedown", (event) => event.preventDefault());
+  button.addEventListener("click", () => {
+    const chain = editor.chain().focus();
+    switch (button.dataset.table) {
+      case "addRowAfter":
+        chain.addRowAfter().run();
+        break;
+      case "addColumnAfter":
+        chain.addColumnAfter().run();
+        break;
+      case "deleteRow":
+        chain.deleteRow().run();
+        break;
+      case "deleteColumn":
+        chain.deleteColumn().run();
+        break;
+      case "deleteTable":
+        chain.deleteTable().run();
+        break;
+    }
+  });
+});
+
 const actions: Record<string, () => void> = {
   h2: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
   bold: () => editor.chain().focus().toggleBold().run(),

@@ -15,7 +15,9 @@ describe("slash menu", () => {
     expect(filterItems("tieu", "vi").map((i) => i.id)).toEqual(["h1", "h2", "h3"]);
     expect(filterItems("todo", "en").map((i) => i.id)).toEqual(["todo"]);
     expect(filterItems("việc", "vi").map((i) => i.id)).toEqual(["todo"]);
-    expect(filterItems("", "en")).toHaveLength(10);
+    expect(filterItems("", "en")).toHaveLength(13);
+    expect(filterItems("bang", "vi").map((i) => i.id)).toEqual(["table"]);
+    expect(filterItems("toggle", "en").map((i) => i.id)).toEqual(["toggle"]);
     expect(filterItems("zzz", "en")).toEqual([]);
   });
 });

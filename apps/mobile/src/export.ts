@@ -51,6 +51,16 @@ function inlineMd(node: Y.XmlElement | Y.XmlText): string {
     .join("");
 }
 
+/** The text of a table cell on one line (a cell may hold several paragraphs). */
+function cellText(cell: Y.XmlElement): string {
+  return cell
+    .toArray()
+    .filter((c): c is Y.XmlElement => c instanceof Y.XmlElement)
+    .map((p) => inlineMd(p))
+    .join(" ")
+    .replace(/\n/g, " ");
+}
+
 function blockMd(node: Y.XmlElement, indent: string, out: string[]): void {
   const kids = node.toArray().filter((c): c is Y.XmlElement => c instanceof Y.XmlElement);
   switch (node.nodeName) {
@@ -82,6 +92,38 @@ function blockMd(node: Y.XmlElement, indent: string, out: string[]): void {
     case "horizontalRule":
       out.push("---", "");
       return;
+    case "callout": {
+      // a GitHub alert, so another Markdown reader shows it as a note
+      const kind = String(node.getAttribute("kind") ?? "note").toUpperCase();
+      const inner: string[] = [];
+      for (const k of kids) blockMd(k, "", inner);
+      while (inner.length > 0 && inner[inner.length - 1] === "") inner.pop();
+      out.push(`> [!${kind}]`, ...inner.map((l) => (l ? `> ${l}` : ">")), "");
+      return;
+    }
+    case "details": {
+      const [summary, content] = kids;
+      out.push("<details>", `<summary>${summary ? inlineMd(summary) : ""}</summary>`, "");
+      for (const k of content?.toArray() ?? []) {
+        if (k instanceof Y.XmlElement) blockMd(k, "", out);
+      }
+      out.push("</details>", "");
+      return;
+    }
+    case "table": {
+      const rows = kids.map((row) =>
+        row
+          .toArray()
+          .filter((c): c is Y.XmlElement => c instanceof Y.XmlElement)
+          .map((cell) => cellText(cell)),
+      );
+      if (rows.length === 0) return;
+      const width = Math.max(...rows.map((r) => r.length));
+      const line = (r: string[]) =>
+        `| ${Array.from({ length: width }, (_, i) => r[i] ?? "").join(" | ")} |`;
+      out.push(line(rows[0]!), `|${" --- |".repeat(width)}`, ...rows.slice(1).map(line), "");
+      return;
+    }
     case "image":
       out.push(`[${String(node.getAttribute("alt") ?? "image")}]`, "");
       return;
@@ -185,6 +227,26 @@ function blockHtml(node: Y.XmlElement): string {
       return "<hr>";
     case "image":
       return `<p class="att">[${esc(String(node.getAttribute("alt") ?? "image"))}]</p>`;
+    case "table":
+      return `<table>${inner()}</table>`;
+    case "tableRow":
+      return `<tr>${inner()}</tr>`;
+    case "tableHeader":
+      return `<th>${inner()}</th>`;
+    case "tableCell":
+      return `<td>${inner()}</td>`;
+    case "callout":
+      return `<div class="callout ${esc(String(node.getAttribute("kind") ?? "note"))}">${inner()}</div>`;
+    case "details": {
+      const [summary, content] = node
+        .toArray()
+        .filter((c): c is Y.XmlElement => c instanceof Y.XmlElement);
+      const body = (content?.toArray() ?? [])
+        .filter((c): c is Y.XmlElement => c instanceof Y.XmlElement)
+        .map(blockHtml)
+        .join("");
+      return `<details open><summary>${summary ? inlineHtml(summary) : ""}</summary>${body}</details>`;
+    }
     case "bulletList":
       return `<ul>${inner()}</ul>`;
     case "orderedList":
@@ -215,6 +277,7 @@ body{font-family:-apple-system,Roboto,"Segoe UI",Arial,sans-serif;line-height:1.
 h1{font-size:24px}pre{background:#f4f4f5;padding:12px;white-space:pre-wrap}
 blockquote{border-left:3px solid #ccc;margin:0;padding-left:12px;color:#555}
 ul.tasks{list-style:none;padding-left:4px}ul.tasks li p{display:inline;margin:0}
+.callout{background:#f4f4f5;border-radius:8px;padding:8px 12px;margin:8px 0}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}th{background:#f4f4f5}
 .box{margin-right:6px}li.done{color:#777;text-decoration:line-through}.att{color:#666}
 </style></head><body>${title.trim() ? `<h1>${esc(title.trim())}</h1>` : ""}
 ${body}

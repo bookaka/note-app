@@ -90,6 +90,40 @@ export const SLASH_ITEMS: Item[] = [
     run: (e) => e.chain().focus().toggleCodeBlock().run(),
   },
   {
+    id: "table",
+    label: { vi: "Bảng", en: "Table" },
+    hint: { vi: "Hàng và cột", en: "Rows and columns" },
+    keys: "table grid bang hang cot",
+    icon: "▦",
+    run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+  },
+  {
+    id: "callout",
+    label: { vi: "Ghi chú nổi bật", en: "Callout" },
+    hint: { vi: "Ô lưu ý có biểu tượng", en: "A highlighted note with an icon" },
+    keys: "callout note tip warning alert luu y canh bao ghi chu noi bat",
+    icon: "💡",
+    run: (e) => e.chain().focus().toggleCallout("note").run(),
+  },
+  {
+    id: "toggle",
+    label: { vi: "Mục thu gọn", en: "Toggle" },
+    hint: { vi: "Tiêu đề bấm để mở hoặc đóng", en: "A title that opens and closes" },
+    keys: "toggle details collapse fold thu gon mo dong",
+    icon: "▸",
+    run: (e) => {
+      e.chain().focus().setDetails().run();
+      // a new toggle starts open, so Enter after its title goes into its content
+      requestAnimationFrame(() => {
+        const at = e.view.domAtPos(e.state.selection.from).node;
+        const el = at instanceof Element ? at : at.parentElement;
+        const toggle = el?.closest<HTMLElement>('[data-type="details"]');
+        if (toggle && !toggle.classList.contains("is-open"))
+          toggle.querySelector("button")?.click();
+      });
+    },
+  },
+  {
     id: "divider",
     label: { vi: "Đường kẻ", en: "Divider" },
     hint: { vi: "Ngăn các phần", en: "Split sections" },

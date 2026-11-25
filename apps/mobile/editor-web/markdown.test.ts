@@ -44,3 +44,39 @@ describe("markdown", () => {
     expect(looksLikeMarkdown("")).toBe(false);
   });
 });
+
+describe("tables, callouts and toggles in Markdown", () => {
+  it("reads a table", () => {
+    const doc = markdownToJson("| Tên | SL |\n| --- | --- |\n| Sữa | 2 |\n| Trứng | 10 |\n");
+    const table = doc.content!.find((n) => n.type === "table")!;
+    expect(table.content).toHaveLength(3); // a header row and two rows
+    expect(table.content![0]!.content![0]!.type).toBe("tableHeader");
+    expect(jsonToMarkdown(doc)).toContain("| Sữa");
+  });
+
+  it("reads and writes a callout (GitHub alert)", () => {
+    const md = "> [!WARNING]\n> Nhớ **mang** laptop\n";
+    const doc = markdownToJson(md);
+    const callout = doc.content!.find((n) => n.type === "callout")!;
+    expect(callout.attrs?.kind).toBe("warning");
+    const out = jsonToMarkdown(doc);
+    expect(out).toContain("> [!WARNING]");
+    expect(out).toContain("> Nhớ **mang** laptop");
+    expect(markdownToJson(out)).toEqual(doc);
+    // an ordinary quote stays a quote
+    expect(markdownToJson("> chỉ là trích dẫn\n").content![0]!.type).toBe("blockquote");
+  });
+
+  it("reads and writes a toggle (HTML details)", () => {
+    const md =
+      "<details>\n<summary>Chi tiết **nghiên cứu**</summary>\n\nĐoạn một\n\n- a\n- b\n\n</details>\n";
+    const doc = markdownToJson(md);
+    const toggle = doc.content!.find((n) => n.type === "details")!;
+    expect(toggle.content!.map((n) => n.type)).toEqual(["detailsSummary", "detailsContent"]);
+    expect(toggle.content![1]!.content!.map((n) => n.type)).toEqual(["paragraph", "bulletList"]);
+    const out = jsonToMarkdown(doc);
+    expect(out).toContain("<details>");
+    expect(out).toContain("<summary>Chi tiết **nghiên cứu**</summary>");
+    expect(markdownToJson(out)).toEqual(doc);
+  });
+});
