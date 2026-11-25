@@ -208,6 +208,21 @@ export default function CalendarScreen() {
           </Pressable>
         )}
       </ScrollView>
+      <Pressable
+        onPress={() => router.push({ pathname: "/quick-add", params: { day: selected } })}
+        accessibilityRole="button"
+        accessibilityLabel={t("addTask")}
+        style={[
+          styles.fab,
+          {
+            bottom: Math.max(insets.bottom, 10) + 8 + 78,
+            backgroundColor: p.accent,
+            shadowColor: p.shadow,
+          },
+        ]}
+      >
+        <Icon name="plus" size={24} color={p.onAccent} />
+      </Pressable>
     </Screen>
   );
 }
@@ -222,6 +237,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
+  },
+  fab: {
+    position: "absolute",
+    right: 22,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowOpacity: 0.5,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
   },
   dot: { width: 5, height: 5, borderRadius: 3 },
   dayHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

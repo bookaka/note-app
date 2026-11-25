@@ -5,7 +5,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { isDoneOn, rangeLabel } from "../tasks/dates";
+import { addDays, isDoneOn, rangeLabel } from "../tasks/dates";
 import { relativeDay } from "../tasks/format";
 import { completeTask } from "../tasks/link";
 import type { Task } from "../tasks/model";
@@ -47,11 +47,19 @@ export function TaskRow({
   const day = task.day !== null && (showDay || overdue) ? relativeDay(lang, task.day, today) : "";
   const when = [day, time].filter(Boolean).join(", ");
   // The row never moves: a drag to the left slides the delete button in from the right edge.
+  // To the right the "done" panel slides in from the left edge (let go past the middle to apply
+  // it); to the left, "tomorrow" (a task that does not repeat) and delete slide in from the right.
+  const canPostpone = task.repeat === "none";
+  const leftWidth = canPostpone ? ACTION_WIDTH * 2 : ACTION_WIDTH;
   const open = useSharedValue(0);
   const start = useSharedValue(0);
   const slide = useAnimatedStyle(() => ({
-    transform: [{ translateX: ACTION_WIDTH + open.value }],
+    transform: [{ translateX: leftWidth + Math.min(0, open.value) }],
   }));
+  const slideDone = useAnimatedStyle(() => ({
+    transform: [{ translateX: -DONE_WIDTH + Math.max(0, open.value) }],
+  }));
+  const toggleDone = () => completeTask(store, task, !done, today);
   const pan = Gesture.Pan()
     .activeOffsetX([-12, 12])
     .failOffsetY([-14, 14])
@@ -59,12 +67,11 @@ export function TaskRow({
       start.value = open.value;
     })
     .onUpdate((e) => {
-      open.value = Math.min(0, Math.max(-ACTION_WIDTH, start.value + e.translationX));
+      open.value = Math.min(DONE_WIDTH, Math.max(-leftWidth, start.value + e.translationX));
     })
     .onEnd(() => {
-      open.value = withTiming(open.value < -ACTION_WIDTH / 2 ? -ACTION_WIDTH : 0, {
-        duration: 160,
-      });
+      if (open.value > DONE_WIDTH * 0.6) scheduleOnRN(toggleDone);
+      open.value = withTiming(open.value < -leftWidth / 2 ? -leftWidth : 0, { duration: 160 });
     });
   // A long press starts multi-select (a gesture of its own: the Pan above would swallow it).
   const startSelect = () => {
@@ -162,7 +169,32 @@ export function TaskRow({
           </View>
           {task.priority && !done && <Icon name="flag" size={14} color={p.warn} />}
         </Pressable>
-        <Animated.View style={[styles.action, { backgroundColor: p.danger }, slide]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.doneAction, { backgroundColor: p.success }, slideDone]}
+        >
+          <Icon name={done ? "rotate-ccw" : "check"} size={22} color={p.onAccent} />
+        </Animated.View>
+        <Animated.View style={[styles.action, { width: leftWidth, flexDirection: "row" }, slide]}>
+          {canPostpone && (
+            <Pressable
+              onPress={() => {
+                const before = task.day;
+                store.updateTask(task.id, { day: addDays(today, 1) });
+                open.value = withTiming(0, { duration: 160 });
+                toast({
+                  message: t("movedToTomorrow", { n: 1 }),
+                  actionLabel: t("undo"),
+                  onAction: () => store.updateTask(task.id, { day: before }),
+                });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t("moveToTomorrow")}
+              style={[styles.actionPress, { backgroundColor: p.accent }]}
+            >
+              <Icon name="sunrise" size={22} color={p.onAccent} />
+            </Pressable>
+          )}
           <Pressable
             onPress={() => {
               const steps = store.subtasksOf(task.id);
@@ -178,7 +210,7 @@ export function TaskRow({
             }}
             accessibilityRole="button"
             accessibilityLabel={t("deleteTask")}
-            style={styles.actionPress}
+            style={[styles.actionPress, { backgroundColor: p.danger }]}
           >
             <Icon name="trash-2" size={22} color={p.onAccent} />
           </Pressable>
@@ -189,6 +221,7 @@ export function TaskRow({
 }
 
 const ACTION_WIDTH = 64;
+const DONE_WIDTH = 96;
 
 const styles = StyleSheet.create({
   row: {
@@ -204,5 +237,15 @@ const styles = StyleSheet.create({
   inline: { flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1 },
   faint: { fontSize: 12 },
   action: { position: "absolute", top: 0, bottom: 0, right: 0, width: ACTION_WIDTH },
+  doneAction: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: DONE_WIDTH,
+    alignItems: "flex-start",
+    justifyContent: "center",
+    paddingLeft: 28,
+  },
   actionPress: { flex: 1, alignItems: "center", justifyContent: "center" },
 });
