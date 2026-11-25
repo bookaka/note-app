@@ -37,6 +37,7 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
         {
           backgroundColor: p.surface,
           borderRadius: 18,
+          overflow: "hidden",
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: p.hairline,
         },

@@ -3,6 +3,7 @@
  * "@" to mention someone who has the note; they get a notice. The list refreshes every 15 s while
  * open. Comments need the network (they live on the server, like sharing).
  */
+import { type Palette, usePalette } from "../../../src/ui/theme";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -46,6 +47,7 @@ export default function CommentsScreen() {
 }
 
 function Comments({ id }: { id: string }) {
+  const styles = useStyles();
   const { t, date, lang } = useT();
   const { api, session } = useSession();
   const client = useMemo(() => new CommentsClient(api), [api]);
@@ -192,34 +194,45 @@ function Comments({ id }: { id: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  loading: { marginTop: 24 },
-  error: { color: "#c62828", padding: 16 },
-  empty: { padding: 24, opacity: 0.6, textAlign: "center" },
-  comment: { paddingHorizontal: 16, paddingVertical: 10, gap: 2 },
-  meta: { fontSize: 12, opacity: 0.6 },
-  removed: { fontStyle: "italic", opacity: 0.6 },
-  mentions: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#ccc" },
-  mention: { paddingHorizontal: 16, paddingVertical: 8 },
-  box: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 8,
-    padding: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#ccc",
-  },
-  input: {
-    flex: 1,
-    maxHeight: 120,
-    borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  send: { backgroundColor: "#3b6cff", borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14 },
-  sendText: { color: "white", fontWeight: "600" },
-  disabled: { opacity: 0.5 },
-});
+const makeStyles = (p: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1 },
+    loading: { marginTop: 24 },
+    error: { color: p.danger, padding: 16 },
+    empty: { padding: 24, opacity: 0.6, textAlign: "center" },
+    comment: { paddingHorizontal: 16, paddingVertical: 10, gap: 2 },
+    meta: { fontSize: 12, opacity: 0.6 },
+    removed: { fontStyle: "italic", opacity: 0.6 },
+    mentions: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border },
+    mention: { paddingHorizontal: 16, paddingVertical: 8 },
+    box: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      gap: 8,
+      padding: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: p.border,
+    },
+    input: {
+      flex: 1,
+      maxHeight: 120,
+      borderWidth: 1,
+      borderColor: p.border,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+    },
+    send: {
+      backgroundColor: p.accent,
+      borderRadius: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+    },
+    sendText: { color: p.onAccent, fontWeight: "600" },
+    disabled: { opacity: 0.5 },
+  });
+
+function useStyles() {
+  const p = usePalette();
+  return useMemo(() => makeStyles(p), [p]);
+}

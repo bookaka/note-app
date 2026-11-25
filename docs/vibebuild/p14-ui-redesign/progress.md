@@ -35,9 +35,19 @@ Status: built on the Android emulator (iOS glass path written, not built). Not c
 - `pnpm typecheck`, `pnpm lint`, `pnpm test` (400 JS tests), `go vet`, `go test ./...`, and the
   Go integration tests for user items (run against the compose test database).
 
+## Follow-up pass
+- Editor: square ticks; an item with a task shows its time and reminder on its own line under the
+  text (the bridge badge carries an optional `remind` text).
+- Older screens (teams, ask, trash, notices, sign-in, templates, team, share, history, comments,
+  search bar, lock gate) take their colors from the palette, so dark mode reads. Dialogs use
+  neutral colors that work on both. The palette has a new `border` color.
+- Task rows swipe: one way reveals Done, the other reveals Delete (a tap, not a full swipe).
+  Overdue tasks have a "Move to today" action on the Checklist.
+- Sheets scroll to their last row (the scroll view now shrinks to the sheet), and the task sheet
+  no longer opens the keyboard when the title comes from a note item.
+- The old per-note reminder screen is removed; existing note reminders still fire.
+
 ## Not done
 - iOS build and a visual pass of the iOS glass.
 - Widget snapshot from tasks (it still reads note checklist items).
-- Dark-mode pass of the older screens (teams, ask, trash, notices, sign-in, templates, share,
-  history, comments).
-- The old per-note reminder screen (`note/remind/[id]`) is still reachable from the note menu.
+- Drag to reorder, and an undo after deleting a task.

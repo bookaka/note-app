@@ -88,13 +88,13 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderColor: "#ccc",
+    borderColor: "rgba(127,127,127,0.5)",
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
   suggestions: { marginTop: 8, maxHeight: 40 },
-  error: { color: "#c62828", marginTop: 8 },
+  error: { color: "#e5564a", marginTop: 8 },
   done: { alignSelf: "flex-end", paddingHorizontal: 12, paddingVertical: 8, marginTop: 8 },
-  doneText: { fontWeight: "600", color: "#3b6cff" },
+  doneText: { fontWeight: "600", color: "#6E78D6" },
 });

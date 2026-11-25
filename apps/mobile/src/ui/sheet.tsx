@@ -53,7 +53,11 @@ export function Sheet({
           }}
         >
           {scroll ? (
-            <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              bounces={false}
+              style={{ flexShrink: 1 }}
+            >
               {body}
             </ScrollView>
           ) : (

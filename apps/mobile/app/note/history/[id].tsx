@@ -3,6 +3,7 @@
  * with who edited and a preview. Opening one shows its text; restoring it replaces the note's text
  * in the open editor as a new edit (nothing is lost: the version before can be restored again).
  */
+import { type Palette, usePalette } from "../../../src/ui/theme";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -38,6 +39,7 @@ export default function HistoryScreen() {
 }
 
 function History() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, date, lang } = useT();
   const { api } = useSession();
@@ -140,24 +142,30 @@ function History() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  loading: { marginTop: 24 },
-  error: { color: "#c62828", padding: 16 },
-  empty: { padding: 24, opacity: 0.6, textAlign: "center" },
-  row: { paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
-  when: { fontWeight: "600" },
-  meta: { fontSize: 12, opacity: 0.6 },
-  snippet: { opacity: 0.8 },
-  preview: { flex: 1 },
-  previewInner: { padding: 16 },
-  actions: { flexDirection: "row", justifyContent: "flex-end", gap: 12, padding: 16 },
-  secondary: { paddingVertical: 12, paddingHorizontal: 16 },
-  button: {
-    backgroundColor: "#3b6cff",
-    borderRadius: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-  buttonText: { color: "white", fontWeight: "600" },
-});
+const makeStyles = (p: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1 },
+    loading: { marginTop: 24 },
+    error: { color: p.danger, padding: 16 },
+    empty: { padding: 24, opacity: 0.6, textAlign: "center" },
+    row: { paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
+    when: { fontWeight: "600" },
+    meta: { fontSize: 12, opacity: 0.6 },
+    snippet: { opacity: 0.8 },
+    preview: { flex: 1 },
+    previewInner: { padding: 16 },
+    actions: { flexDirection: "row", justifyContent: "flex-end", gap: 12, padding: 16 },
+    secondary: { paddingVertical: 12, paddingHorizontal: 16 },
+    button: {
+      backgroundColor: p.accent,
+      borderRadius: 8,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+    },
+    buttonText: { color: p.onAccent, fontWeight: "600" },
+  });
+
+function useStyles() {
+  const p = usePalette();
+  return useMemo(() => makeStyles(p), [p]);
+}

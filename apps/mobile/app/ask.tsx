@@ -3,8 +3,9 @@
  * the question (synced ones, at most 8); the server reads only those you may read. The answer is
  * shown as plain text, never as links or images (RI10).
  */
+import { type Palette, usePalette } from "../src/ui/theme";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet } from "react-native";
 import { Text, TextInput } from "../src/ui/text";
 import { useStore, useT } from "../src/store/provider";
@@ -12,6 +13,7 @@ import { contextNotes, type AiAnswer } from "../src/sync/ai";
 import { useAi } from "../src/sync/use-ai";
 
 export default function AskScreen() {
+  const styles = useStyles();
   const { t } = useT();
   const store = useStore();
   const { client, run } = useAi();
@@ -79,26 +81,32 @@ export default function AskScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { padding: 16, gap: 12 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 64,
-    textAlignVertical: "top",
-  },
-  button: {
-    backgroundColor: "#3b6cff",
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  busy: { opacity: 0.6 },
-  buttonText: { color: "white", fontWeight: "600" },
-  answer: { fontSize: 16, lineHeight: 23 },
-  meta: { fontSize: 12, opacity: 0.6 },
-  link: { color: "#3b6cff", paddingVertical: 4 },
-});
+const makeStyles = (p: Palette) =>
+  StyleSheet.create({
+    screen: { padding: 16, gap: 12 },
+    input: {
+      borderWidth: 1,
+      borderColor: p.border,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      minHeight: 64,
+      textAlignVertical: "top",
+    },
+    button: {
+      backgroundColor: p.accent,
+      borderRadius: 8,
+      paddingVertical: 12,
+      alignItems: "center",
+    },
+    busy: { opacity: 0.6 },
+    buttonText: { color: p.onAccent, fontWeight: "600" },
+    answer: { fontSize: 16, lineHeight: 23 },
+    meta: { fontSize: 12, opacity: 0.6 },
+    link: { color: p.accent, paddingVertical: 4 },
+  });
+
+function useStyles() {
+  const p = usePalette();
+  return useMemo(() => makeStyles(p), [p]);
+}

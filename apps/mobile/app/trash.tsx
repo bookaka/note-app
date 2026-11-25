@@ -1,10 +1,13 @@
 /** The trash: binned notes and folder branches, days left, restore and delete forever. */
+import { type Palette, usePalette } from "../src/ui/theme";
+import { useMemo } from "react";
 import { Alert, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../src/ui/text";
 import type { TrashItem } from "../src/store";
 import { useStore, useStoreQuery, useT } from "../src/store/provider";
 
 export default function TrashScreen() {
+  const styles = useStyles();
   const { t } = useT();
   const store = useStore();
   const items = useStoreQuery((s) => s.listTrash());
@@ -58,20 +61,26 @@ export default function TrashScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  empty: { textAlign: "center", marginTop: 48, opacity: 0.6 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(127,127,127,0.3)",
-  },
-  main: { flex: 1 },
-  label: { fontSize: 16 },
-  detail: { fontSize: 13, opacity: 0.6, marginTop: 2 },
-  button: { paddingHorizontal: 10, paddingVertical: 6 },
-  restore: { color: "#3b6cff", fontWeight: "600" },
-  purge: { color: "#c62828", fontSize: 16 },
-});
+const makeStyles = (p: Palette) =>
+  StyleSheet.create({
+    empty: { textAlign: "center", marginTop: 48, opacity: 0.6 },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: "rgba(127,127,127,0.3)",
+    },
+    main: { flex: 1 },
+    label: { fontSize: 16 },
+    detail: { fontSize: 13, opacity: 0.6, marginTop: 2 },
+    button: { paddingHorizontal: 10, paddingVertical: 6 },
+    restore: { color: p.accent, fontWeight: "600" },
+    purge: { color: p.danger, fontSize: 16 },
+  });
+
+function useStyles() {
+  const p = usePalette();
+  return useMemo(() => makeStyles(p), [p]);
+}

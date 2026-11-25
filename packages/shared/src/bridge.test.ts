@@ -177,6 +177,12 @@ describe("P14 bridge messages", () => {
       }).ok,
     ).toBe(false);
     expect(
+      parseBridgeMessage({
+        type: "taskBadges",
+        badges: [{ key: "1:2", label: "a", remind: "x".repeat(41), tone: "accent" }],
+      }).ok,
+    ).toBe(false);
+    expect(
       parseBridgeMessage({ type: "taskBadges", badges: [{ key: "1:2", label: "a", tone: "pink" }] })
         .ok,
     ).toBe(false);

@@ -21,6 +21,9 @@ const key = new PluginKey<PluginState>("taskSchedule");
 const CLOCK =
   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2"></path></svg>';
 
+const BELL =
+  '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path></svg>';
+
 interface Binding {
   mapping: Map<Y.AbstractType<unknown>, unknown>;
 }
@@ -48,7 +51,7 @@ function button(
 ): HTMLElement {
   const el = document.createElement("button");
   el.type = "button";
-  el.className = badge ? `task-chip ${badge.tone}` : "task-chip idle";
+  el.className = badge ? `task-line ${badge.tone}` : "task-chip idle";
   el.setAttribute("contenteditable", "false");
   el.setAttribute("aria-label", badge ? badge.label : "Schedule");
   el.innerHTML = badge ? "" : CLOCK;
@@ -56,6 +59,13 @@ function button(
     const label = document.createElement("span");
     label.textContent = badge.label;
     el.appendChild(label);
+    if (badge.remind) {
+      const bell = document.createElement("span");
+      bell.className = "remind";
+      bell.innerHTML = `${BELL}<span></span>`;
+      (bell.lastElementChild as HTMLElement).textContent = badge.remind;
+      el.appendChild(bell);
+    }
   }
   // The page keeps its focus and keyboard: the press is handled on release.
   el.addEventListener("mousedown", (e) => e.preventDefault());
@@ -82,12 +92,16 @@ function build(
       const badge = badges.get(itemKey);
       const text = first.textContent.slice(0, 300);
       decos.push(
-        Decoration.widget(pos + first.nodeSize, () => button(itemKey, text, badge, onSchedule), {
-          side: 1,
-          key: `ts-${itemKey}-${badge?.tone ?? ""}-${badge?.label ?? ""}`,
-          ignoreSelection: true,
-          stopEvent: () => true,
-        }),
+        Decoration.widget(
+          badge ? pos + 1 + first.nodeSize : pos + first.nodeSize,
+          () => button(itemKey, text, badge, onSchedule),
+          {
+            side: 1,
+            key: `ts-${itemKey}-${badge?.tone ?? ""}-${badge?.label ?? ""}-${badge?.remind ?? ""}`,
+            ignoreSelection: true,
+            stopEvent: () => true,
+          },
+        ),
       );
     }
     return true;

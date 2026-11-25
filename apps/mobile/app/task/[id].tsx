@@ -148,7 +148,7 @@ export default function TaskSheet() {
           onChangeText={setTitle}
           placeholder={t("taskTitlePlaceholder")}
           placeholderTextColor={p.textFaint}
-          autoFocus={isNew}
+          autoFocus={isNew && !text}
           multiline
           accessibilityLabel={t("taskTitlePlaceholder")}
         />

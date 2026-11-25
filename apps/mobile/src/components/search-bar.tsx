@@ -1,11 +1,13 @@
 /** The search field above the list (debounced), with "only here" when a folder or tag is shown. */
-import { useEffect, useState } from "react";
+import { type Palette, usePalette } from "../ui/theme";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../ui/text";
 import { useT } from "../store/provider";
 import { useUiState } from "../ui-state";
 
 export function SearchBar() {
+  const styles = useStyles();
   const { t } = useT();
   const { place, query, setQuery, scopeOnly, setScopeOnly } = useUiState();
   const [text, setText] = useState(query);
@@ -38,22 +40,28 @@ export function SearchBar() {
   );
 }
 
-const styles = StyleSheet.create({
-  bar: { flexDirection: "row", alignItems: "center", padding: 8, gap: 8 },
-  input: {
-    flex: 1,
-    backgroundColor: "rgba(127,127,127,0.12)",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#999",
-  },
-  chipOn: { backgroundColor: "#3b6cff", borderColor: "#3b6cff" },
-  chipTextOn: { color: "white" },
-});
+const makeStyles = (p: Palette) =>
+  StyleSheet.create({
+    bar: { flexDirection: "row", alignItems: "center", padding: 8, gap: 8 },
+    input: {
+      flex: 1,
+      backgroundColor: "rgba(127,127,127,0.12)",
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+    chip: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: p.border,
+    },
+    chipOn: { backgroundColor: p.accent, borderColor: p.accent },
+    chipTextOn: { color: p.onAccent },
+  });
+
+function useStyles() {
+  const p = usePalette();
+  return useMemo(() => makeStyles(p), [p]);
+}

@@ -46,6 +46,7 @@ import { NameDialog } from "../../src/components/name-dialog";
 import { exportFileName, toHtml, toMarkdown } from "../../src/export";
 import { stateOf } from "../../src/templates";
 import { usePalette } from "../../src/ui/theme";
+import { remindText } from "../../src/ui/task-row";
 import { Icon } from "../../src/ui/icon";
 import { useClock } from "../../src/tasks/use-tasks";
 import { effectiveTasks } from "../../src/tasks/link";
@@ -306,6 +307,9 @@ function NoteEditorScreen() {
             {
               key: task.itemKey,
               label: when,
+              ...(task.remindMin !== null && task.startMin !== null
+                ? { remind: remindText(t, task.remindMin) }
+                : {}),
               tone: done ? ("done" as const) : overdue ? ("danger" as const) : ("accent" as const),
             },
           ];
@@ -313,7 +317,7 @@ function NoteEditorScreen() {
     const send = () => bridge.send({ type: "taskBadges", badges });
     send();
     return bridge.onMessage((m) => m.type === "ready" && send());
-  }, [bridge, noteTasks, today, taskLang]);
+  }, [bridge, noteTasks, today, taskLang, t]);
 
   useLayoutEffect(() => {
     navigation.setOptions({

@@ -51,6 +51,6 @@ export function MenuSheet(p: {
 const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: "600", marginBottom: 8 },
   action: { paddingVertical: 12 },
-  destructive: { color: "#c62828" },
+  destructive: { color: "#e5564a" },
   cancel: { opacity: 0.6 },
 });

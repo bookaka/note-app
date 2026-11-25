@@ -5,7 +5,7 @@
  */
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../src/ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSession } from "../../src/sync/provider";
@@ -22,7 +22,7 @@ import {
   upcomingGroups,
 } from "../../src/tasks/groups";
 import { useTasks } from "../../src/tasks/use-tasks";
-import { useT } from "../../src/store/provider";
+import { useStore, useT } from "../../src/store/provider";
 import {
   Card,
   Divider,
@@ -40,6 +40,7 @@ export default function ChecklistScreen() {
   const p = usePalette();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
+  const store = useStore();
   const { tasks, today, nowMin } = useTasks();
   const { state, email } = useSession();
   const [filter, setFilter] = useState<Filter>("today");
@@ -161,9 +162,24 @@ export default function ChecklistScreen() {
 
         {groups.map((g) => (
           <View key={g.key} style={{ gap: 8, marginTop: 6 }}>
-            <SectionLabel tone={g.key === "overdue" ? "danger" : undefined}>
-              {groupLabel(g)}
-            </SectionLabel>
+            <View style={styles.groupHeader}>
+              <SectionLabel tone={g.key === "overdue" ? "danger" : undefined}>
+                {groupLabel(g)}
+              </SectionLabel>
+              {g.key === "overdue" && (
+                <Pressable
+                  onPress={() => {
+                    for (const task of g.tasks) store.updateTask(task.id, { day: today });
+                  }}
+                  accessibilityRole="button"
+                  hitSlop={8}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: p.accent }}>
+                    {t("moveToToday")}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
             <Card>
               {g.tasks.map((task, i) => (
                 <View key={task.id}>
@@ -181,5 +197,6 @@ export default function ChecklistScreen() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
+  groupHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   progressText: { flexDirection: "row", justifyContent: "space-between" },
 });

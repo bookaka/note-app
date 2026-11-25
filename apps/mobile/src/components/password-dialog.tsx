@@ -90,15 +90,15 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: "600", marginBottom: 12 },
   input: {
     borderWidth: 1,
-    borderColor: "#ccc",
+    borderColor: "rgba(127,127,127,0.5)",
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 8,
     marginBottom: 8,
   },
   hint: { opacity: 0.6, fontSize: 12 },
-  error: { color: "#c62828", marginTop: 8 },
+  error: { color: "#e5564a", marginTop: 8 },
   buttons: { flexDirection: "row", justifyContent: "flex-end", marginTop: 16 },
   button: { paddingHorizontal: 12, paddingVertical: 8 },
-  primary: { fontWeight: "600", color: "#3b6cff" },
+  primary: { fontWeight: "600", color: "#6E78D6" },
 });

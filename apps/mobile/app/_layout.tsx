@@ -39,7 +39,6 @@ function Screens() {
       <Stack.Screen name="team/[id]" options={header} />
       <Stack.Screen name="note/share/[id]" options={header} />
       <Stack.Screen name="note/history/[id]" options={header} />
-      <Stack.Screen name="note/remind/[id]" options={header} />
       <Stack.Screen name="note/comments/[id]" options={header} />
       <Stack.Screen name="templates" options={{ ...header, title: t("fromTemplate") }} />
       <Stack.Screen name="teams" options={{ ...header, title: t("teams") }} />

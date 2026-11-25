@@ -341,6 +341,7 @@ export const en: Record<MessageKey, string> = {
   priorityLabel: "Priority",
   fromNote: "From a note",
   deleteTask: "Delete task",
+  moveToToday: "Move to today",
   taskDetails: "Details",
   notificationsOffTask:
     "Notifications are off, so there will be no reminder. You can turn them on in the phone's settings.",

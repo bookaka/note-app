@@ -1,6 +1,8 @@
 /** One task in a list (P14): the tick, the title, and a line of time, reminder, repeat and source. */
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { isDoneOn, rangeLabel } from "../tasks/dates";
 import { relativeDay } from "../tasks/format";
 import { completeTask } from "../tasks/link";
@@ -35,67 +37,115 @@ export function TaskRow({
   const time = rangeLabel(task, lang);
   const day = task.day !== null && (showDay || overdue) ? relativeDay(lang, task.day, today) : "";
   const when = [day, time].filter(Boolean).join(", ");
+  // The row never moves: a drag to the left slides the delete button in from the right edge.
+  const open = useSharedValue(0);
+  const start = useSharedValue(0);
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateX: ACTION_WIDTH + open.value }],
+  }));
+  const pan = Gesture.Pan()
+    .activeOffsetX([-12, 12])
+    .failOffsetY([-14, 14])
+    .onBegin(() => {
+      start.value = open.value;
+    })
+    .onUpdate((e) => {
+      open.value = Math.min(0, Math.max(-ACTION_WIDTH, start.value + e.translationX));
+    })
+    .onEnd(() => {
+      open.value = withTiming(open.value < -ACTION_WIDTH / 2 ? -ACTION_WIDTH : 0, {
+        duration: 160,
+      });
+    });
   const source = noteTitle !== undefined ? noteTitle || t("untitled") : task.list;
 
   return (
-    <Pressable
-      onPress={() => router.push(`/task/${task.id}`)}
-      accessibilityRole="button"
-      accessibilityLabel={task.title}
-      style={styles.row}
-    >
-      <Check
-        done={done}
-        tone={overdue ? "danger" : task.startMin !== null ? "accent" : undefined}
-        label={task.title}
-        onPress={() => completeTask(store, task, !done, today)}
-      />
-      <View style={styles.main}>
-        <Text
-          style={[
-            styles.title,
-            {
-              color: done ? p.textFaint : p.text,
-              textDecorationLine: done ? "line-through" : "none",
-            },
-          ]}
-          numberOfLines={2}
+    <GestureDetector gesture={pan}>
+      <View style={{ overflow: "hidden", backgroundColor: p.surface }}>
+        <Pressable
+          onPress={() => {
+            if (open.value < 0) open.value = withTiming(0, { duration: 160 });
+            else router.push(`/task/${task.id}`);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={task.title}
+          style={styles.row}
         >
-          {task.title}
-        </Text>
-        {(when !== "" || task.remindMin !== null || task.repeat !== "none" || source !== "") && (
-          <View style={styles.meta}>
-            {when !== "" && (
-              <Text
-                style={{ fontSize: 12, fontWeight: "600", color: overdue ? p.danger : p.accent }}
-              >
-                {when}
-              </Text>
-            )}
-            {task.remindMin !== null && !done && (
-              <View style={styles.inline}>
-                <Icon name="bell" size={11} color={p.textFaint} />
-                <Text style={[styles.faint, { color: p.textFaint }]}>
-                  {remindText(t, task.remindMin)}
-                </Text>
-              </View>
-            )}
-            {task.repeat !== "none" && <Icon name="repeat" size={11} color={p.textFaint} />}
-            {source !== "" && (
-              <View style={styles.inline}>
-                {noteTitle !== undefined && <Icon name="file-text" size={11} color={p.textFaint} />}
-                <Text style={[styles.faint, { color: p.textFaint }]} numberOfLines={1}>
-                  {source}
-                </Text>
+          <Check
+            done={done}
+            tone={overdue ? "danger" : task.startMin !== null ? "accent" : undefined}
+            label={task.title}
+            onPress={() => completeTask(store, task, !done, today)}
+          />
+          <View style={styles.main}>
+            <Text
+              style={[
+                styles.title,
+                {
+                  color: done ? p.textFaint : p.text,
+                  textDecorationLine: done ? "line-through" : "none",
+                },
+              ]}
+              numberOfLines={2}
+            >
+              {task.title}
+            </Text>
+            {(when !== "" ||
+              task.remindMin !== null ||
+              task.repeat !== "none" ||
+              source !== "") && (
+              <View style={styles.meta}>
+                {when !== "" && (
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "600",
+                      color: overdue ? p.danger : p.accent,
+                    }}
+                  >
+                    {when}
+                  </Text>
+                )}
+                {task.remindMin !== null && !done && (
+                  <View style={styles.inline}>
+                    <Icon name="bell" size={11} color={p.textFaint} />
+                    <Text style={[styles.faint, { color: p.textFaint }]}>
+                      {remindText(t, task.remindMin)}
+                    </Text>
+                  </View>
+                )}
+                {task.repeat !== "none" && <Icon name="repeat" size={11} color={p.textFaint} />}
+                {source !== "" && (
+                  <View style={styles.inline}>
+                    {noteTitle !== undefined && (
+                      <Icon name="file-text" size={11} color={p.textFaint} />
+                    )}
+                    <Text style={[styles.faint, { color: p.textFaint }]} numberOfLines={1}>
+                      {source}
+                    </Text>
+                  </View>
+                )}
               </View>
             )}
           </View>
-        )}
+          {task.priority && !done && <Icon name="flag" size={14} color={p.warn} />}
+        </Pressable>
+        <Animated.View style={[styles.action, { backgroundColor: p.danger }, slide]}>
+          <Pressable
+            onPress={() => store.deleteTask(task.id)}
+            accessibilityRole="button"
+            accessibilityLabel={t("deleteTask")}
+            style={styles.actionPress}
+          >
+            <Icon name="trash-2" size={22} color={p.onAccent} />
+          </Pressable>
+        </Animated.View>
       </View>
-      {task.priority && !done && <Icon name="flag" size={14} color={p.warn} />}
-    </Pressable>
+    </GestureDetector>
   );
 }
+
+const ACTION_WIDTH = 64;
 
 const styles = StyleSheet.create({
   row: {
@@ -110,4 +160,6 @@ const styles = StyleSheet.create({
   meta: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
   inline: { flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1 },
   faint: { fontSize: 12 },
+  action: { position: "absolute", top: 0, bottom: 0, right: 0, width: ACTION_WIDTH },
+  actionPress: { flex: 1, alignItems: "center", justifyContent: "center" },
 });

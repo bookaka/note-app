@@ -47,5 +47,5 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: "600", marginBottom: 12 },
   buttons: { flexDirection: "row", justifyContent: "flex-end", marginTop: 16 },
   button: { paddingHorizontal: 12, paddingVertical: 8 },
-  primary: { fontWeight: "600", color: "#3b6cff" },
+  primary: { fontWeight: "600", color: "#6E78D6" },
 });

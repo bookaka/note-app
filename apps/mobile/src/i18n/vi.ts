@@ -340,6 +340,7 @@ export const vi = {
   priorityLabel: "Ưu tiên",
   fromNote: "Từ ghi chú",
   deleteTask: "Xoá việc",
+  moveToToday: "Chuyển sang hôm nay",
   taskDetails: "Chi tiết",
   notificationsOffTask:
     "Thông báo đang tắt nên sẽ không có nhắc. Bạn có thể bật trong cài đặt điện thoại.",

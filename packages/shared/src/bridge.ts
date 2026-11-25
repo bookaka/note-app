@@ -63,6 +63,8 @@ export interface EditorTheme {
 export interface TaskBadge {
   key: string;
   label: string;
+  /** The reminder, in words ("15 min before"), when there is one. */
+  remind?: string;
   tone: "accent" | "danger" | "done";
 }
 
@@ -250,10 +252,16 @@ export function parseBridgeMessage(raw: unknown): ParseResult<BridgeMessage> {
           !ITEM_KEY.test(b.key) ||
           typeof b.label !== "string" ||
           b.label.length > 60 ||
+          (b.remind !== undefined && (typeof b.remind !== "string" || b.remind.length > 40)) ||
           (b.tone !== "accent" && b.tone !== "danger" && b.tone !== "done")
         )
           return fail("a badge is malformed");
-        badges.push({ key: b.key, label: b.label, tone: b.tone });
+        badges.push({
+          key: b.key,
+          label: b.label,
+          ...(typeof b.remind === "string" ? { remind: b.remind } : {}),
+          tone: b.tone,
+        });
       }
       return { ok: true, message: { type: "taskBadges", badges } };
     }

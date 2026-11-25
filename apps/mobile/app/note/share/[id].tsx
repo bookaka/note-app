@@ -2,6 +2,7 @@
  * Share a note (owner): who has it now (with "stop sharing"), and sharing with a member of one of
  * your teams. Online only; the server checks that you and the person are both in the team.
  */
+import { type Palette, usePalette } from "../../../src/ui/theme";
 import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -14,6 +15,7 @@ import { SharesClient, type Share } from "../../../src/sync/shares";
 import { TeamsClient, type Team, type TeamDetail } from "../../../src/sync/teams";
 
 export default function ShareScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useT();
   const { api, session } = useSession();
@@ -119,22 +121,28 @@ export default function ShareScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { padding: 16, gap: 8 },
-  header: { fontSize: 12, fontWeight: "600", opacity: 0.6, marginTop: 16 },
-  row: { paddingVertical: 10 },
-  inline: { flexDirection: "row", alignItems: "center", gap: 8 },
-  grow: { flex: 1 },
-  meta: { fontSize: 12, opacity: 0.6 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  chipOn: { borderColor: "#3b6cff", backgroundColor: "#eef2ff" },
-  error: { color: "#c62828" },
-  danger: { color: "#c62828" },
-});
+const makeStyles = (p: Palette) =>
+  StyleSheet.create({
+    screen: { padding: 16, gap: 8 },
+    header: { fontSize: 12, fontWeight: "600", opacity: 0.6, marginTop: 16 },
+    row: { paddingVertical: 10 },
+    inline: { flexDirection: "row", alignItems: "center", gap: 8 },
+    grow: { flex: 1 },
+    meta: { fontSize: 12, opacity: 0.6 },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    chip: {
+      borderWidth: 1,
+      borderColor: p.border,
+      borderRadius: 16,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    chipOn: { borderColor: p.accent, backgroundColor: p.accentSoft },
+    error: { color: p.danger },
+    danger: { color: p.danger },
+  });
+
+function useStyles() {
+  const p = usePalette();
+  return useMemo(() => makeStyles(p), [p]);
+}

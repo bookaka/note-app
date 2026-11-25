@@ -30,6 +30,8 @@ export interface Palette {
   warn: string;
   success: string;
   hairline: string;
+  /** The outline of an input or a plain button. */
+  border: string;
   scrim: string;
   /** Glass tint (the translucent fill under the rim). */
   glassTint: string;
@@ -56,6 +58,7 @@ export const lightPalette: Palette = {
   warn: "#B7791F",
   success: "#2F7D5B",
   hairline: "rgba(20,20,40,0.08)",
+  border: "rgba(20,20,40,0.18)",
   scrim: "rgba(20,20,40,0.28)",
   glassTint: "rgba(255,255,255,0.55)",
   rimHi: "rgba(255,255,255,1)",
@@ -80,6 +83,7 @@ export const darkPalette: Palette = {
   warn: "#E0B15C",
   success: "#6CC9A0",
   hairline: "rgba(255,255,255,0.09)",
+  border: "rgba(255,255,255,0.2)",
   scrim: "rgba(0,0,0,0.5)",
   glassTint: "rgba(40,42,52,0.55)",
   rimHi: "rgba(255,255,255,0.26)",

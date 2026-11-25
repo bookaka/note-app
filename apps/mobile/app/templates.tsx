@@ -2,6 +2,8 @@
  * New note from a template (P11): the built-in templates in the app's language and the user's own
  * (saved from a note's menu), which can be removed here. The note lands where the list is.
  */
+import { type Palette, usePalette } from "../src/ui/theme";
+import { useMemo } from "react";
 import { router, Stack } from "expo-router";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../src/ui/text";
@@ -23,6 +25,7 @@ const BUILTIN_NAME: Record<BuiltinTemplate, MessageKey> = {
 };
 
 export default function TemplatesScreen() {
+  const styles = useStyles();
   const { t, lang } = useT();
   const store = useStore();
   const place = useUiState((s) => s.place);
@@ -88,11 +91,17 @@ export default function TemplatesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { padding: 16 },
-  section: { marginTop: 8, marginBottom: 4, fontWeight: "600" },
-  row: { flexDirection: "row", alignItems: "center", paddingVertical: 12 },
-  grow: { flex: 1 },
-  hint: { opacity: 0.6 },
-  remove: { color: "#c62828" },
-});
+const makeStyles = (p: Palette) =>
+  StyleSheet.create({
+    screen: { padding: 16 },
+    section: { marginTop: 8, marginBottom: 4, fontWeight: "600" },
+    row: { flexDirection: "row", alignItems: "center", paddingVertical: 12 },
+    grow: { flex: 1 },
+    hint: { opacity: 0.6 },
+    remove: { color: p.danger },
+  });
+
+function useStyles() {
+  const p = usePalette();
+  return useMemo(() => makeStyles(p), [p]);
+}

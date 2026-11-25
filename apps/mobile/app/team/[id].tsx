@@ -3,6 +3,7 @@
  * can leave. The server decides who may do what; this screen only hides owner actions from
  * members and shows the server's refusal (for example "a team needs an owner") when one comes.
  */
+import { type Palette, usePalette } from "../../src/ui/theme";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
@@ -23,6 +24,7 @@ import {
 } from "../../src/sync/teams";
 
 export default function TeamScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, lang } = useT();
   const { api, session } = useSession();
@@ -244,31 +246,37 @@ export default function TeamScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { padding: 16, gap: 8 },
-  center: { flex: 1, padding: 24, justifyContent: "center" },
-  header: { fontSize: 12, fontWeight: "600", opacity: 0.6, marginTop: 16 },
-  row: { paddingVertical: 10 },
-  inline: { flexDirection: "row", alignItems: "center", gap: 8 },
-  grow: { flex: 1 },
-  meta: { fontSize: 12, opacity: 0.6 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  button: {
-    backgroundColor: "#3b6cff",
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    alignItems: "center",
-  },
-  buttonText: { color: "white", fontWeight: "600" },
-  fresh: { gap: 8, padding: 12, borderRadius: 8, backgroundColor: "#eef2ff" },
-  code: { fontFamily: "monospace", fontSize: 13 },
-  error: { color: "#c62828" },
-  danger: { color: "#c62828" },
-});
+const makeStyles = (p: Palette) =>
+  StyleSheet.create({
+    screen: { padding: 16, gap: 8 },
+    center: { flex: 1, padding: 24, justifyContent: "center" },
+    header: { fontSize: 12, fontWeight: "600", opacity: 0.6, marginTop: 16 },
+    row: { paddingVertical: 10 },
+    inline: { flexDirection: "row", alignItems: "center", gap: 8 },
+    grow: { flex: 1 },
+    meta: { fontSize: 12, opacity: 0.6 },
+    input: {
+      borderWidth: 1,
+      borderColor: p.border,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+    },
+    button: {
+      backgroundColor: p.accent,
+      borderRadius: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+      alignItems: "center",
+    },
+    buttonText: { color: p.onAccent, fontWeight: "600" },
+    fresh: { gap: 8, padding: 12, borderRadius: 8, backgroundColor: p.accentSoft },
+    code: { fontFamily: "monospace", fontSize: 13 },
+    error: { color: p.danger },
+    danger: { color: p.danger },
+  });
+
+function useStyles() {
+  const p = usePalette();
+  return useMemo(() => makeStyles(p), [p]);
+}

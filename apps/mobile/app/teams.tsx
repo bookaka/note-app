@@ -2,6 +2,7 @@
  * Teams: the teams this account is in, a new team, and joining with an invitation code. Online
  * only: the list comes from the server each time the screen opens.
  */
+import { type Palette, usePalette } from "../src/ui/theme";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
@@ -13,6 +14,7 @@ import { useSession } from "../src/sync/provider";
 import { TeamsClient, cleanTeamName, extractCode, type Team } from "../src/sync/teams";
 
 export default function TeamsScreen() {
+  const styles = useStyles();
   const { t } = useT();
   const { api, state } = useSession();
   const teams = useMemo(() => new TeamsClient(api), [api]);
@@ -159,31 +161,37 @@ export default function TeamsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 24, gap: 12 },
-  forms: { padding: 16, gap: 12 },
-  inline: { flexDirection: "row", gap: 8, alignItems: "center" },
-  grow: { flex: 1 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  button: {
-    backgroundColor: "#3b6cff",
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    alignItems: "center",
-  },
-  busy: { opacity: 0.6 },
-  buttonText: { color: "white", fontWeight: "600" },
-  error: { color: "#c62828" },
-  header: { fontSize: 12, fontWeight: "600", opacity: 0.6, marginTop: 8 },
-  empty: { padding: 24, opacity: 0.6, textAlign: "center" },
-  row: { paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
-  name: { fontSize: 16 },
-  meta: { fontSize: 12, opacity: 0.6 },
-});
+const makeStyles = (p: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, padding: 24, gap: 12 },
+    forms: { padding: 16, gap: 12 },
+    inline: { flexDirection: "row", gap: 8, alignItems: "center" },
+    grow: { flex: 1 },
+    input: {
+      borderWidth: 1,
+      borderColor: p.border,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+    },
+    button: {
+      backgroundColor: p.accent,
+      borderRadius: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+      alignItems: "center",
+    },
+    busy: { opacity: 0.6 },
+    buttonText: { color: p.onAccent, fontWeight: "600" },
+    error: { color: p.danger },
+    header: { fontSize: 12, fontWeight: "600", opacity: 0.6, marginTop: 8 },
+    empty: { padding: 24, opacity: 0.6, textAlign: "center" },
+    row: { paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
+    name: { fontSize: 16 },
+    meta: { fontSize: 12, opacity: 0.6 },
+  });
+
+function useStyles() {
+  const p = usePalette();
+  return useMemo(() => makeStyles(p), [p]);
+}

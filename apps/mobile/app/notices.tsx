@@ -1,4 +1,6 @@
 /** Notices from the server (for now: an edit that reached a deleted note was kept in a copy). */
+import { type Palette, usePalette } from "../src/ui/theme";
+import { useMemo } from "react";
 import { router } from "expo-router";
 import { Alert, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../src/ui/text";
@@ -9,6 +11,7 @@ import { noticeMessage } from "../src/sync/notices";
 import { useNotices } from "../src/sync/provider";
 
 export default function NoticesScreen() {
+  const styles = useStyles();
   const { t, date } = useT();
   const store = useStore();
   const board = useNotices();
@@ -50,11 +53,17 @@ export default function NoticesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  empty: { padding: 24, opacity: 0.6, textAlign: "center" },
-  row: { paddingHorizontal: 16, paddingVertical: 12, gap: 4 },
-  when: { fontSize: 12, opacity: 0.6 },
-  buttons: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
-  button: { paddingHorizontal: 12, paddingVertical: 6 },
-  primary: { fontWeight: "600", color: "#3b6cff" },
-});
+const makeStyles = (p: Palette) =>
+  StyleSheet.create({
+    empty: { padding: 24, opacity: 0.6, textAlign: "center" },
+    row: { paddingHorizontal: 16, paddingVertical: 12, gap: 4 },
+    when: { fontSize: 12, opacity: 0.6 },
+    buttons: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
+    button: { paddingHorizontal: 12, paddingVertical: 6 },
+    primary: { fontWeight: "600", color: p.accent },
+  });
+
+function useStyles() {
+  const p = usePalette();
+  return useMemo(() => makeStyles(p), [p]);
+}

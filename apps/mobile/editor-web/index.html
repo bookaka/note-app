@@ -120,10 +120,10 @@
       ul[data-type="taskList"] input[type="checkbox"] {
         -webkit-appearance: none;
         appearance: none;
-        width: 21px;
-        height: 21px;
+        width: 20px;
+        height: 20px;
         margin: 0;
-        border-radius: 50%;
+        border-radius: 6px;
         border: 1.6px solid var(--muted);
         background: transparent;
         display: grid;
@@ -135,7 +135,7 @@
       }
       ul[data-type="taskList"] input[type="checkbox"]:checked::after {
         content: "";
-        width: 10px;
+        width: 9px;
         height: 5px;
         border-left: 2px solid var(--bg);
         border-bottom: 2px solid var(--bg);
@@ -180,6 +180,37 @@
       .task-chip.danger {
         background: rgba(220, 80, 66, 0.14);
         color: #d8574a;
+      }
+      /* The time of an item that has a task: its own line under the text. */
+      .task-line {
+        display: inline-flex;
+        vertical-align: top;
+        align-items: center;
+        gap: 8px;
+        margin: -2px 0 4px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--accent);
+        user-select: none;
+        -webkit-user-select: none;
+        text-decoration: none;
+      }
+      .task-line .remind {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        color: var(--muted);
+      }
+      .task-line.danger {
+        color: #d8574a;
+      }
+      .task-line.done {
+        color: var(--muted);
+        opacity: 0.75;
       }
       .task-chip.done {
         text-decoration: none;

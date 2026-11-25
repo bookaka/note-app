@@ -3,8 +3,9 @@
  * a new password create the account and sign in. Development builds also show the server address.
  * After either, if this device has notes made before signing in, the upload dialog asks about them.
  */
+import { type Palette, usePalette } from "../src/ui/theme";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../src/ui/text";
 import { GuestUploadDialog, hasGuestRows } from "../src/components/guest-upload-dialog";
@@ -19,6 +20,7 @@ import { newPkce, runGoogle } from "../src/sync/use-google";
 import { TeamsClient, extractCode } from "../src/sync/teams";
 
 export default function SignInScreen() {
+  const styles = useStyles();
   const { t } = useT();
   const store = useStore();
   const { session, api, email: knownEmail, setServerUrl } = useSession();
@@ -205,35 +207,41 @@ export default function SignInScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  google: {
-    borderWidth: 1,
-    borderColor: "#c7c7cc",
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  googleText: { fontWeight: "600" },
-  screen: { flex: 1, padding: 24, gap: 12, justifyContent: "center" },
-  title: { fontSize: 22, fontWeight: "600", marginBottom: 8 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  error: { color: "#c62828" },
-  hint: { opacity: 0.7 },
-  switch: { alignItems: "center", paddingVertical: 8 },
-  link: { color: "#3b6cff" },
-  button: {
-    backgroundColor: "#3b6cff",
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: "center",
-    marginTop: 8,
-  },
-  busy: { opacity: 0.6 },
-  buttonText: { color: "white", fontWeight: "600" },
-});
+const makeStyles = (p: Palette) =>
+  StyleSheet.create({
+    google: {
+      borderWidth: 1,
+      borderColor: p.border,
+      borderRadius: 8,
+      paddingVertical: 12,
+      alignItems: "center",
+    },
+    googleText: { fontWeight: "600" },
+    screen: { flex: 1, padding: 24, gap: 12, justifyContent: "center" },
+    title: { fontSize: 22, fontWeight: "600", marginBottom: 8 },
+    input: {
+      borderWidth: 1,
+      borderColor: p.border,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+    },
+    error: { color: p.danger },
+    hint: { opacity: 0.7 },
+    switch: { alignItems: "center", paddingVertical: 8 },
+    link: { color: p.accent },
+    button: {
+      backgroundColor: p.accent,
+      borderRadius: 8,
+      paddingVertical: 12,
+      alignItems: "center",
+      marginTop: 8,
+    },
+    busy: { opacity: 0.6 },
+    buttonText: { color: p.onAccent, fontWeight: "600" },
+  });
+
+function useStyles() {
+  const p = usePalette();
+  return useMemo(() => makeStyles(p), [p]);
+}
