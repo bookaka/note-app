@@ -1334,7 +1334,7 @@ export interface paths {
                 "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
             };
             path: {
-                kind: "reminder" | "pin" | "template" | "task";
+                kind: "reminder" | "pin" | "template" | "task" | "page";
                 item_id: string;
             };
             cookie?: never;
@@ -1343,7 +1343,7 @@ export interface paths {
         /**
          * Create or replace one of the signed-in person's items
          * @description `data` by kind. reminder: `note_id` (uuid), `at` (ms since 1970), `repeat` (`none`, `daily`,
-         *     `weekly`). pin (the item id is the note id): `at`. template: `name` (1-200 characters),
+         *     `weekly`). pin (the item id is the note id): `at`. page (the item id is the note id of a sub-page): `parent` (the uuid of the note it sits under, not the note itself). template: `name` (1-200 characters),
          *     `body` (base64 Yjs state, at most 64 KiB). task: `title`, `day` (YYYY-MM-DD or null), `start`
          *     and `end` (minutes since local midnight or null; a time needs a day, an end needs a start and
          *     is later), `remind` (minutes before the start, or null), `repeat` (`none`, `daily`, `weekdays`,
@@ -1896,7 +1896,7 @@ export interface components {
         };
         UserItem: {
             /** @enum {string} */
-            kind: "reminder" | "pin" | "template" | "task";
+            kind: "reminder" | "pin" | "template" | "task" | "page";
             /** Format: uuid */
             id: string;
             data: Record<string, never> | null;
@@ -4361,7 +4361,7 @@ export interface operations {
                 "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
             };
             path: {
-                kind: "reminder" | "pin" | "template" | "task";
+                kind: "reminder" | "pin" | "template" | "task" | "page";
                 item_id: string;
             };
             cookie?: never;
@@ -4399,7 +4399,7 @@ export interface operations {
                 "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
             };
             path: {
-                kind: "reminder" | "pin" | "template" | "task";
+                kind: "reminder" | "pin" | "template" | "task" | "page";
                 item_id: string;
             };
             cookie?: never;

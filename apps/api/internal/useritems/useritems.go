@@ -29,6 +29,7 @@ const (
 	KindPin      = "pin"
 	KindTemplate = "template"
 	KindTask     = "task"
+	KindPage     = "page"
 )
 
 // Limits.
@@ -73,6 +74,11 @@ type reminderData struct {
 	NoteID string `json:"note_id"`
 	At     int64  `json:"at"`
 	Repeat string `json:"repeat"`
+}
+
+// pageData nests a note (the item id) under another note.
+type pageData struct {
+	Parent string `json:"parent"`
 }
 
 type pinData struct {
@@ -196,6 +202,16 @@ func check(kind, id string, raw json.RawMessage) (string, []byte, error) {
 			d.NoteID = &lower
 		}
 		v = d
+	case KindPage:
+		var d pageData
+		if !strict(raw, &d) {
+			return "", nil, ErrInvalid
+		}
+		d.Parent = strings.ToLower(d.Parent)
+		if !uuidShape.MatchString(d.Parent) || d.Parent == strings.ToLower(id) {
+			return "", nil, ErrInvalid
+		}
+		v = d
 	case KindTemplate:
 		var d templateData
 		if !strict(raw, &d) {
@@ -253,7 +269,7 @@ func (s *Service) Delete(ctx context.Context, scope permission.Scope, kind, id s
 		return permission.ErrForbiddenOrMissing
 	}
 	id = strings.ToLower(id)
-	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate && kind != KindTask) {
+	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate && kind != KindTask && kind != KindPage) {
 		return ErrInvalid
 	}
 	return db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
@@ -275,7 +291,7 @@ func (s *Service) Get(ctx context.Context, scope permission.Scope, kind, id stri
 		return Item{}, permission.ErrForbiddenOrMissing
 	}
 	id = strings.ToLower(id)
-	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate && kind != KindTask) {
+	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate && kind != KindTask && kind != KindPage) {
 		return Item{}, ErrInvalid
 	}
 	var it Item

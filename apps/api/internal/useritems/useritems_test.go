@@ -62,3 +62,21 @@ func TestTaskKindRefusesUnknownFields(t *testing.T) {
 		t.Fatal("an unknown field was accepted")
 	}
 }
+
+func TestPageKind(t *testing.T) {
+	child := "5f0a3c1e-1111-4222-8333-444455556666"
+	ok := json.RawMessage(`{"parent":"` + parentID + `"}`)
+	if _, out, err := check(KindPage, child, ok); err != nil || string(out) != string(ok) {
+		t.Fatalf("a sub-page under another note: %s, %v", out, err)
+	}
+	for name, raw := range map[string]string{
+		"itself":        `{"parent":"` + child + `"}`,
+		"no parent":     `{}`,
+		"not a uuid":    `{"parent":"abc"}`,
+		"unknown field": `{"parent":"` + parentID + `","x":1}`,
+	} {
+		if _, _, err := check(KindPage, child, json.RawMessage(raw)); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}
