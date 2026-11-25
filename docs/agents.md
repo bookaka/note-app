@@ -45,6 +45,21 @@ Claude: Settings > Connectors > Add custom connector. For Claude Code:
 `update_task`, `complete_task`. Notes are Markdown: headings, lists, checklists, quotes, code, tables,
 callouts (`> [!NOTE]`) and toggles (`<details><summary>`).
 
+## Google sign-in on the consent page
+
+The consent page offers "Continue with Google" when Google sign-in is configured for the API
+(`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, with `{PUBLIC_BASE_URL}/v1/auth/google/callback` registered
+in the Google console, as for the app) **and** this address is listed in `OAUTH_ALLOWED_REDIRECTS`:
+
+    {PUBLIC_BASE_URL}/oauth/authorize/google/callback
+
+Without the second part the button is not shown and the server logs the address to add. It signs in
+an existing account only (the same rule as the app's Google sign-in). The request stays tied to the
+browser by a short-lived cookie, and the PKCE verifier is computed from a key only the server has.
+
+Another provider (for example Apple) is one more implementation of `oauth.Provider` passed in
+`oauth.Config.Providers`; the page, routes and tests already handle any number of them.
+
 ## How it stays safe
 
 - OAuth 2.1 with PKCE (S256 only), exact redirect URIs (loopback may use any port), single-use codes
@@ -80,8 +95,6 @@ callouts (`> [!NOTE]`) and toggles (`<details><summary>`).
   every person looks like the proxy and shares one limit.
 - The consent page shows the app's name and where it sends the person back to. Any program can register
   under any name (that is how dynamic registration works), so the person is asked to check the address.
-- The consent page signs in with a password. An account that only has Google sign-in needs a password
-  first (Settings > Account).
 - The ID token's signing key lives for the life of the process (JWKS is republished on restart).
 - Search looks at titles and tags of up to 400 notes and the text of the 120 newest ones.
 - A task linked to a checklist item follows that item in the app, so completing it from an agent may

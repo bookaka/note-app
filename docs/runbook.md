@@ -67,6 +67,12 @@ equivalents (the server only needs Postgres, one container, one volume and HTTPS
 | Server shows `limit exceeded` / 4006 for many devices | Expected only above ~100 sockets; check for a reconnect loop in `fly logs` |
 | AI costs too high | Lower `AI_DAILY_REQUESTS` / `AI_DAILY_TOKENS`, or `AI_PROVIDER=disabled` |
 
+## AI agents (MCP)
+
+See `docs/agents.md`: set `MCP_ENABLED=true` and `PUBLIC_BASE_URL=https://your-domain`, put the server
+behind HTTPS with `TRUSTED_PROXIES` set, and (for "Continue with Google" on the consent page) add
+`{PUBLIC_BASE_URL}/oauth/authorize/google/callback` to `OAUTH_ALLOWED_REDIRECTS`.
+
 ## Google sign-in for the app (P11)
 
 The app uses the server's Google flow. To offer it, set the server's Google client settings and add

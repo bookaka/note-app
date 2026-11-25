@@ -27,6 +27,8 @@ type Config struct {
 	// TrustedProxies are the addresses (IPs or CIDR ranges) of reverse proxies whose X-Forwarded-For
 	// header may be believed, to tell people apart for rate limits. Empty: the connecting address.
 	TrustedProxies []string
+	// Providers are the other ways to sign in on the consent page (Google). Optional.
+	Providers []Provider
 }
 
 // Server is the authorization server. Its Handler serves /.well-known/*, /oauth/*.
@@ -43,6 +45,7 @@ type Server struct {
 	id        *idSigner
 	grants    *grantCache
 	proxies   []*net.IPNet
+	providers []Provider
 }
 
 // New returns the server.
@@ -63,6 +66,7 @@ func New(cfg Config, store Store, accounts auth.Accounts, throttle *auth.Throttl
 		register:  auth.NewLimiter(now, 20, time.Hour),
 		accessKey: derive(cfg.Secret, "note-agent-access-v1"), id: signer,
 	}
+	s.providers = cfg.Providers
 	for _, entry := range cfg.TrustedProxies {
 		if ip := net.ParseIP(entry); ip != nil {
 			bits := 8 * len(ip.To16())
@@ -132,6 +136,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /oauth/authorize", s.authorize)
 	mux.HandleFunc("POST /oauth/authorize/login", s.login)
 	mux.HandleFunc("POST /oauth/authorize/consent", s.consent)
+	mux.HandleFunc("POST /oauth/authorize/{provider}", s.providerStart)
+	mux.HandleFunc("GET /oauth/authorize/{provider}/callback", s.providerCallback)
 	mux.HandleFunc("POST /oauth/token", s.token)
 	mux.HandleFunc("POST /oauth/revoke", s.revoke)
 	mux.HandleFunc("GET /oauth/userinfo", s.userinfo)

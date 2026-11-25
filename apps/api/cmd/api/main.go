@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -171,8 +172,20 @@ func run(cfg config.Config, log *slog.Logger) error {
 	var agentGrants httpapi.AgentGrants
 	var agentAuth *oauth.Server
 	if cfg.MCPEnabled {
+		// Google sign-in on the consent page reuses the app's Google flow. The page it returns to must
+		// be among OAUTH_ALLOWED_REDIRECTS, so it is offered only when it is.
+		var providers []oauth.Provider
+		googleReturn := strings.TrimRight(cfg.PublicBaseURL, "/") + "/oauth/authorize/google/callback"
+		switch {
+		case cfg.GoogleClientID == "":
+		case slices.Contains(cfg.OAuthAllowedRedirects, googleReturn):
+			providers = append(providers, oauth.GoogleProvider{Flow: google})
+		default:
+			log.Warn("Google sign-in for agents is off: add the address below to OAUTH_ALLOWED_REDIRECTS", "address", googleReturn)
+		}
 		agentAuth, err = oauth.New(oauth.Config{
-			BaseURL: cfg.PublicBaseURL, Resource: strings.TrimRight(cfg.PublicBaseURL, "/") + "/mcp", Secret: cfg.JWTSigningKey, TrustedProxies: cfg.TrustedProxies,
+			BaseURL: cfg.PublicBaseURL, Resource: strings.TrimRight(cfg.PublicBaseURL, "/") + "/mcp", Secret: cfg.JWTSigningKey,
+			TrustedProxies: cfg.TrustedProxies, Providers: providers,
 		}, oauth.NewPGStore(pool), accounts, auth.NewThrottle(time.Now), auditLog, log, time.Now)
 		if err != nil {
 			return err

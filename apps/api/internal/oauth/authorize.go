@@ -105,7 +105,7 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, "authorize", err)
 		return
 	}
-	s.page(w, http.StatusOK, lang, "loginPage", pageData{Request: secret, ClientName: client.Name, Returns: returnsOf(redirect)})
+	s.page(w, http.StatusOK, lang, "loginPage", pageData{Request: secret, ClientName: client.Name, Returns: returnsOf(redirect), Providers: providerRows(s.providers)})
 }
 
 func (s *Server) loadRequest(w http.ResponseWriter, r *http.Request) (Request, [32]byte, string, bool) {
@@ -144,7 +144,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	password := r.PostForm.Get("password")
 	name := s.clientName(r, req.ClientID)
 	retry := func(status int, key string) {
-		s.page(w, status, lang, "loginPage", pageData{Request: r.PostForm.Get("request"), ClientName: name, Returns: returnsOf(req.RedirectURI), Message: msg(lang, key), Email: email})
+		s.page(w, status, lang, "loginPage", pageData{Request: r.PostForm.Get("request"), ClientName: name, Returns: returnsOf(req.RedirectURI), Message: msg(lang, key), Email: email, Providers: providerRows(s.providers)})
 	}
 	address := s.clientIP(r)
 	if wait := s.throttle.Reserve(email, address); wait > 0 {

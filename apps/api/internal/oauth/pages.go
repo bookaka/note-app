@@ -25,6 +25,8 @@ type scopeRow struct {
 	Checked bool
 }
 
+type providerRow struct{ ID, Label string }
+
 type pageData struct {
 	Request    string
 	ClientName string
@@ -32,6 +34,7 @@ type pageData struct {
 	Email      string
 	Message    string
 	Scopes     []scopeRow
+	Providers  []providerRow
 	T          map[string]string
 }
 
@@ -51,7 +54,7 @@ var texts = map[string]map[string]string{
 		"badLogin": "The email or password is wrong.", "throttled": "Too many tries. Wait a moment and try again.",
 		"notesRead": "Read your notes", "notesWrite": "Create and edit your notes", "tasksRead": "Read your tasks",
 		"tasksWrite": "Create and change your tasks", "openid": "Know who you are", "emailScope": "See your email address",
-		"returnsTo": "After you decide you are sent to", "revokeHint": "You can end this access any time in the app, under Connected apps.",
+		"or": "or", "withProvider": "Continue with", "providerRefused": "That sign-in did not work. Try again or use your password.", "providerDown": "That sign-in is not available right now. Use your password.", "returnsTo": "After you decide you are sent to", "revokeHint": "You can end this access any time in the app, under Connected apps.",
 	},
 	"vi": {
 		"title": "Kết nối ứng dụng", "signIn": "Đăng nhập để cho phép truy cập", "wants": "muốn làm việc với ghi chú của bạn.",
@@ -61,7 +64,7 @@ var texts = map[string]map[string]string{
 		"badLogin": "Email hoặc mật khẩu chưa đúng.", "throttled": "Thử quá nhiều lần. Đợi một lát rồi thử lại.",
 		"notesRead": "Đọc ghi chú của bạn", "notesWrite": "Tạo và sửa ghi chú của bạn", "tasksRead": "Đọc danh sách việc của bạn",
 		"tasksWrite": "Tạo và đổi việc của bạn", "openid": "Biết bạn là ai", "emailScope": "Xem địa chỉ email của bạn",
-		"returnsTo": "Sau khi chọn, bạn sẽ được chuyển tới", "revokeHint": "Bạn có thể thu hồi quyền này bất cứ lúc nào trong ứng dụng, mục Ứng dụng đã kết nối.",
+		"or": "hoặc", "withProvider": "Tiếp tục với", "providerRefused": "Đăng nhập đó chưa được. Hãy thử lại hoặc dùng mật khẩu.", "providerDown": "Hiện chưa đăng nhập được bằng cách đó. Hãy dùng mật khẩu.", "returnsTo": "Sau khi chọn, bạn sẽ được chuyển tới", "revokeHint": "Bạn có thể thu hồi quyền này bất cứ lúc nào trong ứng dụng, mục Ứng dụng đã kết nối.",
 	},
 }
 
@@ -98,7 +101,8 @@ var tmpl = template.Must(template.New("p").Funcs(template.FuncMap{}).Parse(`
 <form method="post" action="/oauth/authorize/login"><input type="hidden" name="request" value="{{.Request}}">
 <label for="e">{{index .T "email"}}</label><input id="e" type="email" name="email" value="{{.Email}}" autocomplete="username" required autofocus>
 <label for="p">{{index .T "password"}}</label><input id="p" type="password" name="password" autocomplete="current-password" required>
-<button class="primary" type="submit">{{index .T "continue"}}</button></form></main></body></html>{{end}}
+<button class="primary" type="submit">{{index .T "continue"}}</button></form>
+{{range .Providers}}<form method="post" action="/oauth/authorize/{{.ID}}"><input type="hidden" name="request" value="{{$.Request}}"><p class="hint" style="text-align:center">{{index $.T "or"}}</p><button class="secondary" type="submit">{{index $.T "withProvider"}} {{.Label}}</button></form>{{end}}</main></body></html>{{end}}
 {{define "consentPage"}}{{template "head" .}}<h1><span class="app">{{.ClientName}}</span></h1><p>{{index .T "signedInAs"}} {{.Email}}</p><p class="hint">{{index .T "returnsTo"}} <b>{{.Returns}}</b></p><p>{{index .T "choose"}}</p>
 <form method="post" action="/oauth/authorize/consent"><input type="hidden" name="request" value="{{.Request}}">
 {{range .Scopes}}<div class="row"><input id="s-{{.Name}}" type="checkbox" name="scope" value="{{.Name}}"{{if .Checked}} checked{{end}}><label for="s-{{.Name}}" style="margin:0;color:inherit">{{.Label}}</label></div>{{end}}

@@ -28,6 +28,10 @@ x-api: &api
     MIN_APP_VERSION: ${MIN_APP_VERSION:-}
     PURGE_INTERVAL: ${PURGE_INTERVAL:-1h}
     TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    # AI agents (MCP, docs/agents.md): off unless MCP_ENABLED=true; PUBLIC_BASE_URL is the https address
+    # agents reach the server at.
+    MCP_ENABLED: ${MCP_ENABLED:-}
+    PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
     JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-}
     # The audit lines also go to a file on their own volume, outside the database, so a restore
     # drill can replay what happened after a backup (pnpm db:restore-drill).
