@@ -20,5 +20,5 @@ Two tracks run side by side after P1: the **app track** (P2, P3a-app) and the **
 | P10 | Version history, reminders, home-screen to-do widgets (Android, iOS) | P3a, P4 | M | no | standard | built (iOS widget needs a macOS/EAS build) | p10-history-reminders-widgets |
 | P11 | Everyday features: pin/recent, file-name search, export/share, templates, phone lock, live cursors, Google sign-in in the app, comments and mentions | P4, P5, P10 | M | no | standard | built | p11-everyday-features |
 | P12 | Follow-ups: check to-dos on the widget, reminders/pins/templates synced between a person's devices, on-device OCR for search | P10, P11 | M | no | standard | built (iOS parts not built) | p12-follow-ups |
-| P13 | Web version | P3a-P5 | L | no | standard | not started | - |
+| P13 | Web version | P3a-P5 | L | no | standard | first slice built (offline use checked; sync not run against a server) | p13-web |
 | P14 | UI redesign and day checklist: tabs, tasks with time, reminders, languages, themes, glass | P10-P12 | L | no | standard | built (Android; iOS not built) | p14-ui-redesign |

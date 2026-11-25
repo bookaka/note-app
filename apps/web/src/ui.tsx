@@ -1,0 +1,158 @@
+/** Small shared pieces of the web UI: icons, modal sheet, hash navigation helpers. */
+import { useEffect, useState, type ReactNode } from "react";
+
+const PATHS: Record<string, string> = {
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  plus: "M12 5v14M5 12h14",
+  x: "M6 6l12 12M18 6L6 18",
+  calendar:
+    "M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5zM4 10h16M8 2.5v3M16 2.5v3",
+  task: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l3 3 5-6",
+  note: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
+  settings:
+    "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z",
+  folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
+  chevron: "M9 5l7 7-7 7",
+  chevronLeft: "M15 5l-7 7 7 7",
+  bookmark: "M7 4h10v17l-5-4-5 4z",
+  clock: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8.5V13l3 2",
+  flag: "M5 21V4h12l-2 5 2 5H5",
+  repeat: "M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4",
+  layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
+  more: "M6 12h.01M12 12h.01M18 12h.01",
+  download: "M12 4v12M7 11l5 5 5-5M5 20h14",
+  logout: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
+  sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  moon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1",
+  cloud: "M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5 4 4 0 0 1 17.5 18z",
+  users:
+    "M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 20v-1a4 4 0 0 0-3-3.9M16 4.2a3.5 3.5 0 0 1 0 6.6",
+  mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM6 11a6 6 0 0 0 12 0M12 17v4",
+  spark:
+    "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z",
+  globe:
+    "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18",
+  hash: "M5 9h14M5 15h14M10 4L8 20M16 4l-2 16",
+  pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v8",
+};
+
+export function Icon({ name, size = 20 }: { name: keyof typeof PATHS | string; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={PATHS[name] ?? ""} />
+    </svg>
+  );
+}
+
+/** A dialog over a dimmed page: Escape or a click outside closes it. */
+export function Sheet({
+  title,
+  onClose,
+  children,
+  wide,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [onClose]);
+  return (
+    <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        className={`sheet${wide ? " wide" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <div className="sheet-head">
+          <h3>{title}</h3>
+          <button className="icon-btn" aria-label="Close" onClick={onClose}>
+            <Icon name="x" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function go(hash: string): void {
+  location.hash = hash;
+}
+
+/** Downloads text as a file. */
+export function download(name: string, text: string, type = "text/markdown"): void {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Asks for one line of text (a folder name, tags). */
+export function NameSheet({
+  title,
+  initial = "",
+  placeholder,
+  submitLabel,
+  cancelLabel,
+  onSubmit,
+  onClose,
+}: {
+  title: string;
+  initial?: string;
+  placeholder?: string;
+  submitLabel: string;
+  cancelLabel: string;
+  onSubmit: (value: string) => void;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState(initial);
+  const submit = () => {
+    if (value.trim() === "") return;
+    onSubmit(value.trim());
+    onClose();
+  };
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <div className="form">
+        <input
+          className="field"
+          autoFocus
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && submit()}
+        />
+        <div className="actions">
+          <span className="grow" />
+          <button className="btn ghost" onClick={onClose}>
+            {cancelLabel}
+          </button>
+          <button className="btn" onClick={submit} disabled={value.trim() === ""}>
+            {submitLabel}
+          </button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}

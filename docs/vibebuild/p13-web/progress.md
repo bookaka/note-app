@@ -1,0 +1,58 @@
+# P13 - Web version
+
+Status: built and checked in a browser with local data. Sign-in and sync use the app's code and were
+not run against the live server from the browser. Not committed.
+
+## Design
+- **One codebase for the logic.** The web app (`apps/web`) imports the app's store, sync, task and
+  i18n code from `apps/mobile/src` instead of copying it. Only what touches the phone is swapped at
+  bundle time (`scripts/build-web.mjs`): `react-native` (AppState, Platform), `expo-localization`
+  and `store/open.ts` have browser versions in `apps/web/src/shims`.
+- **Database.** The store keeps its synchronous `Db` interface and its SQL. In the browser it runs on
+  SQLite compiled to WebAssembly (`@sqlite.org/sqlite-wasm`), in memory, and the database image is
+  saved to IndexedDB about 1.5 s after a change and when the page is hidden (`src/sqlite-db.ts`,
+  `src/storage.ts`). A test runs the whole store on it and reloads it from a saved image.
+- **Editor.** The same bundle as the app's web view (`editor-html.generated.ts`) runs in a
+  sandboxed iframe (`sandbox="allow-scripts"`, no same-origin: note content cannot reach the page's
+  storage or tokens). Messages travel by `postMessage` (`FrameBridge`), and `DocHost` is unchanged.
+- **Session.** `SessionManager` with the refresh token in `localStorage` (the access token stays
+  in memory). A refresh token in web storage can be read by any script of the page; the page loads
+  no third-party scripts, and the editor runs in the sandbox above. A cookie-based session would
+  need server changes and is a later option.
+- **Server.** Nothing new: the same API and live socket. The browser origin must be in
+  `CORS_ALLOWED_ORIGINS`. The client says `X-Client-Platform: web`.
+
+## What works
+- **Public page** (signed out): landing with a hero and an app preview, six features, how it works,
+  a call to sign in, Vietnamese / English switch. `#/login` is the sign-in page. Accounts come by
+  invitation (the server has no public sign-up), so the page says so.
+- **After sign-in**, the app, with the same look as the phone app (cards, ring, tab bar; a sidebar
+  on wide screens and a bottom bar on phones; light, dark or the browser's setting):
+  - Checklist: progress ring, "up next", quick add in Vietnamese or English, Today / Upcoming / No
+    date, lists, overdue and "move to tomorrow", task sheet (day, start and end time, reminder,
+    repeat, list, priority, steps, link to the note).
+  - Calendar: week and month, a dot on days with tasks, the day's tasks, add a task on that day.
+  - Notes: folders as rows with a breadcrumb (new, rename, delete), pinned cards, tags, sub-pages
+    (add, trail, nest under, make top level), the editor with the formatting bar, "/" menu and
+    Markdown paste, pin, move, tags, download as Markdown, delete.
+  - Search over notes (title, text, tags) and tasks.
+  - Settings: language, appearance, default reminder, account (sign out, sign out everywhere),
+    trash (restore, delete forever) and connected apps (see and end an agent's access).
+- Same API as the app, same store and sync code; a person's tasks, pins and sub-pages travel as
+  items, notes as notes.
+- Checked in headless Edge (desktop and phone width): the landing page, quick add, tick, folders,
+  sub-pages, the note menu and the calendar; offline data survives a reload.
+- `WEB_PREVIEW=1` builds without the sign-in gate, only to look at the screens (never a release).
+
+## Not in this slice
+- Sharing a note with people, comments, version history, templates, reminders (no notifications
+  in the browser yet), images and attachments, voice, AI summaries, teams, live cursors.
+- Google sign-in on the web; a service worker for installing and loading offline.
+- Not run: signing in and syncing against the real server from the browser (CORS and the PUT
+  method were fixed after finding them by hand; the sign-in itself uses the app's code).
+
+## How to run
+```
+node scripts/build-web.mjs        # WEB_API_URL=https://api.example.com WEB_DEV=1 for a readable build
+node scripts/serve-web.mjs 5173   # then open http://localhost:5173
+```

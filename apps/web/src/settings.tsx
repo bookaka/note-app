@@ -1,0 +1,228 @@
+/** Settings: language, appearance, default reminder, account, connected apps; and the trash. */
+import { useEffect, useMemo, useState } from "react";
+import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
+import { ConnectionsClient, SCOPE_KEYS, type Connection } from "../../mobile/src/sync/connections";
+import { defaultRemind } from "../../mobile/src/tasks/edit";
+import { useSession } from "./sync";
+import { Icon, go } from "./ui";
+
+export function SettingsPage() {
+  const { t } = useT();
+  const store = useStore();
+  const { email, session, api, state } = useSession();
+  const theme = useStoreQuery((s) => s.getSetting("theme")) ?? "system";
+  const language = useStoreQuery((s) => s.getSetting("language")) ?? "system";
+  const remind = defaultRemind(useStoreQuery((s) => s.getSetting("defaultRemind")));
+  const trashCount = useStoreQuery((s) => s.listTrash().length);
+  const [items, setItems] = useState<Connection[] | null>(null);
+  const client = useMemo(() => new ConnectionsClient(api), [api]);
+  useEffect(() => {
+    if (state === "signed_in")
+      client
+        .list()
+        .then(setItems)
+        .catch(() => setItems([]));
+  }, [client, state]);
+  const when = (iso: string) => new Date(iso).toLocaleString();
+  return (
+    <div className="page">
+      <h2 className="title">{t("settings")}</h2>
+
+      <div className="label">{t("language")}</div>
+      <div className="seg">
+        {(["system", "vi", "en"] as const).map((l) => (
+          <button
+            key={l}
+            className={language === l ? "on" : ""}
+            onClick={() => store.setSetting("language", l)}
+          >
+            {l === "system"
+              ? t("languageSystem").replace(/phone|điện thoại/i, "browser")
+              : l === "vi"
+                ? t("languageVi")
+                : t("languageEn")}
+          </button>
+        ))}
+      </div>
+
+      <div className="label">{t("theme")}</div>
+      <div className="seg">
+        {(["system", "light", "dark"] as const).map((v) => (
+          <button
+            key={v}
+            className={theme === v ? "on" : ""}
+            onClick={() => store.setSetting("theme", v)}
+          >
+            {v === "system"
+              ? t("languageSystem").replace(/phone|điện thoại/i, "browser")
+              : v === "light"
+                ? t("themeLight")
+                : t("themeDark")}
+          </button>
+        ))}
+      </div>
+
+      <div className="label">{t("defaultRemind")}</div>
+      <select
+        className="field"
+        value={remind === null ? "none" : String(remind)}
+        onChange={(e) => store.setSetting("defaultRemind", e.target.value)}
+      >
+        <option value="none">{t("remindNone")}</option>
+        {[0, 5, 15, 60, 1440].map((m) => (
+          <option key={m} value={m}>
+            {m === 0
+              ? t("remindAtStart")
+              : m % 1440 === 0
+                ? t("remindDays", { n: m / 1440 })
+                : m % 60 === 0
+                  ? t("remindHours", { n: m / 60 })
+                  : t("remindMinutes", { n: m })}
+          </option>
+        ))}
+      </select>
+
+      <div className="label">{t("account")}</div>
+      <div className="card">
+        <div className="row">
+          <span className="grow">
+            <span className="name">{email}</span>
+          </span>
+        </div>
+        <button
+          className="row menu-row"
+          onClick={() => {
+            void session.signOut().then(() => go("#/"));
+          }}
+        >
+          <Icon name="logout" size={18} /> {t("signOut")}
+        </button>
+        <button
+          className="row menu-row"
+          onClick={() => {
+            if (confirm(t("confirmSignOutEverywhere")))
+              void session.signOutEverywhere().then(() => go("#/"));
+          }}
+        >
+          <Icon name="logout" size={18} /> {t("signOutEverywhere")}
+        </button>
+      </div>
+
+      <div className="label">{t("trash")}</div>
+      <a className="card row link-row" href="#/trash">
+        <span className="tile">
+          <Icon name="trash" size={18} />
+        </span>
+        <span className="grow">
+          <span className="name">{t("trash")}</span>
+          <span className="meta">
+            {trashCount > 0 ? t("noteCount", { count: trashCount }) : t("trashEmpty")}
+          </span>
+        </span>
+        <Icon name="chevron" size={16} />
+      </a>
+
+      <div className="label">{t("connectedApps")}</div>
+      <p className="sub" style={{ margin: 0 }}>
+        {t("connectedAppsHint")}
+      </p>
+      {items === null ? null : items.length === 0 ? (
+        <div className="sub">{t("connectedNone")}</div>
+      ) : (
+        <div className="card">
+          {items.map((c) => (
+            <div className="row" key={c.id}>
+              <span className="tile">
+                <Icon name="link" size={18} />
+              </span>
+              <span className="grow">
+                <span className="name">{c.client_name}</span>
+                <span className="meta">
+                  {c.scopes
+                    .map((s) => t(SCOPE_KEYS[s as keyof typeof SCOPE_KEYS] ?? "scopeNotesRead"))
+                    .join(" · ")}
+                </span>
+                <span className="meta">
+                  {t("connectedOn", { when: when(c.created_at) })}
+                  {c.last_used_at ? ` · ${t("lastUsed", { when: when(c.last_used_at) })}` : ""}
+                </span>
+              </span>
+              <button
+                className="btn danger small"
+                onClick={() => {
+                  if (
+                    confirm(
+                      `${t("disconnectApp", { name: c.client_name })}\n${t("disconnectHint")}`,
+                    )
+                  ) {
+                    void client
+                      .revoke(c.id)
+                      .then(() => setItems((cur) => (cur ?? []).filter((x) => x.id !== c.id)));
+                  }
+                }}
+              >
+                {t("disconnect")}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function TrashPage() {
+  const { t } = useT();
+  const store = useStore();
+  const items = useStoreQuery((s) => s.listTrash());
+  return (
+    <div className="page">
+      <div className="crumbs">
+        <a href="#/settings">{t("settings")}</a>
+        <Icon name="chevron" size={12} />
+      </div>
+      <h2 className="title">{t("trash")}</h2>
+      {items.length === 0 && (
+        <div className="empty">
+          <div>{t("trashEmpty")}</div>
+        </div>
+      )}
+      {items.length > 0 && (
+        <div className="card">
+          {items.map((it) => (
+            <div className="row" key={`${it.kind}${it.id}`}>
+              <span className="tile">
+                <Icon name={it.kind === "folder" ? "folder" : "note"} size={18} />
+              </span>
+              <span className="grow">
+                <span className="name">{it.label.trim() || t("emptyNote")}</span>
+                <span className="meta">
+                  {t("daysLeft", { count: it.daysLeft })}
+                  {it.kind === "folder" ? ` · ${t("noteCount", { count: it.noteCount })}` : ""}
+                </span>
+              </span>
+              <button
+                className="btn ghost small"
+                onClick={() =>
+                  it.kind === "folder" ? store.restoreFolder(it.id) : store.restoreNote(it.id)
+                }
+              >
+                {t("restore")}
+              </button>
+              <button
+                className="btn danger small"
+                onClick={() => {
+                  if (!confirm(t("confirmDeleteForever"))) return;
+                  if (it.kind === "folder") store.purgeFolder(it.id);
+                  else store.purgeNote(it.id);
+                }}
+              >
+                {t("deleteForever")}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

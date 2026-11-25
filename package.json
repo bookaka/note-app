@@ -11,10 +11,12 @@
   "scripts": {
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "tsc -p tsconfig.json && tsc -p apps/mobile/tsconfig.json && tsc -p apps/mobile/editor-web/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/mobile/tsconfig.json && tsc -p apps/web/tsconfig.json && tsc -p apps/mobile/editor-web/tsconfig.json",
     "test": "vitest run",
     "secret-scan": "node scripts/secret-scan.mjs",
     "build:editor": "node scripts/build-editor.mjs",
+    "build:web": "node scripts/build-web.mjs",
+    "serve:web": "node scripts/serve-web.mjs",
     "gen:api": "openapi-typescript apps/api/api/openapi.yaml -o packages/shared/src/api.generated.ts",
     "api:versions": "node scripts/api.mjs versions",
     "api:fmt-check": "node scripts/api.mjs fmt-check",

@@ -1,0 +1,339 @@
+/** Checklist: today's tasks with a progress ring, the next task, quick add and the three views. */
+import { useMemo, useState, type FormEvent } from "react";
+import { useStore, useT } from "../../mobile/src/store/provider";
+import { addDays, isDoneOn, rangeLabel } from "../../mobile/src/tasks/dates";
+import { longDate, relativeDay } from "../../mobile/src/tasks/format";
+import {
+  counts as countTasks,
+  nextToday,
+  noDateGroups,
+  progress,
+  todayGroups,
+  upcomingGroups,
+  type Filter,
+  type Group,
+} from "../../mobile/src/tasks/groups";
+import { completeTask } from "../../mobile/src/tasks/link";
+import type { Task } from "../../mobile/src/tasks/model";
+import { parseQuickAdd } from "../../mobile/src/tasks/parse";
+import { useTasks } from "../../mobile/src/tasks/use-tasks";
+import { TaskSheet } from "./task-sheet";
+import { showToast } from "./toast";
+import { Icon } from "./ui";
+
+export function Ring({ done, total }: { done: number; total: number }) {
+  const r = 31;
+  const c = 2 * Math.PI * r;
+  const f = total === 0 ? 0 : done / total;
+  return (
+    <div
+      className="ring"
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={done}
+    >
+      <svg width="74" height="74" viewBox="0 0 74 74">
+        <circle cx="37" cy="37" r={r} fill="none" stroke="var(--fill)" strokeWidth="7" />
+        <circle
+          cx="37"
+          cy="37"
+          r={r}
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - f)}
+          transform="rotate(-90 37 37)"
+        />
+      </svg>
+      <b>
+        {done}/{total}
+      </b>
+    </div>
+  );
+}
+
+export function TaskLine({
+  task,
+  today,
+  onOpen,
+}: {
+  task: Task;
+  today: string;
+  onOpen: (t: Task) => void;
+}) {
+  const store = useStore();
+  const { t, lang } = useT();
+  const done = isDoneOn(task, today);
+  const overdue = task.repeat === "none" && task.day !== null && task.day < today && !done;
+  const steps = store.subtasksOf(task.id);
+  const stepsDone = steps.filter((s) => s.doneDay !== null).length;
+  const time = rangeLabel(task, lang);
+  const day = task.day !== null && overdue ? relativeDay(lang, task.day, today) : "";
+  return (
+    <div className="row">
+      <button
+        className={`tick${done ? " done" : ""}${overdue ? " late" : ""}`}
+        aria-label={task.title}
+        aria-pressed={done}
+        onClick={() => completeTask(store, task, !done, today)}
+      >
+        {done ? <Icon name="check" size={14} /> : null}
+      </button>
+      <button className="row-open grow" onClick={() => onOpen(task)}>
+        <div className={`name${done ? " done-text" : ""}`}>{task.title}</div>
+        <div className="meta-line">
+          {(day || time) && (
+            <span style={{ color: overdue ? "var(--danger)" : "var(--accent)", fontWeight: 600 }}>
+              {[day, time].filter(Boolean).join(", ")}
+            </span>
+          )}
+          {task.remindMin !== null && !done && (
+            <span>
+              <Icon name="clock" size={12} />{" "}
+              {task.remindMin === 0 ? t("remindAtStart") : `${task.remindMin}′`}
+            </span>
+          )}
+          {task.repeat !== "none" && <Icon name="repeat" size={12} />}
+          {steps.length > 0 && (
+            <span>
+              ☑ {stepsDone}/{steps.length}
+            </span>
+          )}
+          {task.list && <span>{task.list}</span>}
+        </div>
+      </button>
+      {task.priority && !done && (
+        <span style={{ color: "var(--warn)" }}>
+          <Icon name="flag" size={16} />
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function ChecklistPage() {
+  const { t, lang } = useT();
+  const store = useStore();
+  const { tasks: all, today, nowMin } = useTasks();
+  const [filter, setFilter] = useState<Filter>("today");
+  const [list, setList] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState<Task | "new" | null>(null);
+  const lists = useMemo(() => [...new Set(all.map((x) => x.list).filter(Boolean))].sort(), [all]);
+  const activeList = list !== null && lists.includes(list) ? list : null;
+  const tasks = useMemo(
+    () => (activeList === null ? all : all.filter((x) => x.list === activeList)),
+    [all, activeList],
+  );
+  const groups: Group[] = useMemo(
+    () =>
+      filter === "today"
+        ? todayGroups(tasks, today)
+        : filter === "upcoming"
+          ? upcomingGroups(tasks, today)
+          : noDateGroups(tasks),
+    [tasks, today, filter],
+  );
+  const counts = countTasks(tasks, today);
+  const prog = progress(tasks, today);
+  const next = nextToday(tasks, today, nowMin);
+  const unfinished = useMemo(
+    () =>
+      todayGroups(tasks, today)
+        .filter((g) => g.key !== "overdue" && g.key !== "done")
+        .flatMap((g) => g.tasks)
+        .filter((x) => x.repeat === "none"),
+    [tasks, today],
+  );
+  const labels: Record<string, string> = {
+    overdue: t("groupOverdue"),
+    anytime: t("groupAnytime"),
+    morning: t("groupMorning"),
+    afternoon: t("groupAfternoon"),
+    evening: t("groupEvening"),
+    done: t("groupDone"),
+    nodate: t("groupNoDate"),
+  };
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = parseQuickAdd(text, today);
+    if (parsed.title === "") return;
+    // A task without a day lands where the person is looking: today (or tomorrow when looking ahead).
+    const day =
+      parsed.day ??
+      (filter === "nodate" ? null : filter === "upcoming" ? addDays(today, 1) : today);
+    const created = store.createTask({
+      title: parsed.title,
+      day,
+      startMin: parsed.startMin,
+      endMin: parsed.endMin,
+      remindMin: parsed.startMin !== null ? 15 : null,
+      repeat: parsed.repeat,
+      list: parsed.list,
+      priority: parsed.priority,
+    });
+    setText("");
+    // Show where it went: switch to that view when it is not the current one.
+    const landed: Filter = day === null ? "nodate" : day <= today ? "today" : "upcoming";
+    setFilter(landed);
+    const where = day === null ? t("groupNoDate") : relativeDay(lang, day, today);
+    showToast(t("webAdded", { where }), {
+      label: t("undo"),
+      run: () => store.deleteTask(created.id),
+    });
+  };
+  return (
+    <div className="page">
+      <div className="hero">
+        <Ring done={prog.done} total={prog.total} />
+        <div className="grow">
+          <div className="sub">{longDate(lang, today)}</div>
+          <h2 className="title">{t("checklistTitle")}</h2>
+          <div className="sub">
+            {prog.total - prog.done > 0
+              ? t("leftToday", { n: prog.total - prog.done })
+              : prog.total > 0
+                ? t("allDoneToday")
+                : ""}
+          </div>
+        </div>
+        <button className="btn" onClick={() => setOpen("new")}>
+          <Icon name="plus" size={16} /> {t("quickAddTitle")}
+        </button>
+      </div>
+
+      {filter === "today" && next?.startMin != null && (
+        <button className="card next" onClick={() => setOpen(next)}>
+          <span className="next-icon">
+            <Icon name="clock" />
+          </span>
+          <span className="grow">
+            <span className="meta" style={{ color: "var(--accent)", fontWeight: 600 }}>
+              {t("nextUp", { time: rangeLabel(next, lang).split(" ")[0] ?? "" })}
+            </span>
+            <span className="name" style={{ display: "block" }}>
+              {next.title}
+            </span>
+            <span className="meta">
+              {t("startsIn", { n: Math.max(0, next.startMin - nowMin) })}
+            </span>
+          </span>
+          <Icon name="chevron" size={18} />
+        </button>
+      )}
+
+      <form className="add" onSubmit={add}>
+        <input
+          className="field"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={t("quickAddHint").replace(/[“”]/g, "")}
+          aria-label={t("addTask")}
+        />
+        <button className="btn" disabled={text.trim() === ""} aria-label={t("addTaskAction")}>
+          <Icon name="plus" size={18} />
+        </button>
+      </form>
+
+      <div className="seg" role="tablist">
+        {(["today", "upcoming", "nodate"] as const).map((f) => (
+          <button
+            key={f}
+            role="tab"
+            aria-selected={filter === f}
+            className={filter === f ? "on" : ""}
+            onClick={() => setFilter(f)}
+          >
+            {t(
+              f === "today" ? "filterToday" : f === "upcoming" ? "filterUpcoming" : "filterNoDate",
+            )}{" "}
+            · {counts[f]}
+          </button>
+        ))}
+      </div>
+      {lists.length > 0 && (
+        <div className="chips">
+          <button
+            className={`chip${activeList === null ? " on" : ""}`}
+            onClick={() => setList(null)}
+          >
+            {t("allLists")}
+          </button>
+          {lists.map((l) => (
+            <button
+              key={l}
+              className={`chip${activeList === l ? " on" : ""}`}
+              onClick={() => setList(l)}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {filter === "today" && new Date().getHours() >= 18 && unfinished.length > 0 && (
+        <div className="card banner">
+          <Icon name="moon" />
+          <span className="grow">{t("unfinishedTonight", { n: unfinished.length })}</span>
+          <button
+            className="btn ghost small"
+            onClick={() => {
+              for (const x of unfinished) store.updateTask(x.id, { day: addDays(today, 1) });
+            }}
+          >
+            {t("moveToTomorrow")}
+          </button>
+        </div>
+      )}
+
+      {groups.length === 0 && (
+        <div className="empty">
+          <span className="empty-icon">
+            <Icon
+              name={filter === "today" ? "sun" : filter === "upcoming" ? "calendar" : "task"}
+              size={28}
+            />
+          </span>
+          <div>
+            {filter === "today"
+              ? t("emptyToday")
+              : filter === "upcoming"
+                ? t("emptyUpcoming")
+                : t("emptyNoDate")}
+          </div>
+        </div>
+      )}
+      {groups.map((g) => (
+        <section key={g.key}>
+          <div
+            className="label"
+            style={g.key === "overdue" ? { color: "var(--danger)" } : undefined}
+          >
+            {g.key.startsWith("day:")
+              ? relativeDay(lang, g.key.slice(4), today)
+              : (labels[g.key] ?? g.key)}
+            {g.key === "overdue" && (
+              <button
+                className="link"
+                onClick={() => {
+                  for (const x of g.tasks) store.updateTask(x.id, { day: today });
+                }}
+              >
+                {t("moveToToday")}
+              </button>
+            )}
+          </div>
+          <div className="card">
+            {g.tasks.map((task) => (
+              <TaskLine key={task.id} task={task} today={today} onOpen={setOpen} />
+            ))}
+          </div>
+        </section>
+      ))}
+      {open && <TaskSheet task={open === "new" ? undefined : open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}

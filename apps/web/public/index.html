@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Notes</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js"></script>
+    <script>
+      // A startup failure shows on the page instead of a blank screen.
+      function showFailure(e) {
+        var box = document.getElementById("root") || document.body;
+        box.textContent = "Could not start: " + (e && (e.message || e.reason || e));
+        box.style.cssText = "padding:24px;font:14px system-ui;color:#b4463b";
+      }
+      window.addEventListener("error", function (e) {
+        showFailure(e.error || e.message);
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        showFailure(e.reason);
+      });
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

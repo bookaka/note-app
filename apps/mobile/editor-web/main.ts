@@ -38,6 +38,8 @@ const doc = new Y.Doc();
 function post(message: BridgeMessage): void {
   const raw = JSON.stringify(message);
   if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(raw);
+  // The web version (P13) runs this page in a sandboxed iframe: messages go to the page around it.
+  else if (window.parent !== window) window.parent.postMessage({ noteEditor: raw }, "*");
 }
 
 function reportMetrics(extra: { loadMs?: number } = {}): void {
@@ -268,6 +270,13 @@ window.__fromRN = (raw: string) => {
     console.warn("editor-web: could not handle a message", error);
   }
 };
+
+// The web version sends its messages to the page as `{ noteEditorHost: <the same JSON string> }`.
+window.addEventListener("message", (event: MessageEvent) => {
+  if (event.source !== window.parent) return;
+  const data = event.data as { noteEditorHost?: unknown } | null;
+  if (data && typeof data.noteEditorHost === "string") window.__fromRN?.(data.noteEditorHost);
+});
 
 // ---- Spike-only test toolbar (formatting, image, 100,000-character fixture) -------------------
 
