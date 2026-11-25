@@ -23,6 +23,28 @@ export function weekdayOf(day: string): number {
   return parseDay(day).getDay();
 }
 
+/** The same day-of-month n months on, or the last day of that month when it has no such day. */
+export function addMonths(day: string, n: number): string {
+  const d = parseDay(day);
+  const want = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + n);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(want, last));
+  return toDay(d);
+}
+
+/** The weeks (Monday first) that cover the month of the day: 4 to 6 rows of 7 days. */
+export function monthGrid(day: string): string[][] {
+  const first = `${day.slice(0, 8)}01`;
+  const last = addDays(addMonths(first, 1), -1);
+  const weeks: string[][] = [];
+  for (let s = weekStart(first); s <= last; s = addDays(s, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, i) => addDays(s, i)));
+  }
+  return weeks;
+}
+
 /** The Monday of the week that holds the day. */
 export function weekStart(day: string): string {
   const w = weekdayOf(day);
@@ -69,6 +91,11 @@ export function isOnDay(t: Pick<Task, "day" | "repeat">, day: string): boolean {
   if (t.repeat === "none") return t.day === day;
   if (day < t.day) return false;
   if (t.repeat === "daily") return true;
+  if (t.repeat === "weekdays") {
+    const w = weekdayOf(day);
+    return w >= 1 && w <= 5;
+  }
+  if (t.repeat === "monthly") return parseDay(day).getDate() === parseDay(t.day).getDate();
   return weekdayOf(day) === weekdayOf(t.day);
 }
 

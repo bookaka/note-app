@@ -1,7 +1,13 @@
 /** Small building blocks shared by the screens (P14). */
 import * as Haptics from "expo-haptics";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Pressable, StyleSheet, Text, type TextStyle, View, type ViewStyle } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from "react-native-svg";
 import { Glass } from "./glass";
 import { Icon, type IconName } from "./icon";
@@ -100,6 +106,19 @@ export function Check({
 }) {
   const p = usePalette();
   const ring = tone === "danger" ? p.danger : tone === "accent" ? p.accent : p.textFaint;
+  // The tick pops when it turns done (not when a list first shows a done task).
+  const scale = useSharedValue(1);
+  const was = useRef(done);
+  useEffect(() => {
+    if (done && !was.current) {
+      scale.value = withSequence(
+        withTiming(1.22, { duration: 110 }),
+        withTiming(1, { duration: 140 }),
+      );
+    }
+    was.current = done;
+  }, [done, scale]);
+  const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <Pressable
       onPress={() => {
@@ -122,7 +141,9 @@ export function Check({
         marginTop: 1,
       }}
     >
-      {done && <Icon name="check" size={size * 0.62} color={p.onAccent} />}
+      <Animated.View style={[{ alignItems: "center", justifyContent: "center" }, pop]}>
+        {done && <Icon name="check" size={size * 0.62} color={p.onAccent} />}
+      </Animated.View>
     </Pressable>
   );
 }

@@ -7,6 +7,7 @@ import { DeviceExtras } from "../src/device-extras";
 import { useT } from "../src/store/provider";
 import { StoreProvider } from "../src/store/provider";
 import { SyncProvider } from "../src/sync/provider";
+import { ToastProvider } from "../src/ui/toast";
 import { ThemeProvider, usePalette, useThemeSetting } from "../src/ui/theme";
 
 /** The screens. Plain screens get a native header in the app's colors; sheets are glass over a scrim. */
@@ -64,8 +65,10 @@ export default function RootLayout() {
         <StoreProvider>
           <SyncProvider>
             <ThemeProvider>
-              <DeviceExtras />
-              <Screens />
+              <ToastProvider>
+                <DeviceExtras />
+                <Screens />
+              </ToastProvider>
             </ThemeProvider>
           </SyncProvider>
         </StoreProvider>

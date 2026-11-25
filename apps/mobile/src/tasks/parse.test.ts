@@ -89,6 +89,13 @@ describe("quick add (P14)", () => {
     });
     expect(p("họp mỗi thứ 2")).toMatchObject({ repeat: "weekly", day: "2026-11-30" });
     expect(p("vitamin every morning")).toMatchObject({ repeat: "daily" });
+    expect(p("báo cáo mỗi tháng")).toMatchObject({ repeat: "monthly" });
+    expect(p("pay rent every month")).toMatchObject({ repeat: "monthly", title: "pay rent" });
+    expect(p("tập gym các ngày trong tuần 6h")).toMatchObject({
+      repeat: "weekdays",
+      startMin: 360,
+    });
+    expect(p("standup every weekday 9am")).toMatchObject({ repeat: "weekdays", startMin: 540 });
     expect(p("take medicine daily")).toMatchObject({ repeat: "daily", title: "take medicine" });
   });
 

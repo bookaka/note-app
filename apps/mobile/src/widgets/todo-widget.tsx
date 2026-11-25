@@ -8,11 +8,14 @@ import type { WidgetSnapshot } from "../widget-data";
 export const ANDROID_WIDGET_NAME = "Todos";
 /** The click action of a to-do's circle: mark it done (P12). */
 export const CHECK_ACTION = "CHECK";
+/** The click action of a task's circle: mark the task done (P14). */
+export const CHECK_TASK_ACTION = "CHECK_TASK";
 
 const noteUri = (id: string) => `notespike://note/${id}`;
 
 export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
   const notes = snapshot?.notes ?? [];
+  const tasks = snapshot?.tasks ?? [];
   const labels = snapshot?.labels ?? {
     title: "To-do",
     empty: "Nothing to do",
@@ -34,8 +37,46 @@ export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
         text={labels.title}
         style={{ fontSize: 15, fontWeight: "700", color: "#1f2937" }}
       />
-      {notes.length === 0 && (
+      {notes.length === 0 && tasks.length === 0 && (
         <TextWidget text={labels.empty} style={{ fontSize: 13, color: "#6b7280", marginTop: 6 }} />
+      )}
+      {tasks.map((task) => (
+        <FlexWidget
+          key={task.id}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            marginTop: 6,
+            width: "match_parent",
+          }}
+        >
+          <TextWidget
+            text="○"
+            style={{ fontSize: 18, color: "#4a55b8", paddingRight: 8 }}
+            clickAction={CHECK_TASK_ACTION}
+            clickActionData={{ taskId: task.id }}
+          />
+          <FlexWidget
+            style={{ flexDirection: "column", flex: 1 }}
+            clickAction="OPEN_URI"
+            clickActionData={{ uri: `notespike://task/${task.id}` }}
+          >
+            <TextWidget text={task.title} maxLines={1} style={{ fontSize: 14, color: "#111827" }} />
+            {task.time !== "" && (
+              <TextWidget
+                text={task.time}
+                maxLines={1}
+                style={{ fontSize: 12, color: task.late ? "#d8574a" : "#4a55b8" }}
+              />
+            )}
+          </FlexWidget>
+        </FlexWidget>
+      ))}
+      {(snapshot?.tasksOpen ?? 0) > tasks.length && (
+        <TextWidget
+          text={labels.more.replace("{count}", String((snapshot?.tasksOpen ?? 0) - tasks.length))}
+          style={{ fontSize: 12, color: "#6b7280", marginTop: 2 }}
+        />
       )}
       {notes.map((n) => (
         <FlexWidget

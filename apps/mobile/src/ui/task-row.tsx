@@ -1,5 +1,7 @@
 /** One task in a list (P14): the tick, the title, and a line of time, reminder, repeat and source. */
+import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
+import { scheduleOnRN } from "react-native-worklets";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -11,6 +13,7 @@ import { useStore, useStoreQuery, useT } from "../store/provider";
 import { Icon } from "./icon";
 import { Check } from "./kit";
 import { usePalette } from "./theme";
+import { useToast } from "./toast";
 
 export function remindText(t: ReturnType<typeof useT>["t"], min: number): string {
   if (min === 0) return t("remindAtStart");
@@ -23,14 +26,20 @@ export function TaskRow({
   task,
   today,
   showDay,
+  select,
 }: {
   task: Task;
   today: string;
   showDay?: boolean;
+  /** Multi-select: a long press starts it; while it is on, a tap picks or drops the task. */
+  select?: { active: boolean; picked: boolean; toggle: () => void };
 }) {
   const p = usePalette();
   const store = useStore();
   const { t, lang } = useT();
+  const toast = useToast();
+  const steps = useStoreQuery((s) => s.subtasksOf(task.id));
+  const stepsDone = steps.filter((s) => s.doneDay !== null).length;
   const done = isDoneOn(task, today);
   const overdue = task.repeat === "none" && task.day !== null && task.day < today && !done;
   const noteTitle = useStoreQuery((s) => (task.noteId ? s.getNote(task.noteId)?.title : undefined));
@@ -57,14 +66,26 @@ export function TaskRow({
         duration: 160,
       });
     });
+  // A long press starts multi-select (a gesture of its own: the Pan above would swallow it).
+  const startSelect = () => {
+    if (select && !select.active) {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+      select.toggle();
+    }
+  };
+  const hold = Gesture.LongPress()
+    .minDuration(380)
+    .maxDistance(12)
+    .onStart(() => scheduleOnRN(startSelect));
   const source = noteTitle !== undefined ? noteTitle || t("untitled") : task.list;
 
   return (
-    <GestureDetector gesture={pan}>
+    <GestureDetector gesture={Gesture.Simultaneous(pan, hold)}>
       <View style={{ overflow: "hidden", backgroundColor: p.surface }}>
         <Pressable
           onPress={() => {
-            if (open.value < 0) open.value = withTiming(0, { duration: 160 });
+            if (select?.active) select.toggle();
+            else if (open.value < 0) open.value = withTiming(0, { duration: 160 });
             else router.push(`/task/${task.id}`);
           }}
           accessibilityRole="button"
@@ -72,10 +93,12 @@ export function TaskRow({
           style={styles.row}
         >
           <Check
-            done={done}
+            done={select?.active ? select.picked : done}
             tone={overdue ? "danger" : task.startMin !== null ? "accent" : undefined}
             label={task.title}
-            onPress={() => completeTask(store, task, !done, today)}
+            onPress={() =>
+              select?.active ? select.toggle() : completeTask(store, task, !done, today)
+            }
           />
           <View style={styles.main}>
             <Text
@@ -93,6 +116,7 @@ export function TaskRow({
             {(when !== "" ||
               task.remindMin !== null ||
               task.repeat !== "none" ||
+              steps.length > 0 ||
               source !== "") && (
               <View style={styles.meta}>
                 {when !== "" && (
@@ -115,6 +139,14 @@ export function TaskRow({
                   </View>
                 )}
                 {task.repeat !== "none" && <Icon name="repeat" size={11} color={p.textFaint} />}
+                {steps.length > 0 && (
+                  <View style={styles.inline}>
+                    <Icon name="check-square" size={11} color={p.textFaint} />
+                    <Text style={[styles.faint, { color: p.textFaint }]}>
+                      {stepsDone}/{steps.length}
+                    </Text>
+                  </View>
+                )}
                 {source !== "" && (
                   <View style={styles.inline}>
                     {noteTitle !== undefined && (
@@ -132,7 +164,18 @@ export function TaskRow({
         </Pressable>
         <Animated.View style={[styles.action, { backgroundColor: p.danger }, slide]}>
           <Pressable
-            onPress={() => store.deleteTask(task.id)}
+            onPress={() => {
+              const steps = store.subtasksOf(task.id);
+              store.deleteTask(task.id);
+              toast({
+                message: t("taskDeleted"),
+                actionLabel: t("undo"),
+                onAction: () => {
+                  store.restoreTask(task);
+                  for (const s of steps) store.restoreTask(s);
+                },
+              });
+            }}
             accessibilityRole="button"
             accessibilityLabel={t("deleteTask")}
             style={styles.actionPress}

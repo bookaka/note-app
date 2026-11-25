@@ -26,11 +26,21 @@ export interface WidgetItem {
   text: string;
 }
 
+/** A task of today on the widget (P14); `time` is already worded in the app's language. */
+export interface WidgetTask {
+  id: string;
+  title: string;
+  time: string;
+  late: boolean;
+}
+
 /** Texts the widget shows, in the app's language (widgets cannot read the app's catalogs). */
 export interface WidgetLabels {
   title: string;
   empty: string;
   more: string; // "{count} more"
+  /** The app's language, for wording the times of tasks again after a tap on the widget. */
+  lang?: "vi" | "en";
 }
 
 export interface WidgetSnapshot {
@@ -42,6 +52,10 @@ export interface WidgetSnapshot {
   /** True when the notes are the user's pins; false when the widget picked recent notes. */
   pinned: boolean;
   labels: WidgetLabels;
+  /** P14: today's open tasks, shown above the notes (absent in snapshots written before). */
+  tasks?: WidgetTask[];
+  /** All open tasks of today, when more than `tasks` shows. */
+  tasksOpen?: number;
 }
 
 /** The snapshot of a signed-out or empty device. */
@@ -153,9 +167,15 @@ export function buildSnapshot(
   now: number,
   labels: WidgetLabels,
   space: string,
+  taskPart: { list: WidgetTask[]; open: number; linked: string[] } = {
+    list: [],
+    open: 0,
+    linked: [],
+  },
 ): WidgetSnapshot {
   const notes: WidgetNote[] = [];
-  let budget = WIDGET_MAX_ITEMS;
+  const linked = new Set(taskPart.linked);
+  let budget = WIDGET_MAX_ITEMS - taskPart.list.length;
   for (const c of candidates) {
     if (notes.length >= WIDGET_MAX_NOTES) break;
     const doc = new Y.Doc();
@@ -167,7 +187,9 @@ export function buildSnapshot(
       }
     }
     const items = taskItems(doc).filter((i) => i.text !== "");
-    const open = items.filter((i) => !i.checked).map((i) => ({ key: i.key, text: i.text }));
+    const open = items
+      .filter((i) => !i.checked && !linked.has(`${c.id}:${i.key}`))
+      .map((i) => ({ key: i.key, text: i.text }));
     if (!c.pinned && open.length === 0) continue;
     const shown = open.slice(0, Math.max(0, budget));
     budget -= shown.length;
@@ -186,5 +208,7 @@ export function buildSnapshot(
     notes,
     pinned: candidates.some((c) => c.pinned),
     labels,
+    tasks: taskPart.list,
+    tasksOpen: taskPart.open,
   };
 }

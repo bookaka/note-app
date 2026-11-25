@@ -25,7 +25,14 @@ import { remindText } from "./task-row";
 import { usePalette } from "./theme";
 
 const REMIND = [null, 0, 5, 15, 60, 1440] as const;
-const REPEATS: Repeat[] = ["none", "daily", "weekly"];
+const REPEATS: Repeat[] = ["none", "daily", "weekdays", "weekly", "monthly"];
+const REPEAT_LABEL = {
+  none: "repeatNone",
+  daily: "repeatDaily",
+  weekdays: "repeatWeekdays",
+  weekly: "repeatWeekly",
+  monthly: "repeatMonthly",
+} as const;
 
 export function TimeFields({
   value,
@@ -180,30 +187,21 @@ export function TimeFields({
             onChange={(_e, d) => d && applyTime("end", minutesOf(d))}
           />
         )}
-        <Divider inset={14} />
-        <Pressable
-          onPress={() =>
-            onChange(setRepeat(value, REPEATS[(REPEATS.indexOf(value.repeat) + 1) % 3]!, today))
-          }
-          accessibilityRole="button"
-          style={styles.row}
-        >
-          <Text style={{ fontSize: 15, color: p.text }}>{t("repeatLabel")}</Text>
-          <Text
-            style={{
-              fontSize: 15,
-              color: value.repeat === "none" ? p.textFaint : p.accent,
-              fontWeight: "600",
-            }}
-          >
-            {value.repeat === "none"
-              ? t("repeatNone")
-              : value.repeat === "daily"
-                ? t("repeatDaily")
-                : t("repeatWeekly")}
-          </Text>
-        </Pressable>
       </Card>
+
+      <View style={{ gap: 8 }}>
+        <Text style={{ fontSize: 13, color: p.textMuted, paddingLeft: 4 }}>{t("repeatLabel")}</Text>
+        <View style={styles.chips}>
+          {REPEATS.map((r) => (
+            <Chip
+              key={r}
+              label={t(REPEAT_LABEL[r])}
+              selected={value.repeat === r}
+              onPress={() => onChange(setRepeat(value, r, today))}
+            />
+          ))}
+        </View>
+      </View>
 
       <View style={{ gap: 8, opacity: value.startMin !== null ? 1 : 0.4 }}>
         <Text style={{ fontSize: 13, color: p.textMuted, paddingLeft: 4 }}>

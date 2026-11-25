@@ -7,7 +7,7 @@
  * so "9:00 tomorrow" stays 9:00 on a phone that changes time zone.
  */
 
-export type Repeat = "none" | "daily" | "weekly";
+export type Repeat = "none" | "daily" | "weekdays" | "weekly" | "monthly";
 
 export interface Task {
   id: string;
@@ -31,6 +31,10 @@ export interface Task {
   /** The note and checklist item it came from (the item's stable Yjs id, "client:clock"). */
   noteId: string | null;
   itemKey: string | null;
+  /** The task this is a step of (one level only); steps have no day, time or repeat of their own. */
+  parentId: string | null;
+  /** The place the person gave it among tasks that have no time of day; null = not placed. */
+  order: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -46,6 +50,8 @@ export interface TaskInput {
   priority?: boolean;
   noteId?: string | null;
   itemKey?: string | null;
+  parentId?: string | null;
+  order?: number | null;
 }
 
 export const MAX_TITLE = 300;

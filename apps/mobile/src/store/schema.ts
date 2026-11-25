@@ -9,7 +9,7 @@
  */
 import type { Db } from "./db";
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 12;
 
 const V1 = `
 CREATE TABLE folders (
@@ -276,6 +276,44 @@ DROP TABLE item_outbox;
 ALTER TABLE item_outbox_v9 RENAME TO item_outbox;
 `;
 
+/**
+ * P14: tasks may repeat on weekdays and monthly. SQLite cannot change a CHECK, so the table is
+ * rebuilt (rows are kept).
+ */
+const V12 = `
+ALTER TABLE tasks ADD COLUMN sort_order INTEGER;
+`;
+
+const V11 = `
+ALTER TABLE tasks ADD COLUMN parent_id TEXT;
+CREATE INDEX tasks_parent ON tasks (parent_id);
+`;
+
+const V10 = `
+CREATE TABLE tasks_v10 (
+  id TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  title TEXT NOT NULL,
+  day TEXT,
+  start_min INTEGER,
+  end_min INTEGER,
+  remind_min INTEGER,
+  repeat TEXT NOT NULL DEFAULT 'none' CHECK (repeat IN ('none', 'daily', 'weekdays', 'weekly', 'monthly')),
+  list TEXT NOT NULL DEFAULT '',
+  priority INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1)),
+  done_day TEXT,
+  note_id TEXT,
+  item_key TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+INSERT INTO tasks_v10 SELECT id, space, title, day, start_min, end_min, remind_min, repeat, list, priority, done_day, note_id, item_key, created_at, updated_at FROM tasks;
+DROP TABLE tasks;
+ALTER TABLE tasks_v10 RENAME TO tasks;
+CREATE INDEX tasks_space_day ON tasks (space, day);
+CREATE INDEX tasks_item ON tasks (note_id, item_key);
+`;
+
 const SEARCH_FTS = `CREATE VIRTUAL TABLE search USING fts5 (note_id UNINDEXED, title, body, tags, tokenize = 'unicode61')`;
 export const SEARCH_PLAIN = `CREATE TABLE search (note_id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, tags TEXT NOT NULL)`;
 
@@ -346,6 +384,24 @@ export function migrateTo(db: Db, target: number): { fts: boolean } {
     db.tx(() => {
       db.exec(V9);
       db.exec("PRAGMA user_version = 9");
+    });
+  }
+  if (version < 10 && target >= 10) {
+    db.tx(() => {
+      db.exec(V10);
+      db.exec("PRAGMA user_version = 10");
+    });
+  }
+  if (version < 11 && target >= 11) {
+    db.tx(() => {
+      db.exec(V11);
+      db.exec("PRAGMA user_version = 11");
+    });
+  }
+  if (version < 12 && target >= 12) {
+    db.tx(() => {
+      db.exec(V12);
+      db.exec("PRAGMA user_version = 12");
     });
   }
   const search = db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'search'");

@@ -8,6 +8,7 @@ import { LocalStore } from "./store";
 import { openNodeDb } from "./store/node-db";
 import { applyWidgetCheck, parseQueuedChecks } from "./widget-actions";
 import { buildSnapshot, taskItems, WIDGET_MAX_ITEMS } from "./widget-data";
+import { widgetTasks } from "./widget-tasks";
 
 const schema = getSchema(baseExtensions);
 
@@ -160,5 +161,49 @@ describe("checking to-dos from the widget (P12)", () => {
     ]);
     expect(parseQueuedChecks("not json")).toEqual([]);
     expect(parseQueuedChecks(null)).toEqual([]);
+  });
+
+  it("shows today's open tasks first and hides the note items that became tasks", () => {
+    const now = Date.UTC(2026, 10, 25, 3);
+    const store = new LocalStore(openNodeDb(), { now: () => now });
+    const note = store.createNote({ title: "Chợ" });
+    store.appendBody(
+      note.id,
+      body([
+        ["sữa", false],
+        ["trứng", false],
+      ]),
+      "",
+    );
+    const doc = docOf(store.loadBody(note.id)[0]!);
+    const sua = taskItems(doc)[0]!;
+    const today = "2026-11-25";
+    store.createTask({
+      title: "sữa",
+      day: today,
+      startMin: 600,
+      noteId: note.id,
+      itemKey: sua.key,
+    });
+    store.createTask({ title: "Gọi khách", day: today, startMin: 540 });
+    store.createTask({ title: "Xong rồi", day: today });
+    const done = store.listTasks().find((t) => t.title === "Xong rồi")!;
+    store.setTaskDone(done.id, true, today);
+    store.createTask({ title: "Mai", day: "2026-11-26" });
+
+    const part = widgetTasks(store, now, "vi");
+    expect(part.list.map((t) => t.title)).toEqual(["Gọi khách", "sữa"]);
+    expect(part.open).toBe(2);
+    const snap = buildSnapshot(
+      store.widgetNotes(),
+      (id) => store.loadBody(id),
+      now,
+      { title: "", empty: "", more: "" },
+      store.space,
+      part,
+    );
+    expect(snap.tasks).toHaveLength(2);
+    // "sữa" is a task now; only "trứng" stays in the note section.
+    expect(snap.notes[0]!.open.map((i) => i.text)).toEqual(["trứng"]);
   });
 });

@@ -6,17 +6,27 @@
  */
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
-import { expoScheduler, noteOfResponse } from "./expo-reminders";
+import {
+  ACTION_DONE,
+  ACTION_SNOOZE,
+  expoScheduler,
+  noteOfResponse,
+  registerTaskActions,
+  SNOOZE_MINUTES,
+  snoozeTask,
+  taskOfResponse,
+} from "./expo-reminders";
 import { systemRecognizer } from "./expo-ocr";
 import { runOcr } from "./ocr";
 import { reconcileReminders } from "./reminders";
-import { toDay } from "./tasks/dates";
-import { effectiveTasks } from "./tasks/link";
-import { taskReminders } from "./tasks/reminders";
+import { rangeLabel, toDay } from "./tasks/dates";
+import { completeTask, effectiveTasks } from "./tasks/link";
+import { morningSummaries, taskReminders } from "./tasks/reminders";
 import { useStore, useT } from "./store/provider";
 import { buildSnapshot } from "./widget-data";
+import { widgetTasks } from "./widget-tasks";
 import { applyWidgetCheck } from "./widget-actions";
 import { publishSnapshot, takeQueuedChecks } from "./widgets/publish";
 
@@ -46,6 +56,9 @@ export function DeviceExtras() {
           [
             ...store.activeReminders(),
             ...taskReminders(tasks, now, lang, (time) => t("taskStartsAt", { time })),
+            ...(store.getSetting("morningSummary") === "off"
+              ? []
+              : morningSummaries(tasks, now, (n) => t("summaryTitle", { n }))),
           ],
           expoScheduler,
           { untitled: t("untitled"), body: t("reminderBody") },
@@ -58,8 +71,10 @@ export function DeviceExtras() {
             title: t("widgetTitle"),
             empty: t("widgetEmpty"),
             more: t("widgetMore"),
+            lang,
           },
           store.space,
+          widgetTasks(store, Date.now(), lang),
         );
         await publishSnapshot(snapshot).catch((e: unknown) =>
           console.warn(`widget: ${e instanceof Error ? e.name : ""}`),
@@ -95,10 +110,43 @@ export function DeviceExtras() {
 
   // A tapped reminder opens its note (also when the tap started the app).
   const last = Notifications.useLastNotificationResponse();
+  const handled = useRef<typeof last>(null);
   useEffect(() => {
     const noteId = noteOfResponse(last);
+    const task = taskOfResponse(last);
+    const key = task?.key ?? null;
+    if (last && handled.current === last) return; // language changes re-run this; a tap runs once
+    handled.current = last ?? null;
+    // A notification button runs once: the last response stays around until the next one.
+    if (task && key !== store.getSetting("lastNotifAction")) {
+      const found = store.getTask(task.taskId);
+      if (task.action === ACTION_DONE || task.action === ACTION_SNOOZE) {
+        store.setSetting("lastNotifAction", key ?? "");
+        if (found && task.action === ACTION_DONE) {
+          completeTask(store, found, true, toDay(new Date()));
+        } else if (found) {
+          void snoozeTask({
+            taskId: found.id,
+            title: found.title,
+            body: t("taskStartsAt", { time: rangeLabel(found, lang) }),
+            minutes: SNOOZE_MINUTES,
+          });
+        }
+        return;
+      }
+      // A plain tap: open the note, or else the task itself.
+      store.setSetting("lastNotifAction", key ?? "");
+      if (found && !noteId) {
+        router.push(`/task/${found.id}`);
+        return;
+      }
+    }
     if (noteId && store.getNote(noteId)) router.push(`/note/${noteId}`);
-  }, [last, store]);
+  }, [last, store, t, lang]);
+
+  useEffect(() => {
+    void registerTaskActions({ done: t("actionDone"), snooze: t("actionSnooze") });
+  }, [t]);
 
   return null;
 }

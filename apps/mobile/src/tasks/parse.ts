@@ -153,6 +153,33 @@ export function parseQuickAdd(input: string, today: string): Parsed {
     );
   }
 
+  if (out.repeat === "none") {
+    take(
+      new RegExp(
+        `${L}(?:c[aá]c\\s+ng[aà]y\\s+trong\\s+tu[aầ]n|ng[aà]y\\s+th[uư][oờ]ng|m[oỗ]i\\s+ng[aà]y\\s+l[aà]m\\s+vi[eệ]c|every\\s+weekday|weekdays)${R}`,
+        "iu",
+      ),
+      "repeat",
+      () => {
+        out.repeat = "weekdays";
+        return true;
+      },
+    );
+  }
+  if (out.repeat === "none") {
+    take(
+      new RegExp(
+        `${L}(?:m[oỗ]i\\s+th[aá]ng|h[aằà]ng\\s+th[aá]ng|every\\s+month|monthly)${R}`,
+        "iu",
+      ),
+      "repeat",
+      () => {
+        out.repeat = "monthly";
+        return true;
+      },
+    );
+  }
+
   // 2. The day.
   const setDay = (d: string) => {
     if (out.day === null) out.day = d;

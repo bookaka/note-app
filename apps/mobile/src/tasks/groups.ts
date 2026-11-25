@@ -19,8 +19,10 @@ export function partOfDay(startMin: number): "morning" | "afternoon" | "evening"
   return "evening";
 }
 
+// Time first; among tasks without a time, the order the person gave them; then flagged ones.
 const byTime = (a: Task, b: Task) =>
   (a.startMin ?? 24 * 60) - (b.startMin ?? 24 * 60) ||
+  (a.order ?? Infinity) - (b.order ?? Infinity) ||
   Number(b.priority) - Number(a.priority) ||
   a.createdAt - b.createdAt;
 

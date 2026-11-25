@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reconcileReminders, type Scheduled, type Scheduler } from "../reminders";
 import type { Task } from "./model";
-import { taskReminders } from "./reminders";
+import { morningSummaries, taskReminders } from "./reminders";
 
 const base: Task = {
   id: "t1",
@@ -16,6 +16,8 @@ const base: Task = {
   doneDay: null,
   noteId: null,
   itemKey: null,
+  parentId: null,
+  order: null,
   createdAt: 1,
   updatedAt: 5,
 };
@@ -92,5 +94,49 @@ describe("task reminders (P14)", () => {
       texts,
     );
     expect(scheduled).toHaveLength(0);
+  });
+
+  it("schedules the next occurrences of weekday and monthly tasks one by one", () => {
+    const weekdays = { ...base, day: "2026-11-02", repeat: "weekdays" as const };
+    const w = taskReminders([weekdays], NOW, "en", body);
+    expect(w).toHaveLength(8);
+    expect(w.every((r) => r.repeat === "none")).toBe(true);
+    // 25 Nov 2026 is a Wednesday: the days that follow skip the weekend.
+    const days = w.map((r) => new Date(r.at).getDay());
+    expect(days.every((d) => d >= 1 && d <= 5)).toBe(true);
+    const monthly = { ...base, day: "2026-10-31", repeat: "monthly" as const };
+    const m = taskReminders([monthly], NOW, "en", body);
+    expect(m.length).toBeGreaterThan(0);
+    expect(m.every((r) => new Date(r.at).getDate() === 31)).toBe(true);
+  });
+});
+
+describe("morning summary", () => {
+  const now = new Date(2026, 10, 25, 9, 0).getTime(); // after today's 8:00
+  const t = (n: number) => `${n} to do`;
+  const mk = (o: Partial<Task>): Task => ({
+    ...base,
+    startMin: null,
+    endMin: null,
+    remindMin: null,
+    ...o,
+  });
+  it("announces each coming day that has open tasks, with the first titles", () => {
+    const tasks = [
+      mk({ id: "a", title: "Họp", day: "2026-11-26", startMin: 600 }),
+      mk({ id: "b", title: "Gọi", day: "2026-11-26" }),
+      mk({ id: "c", title: "Xong", day: "2026-11-26", doneDay: "2026-11-26" }),
+      mk({ id: "d", title: "Hôm nay", day: "2026-11-25" }),
+    ];
+    const out = morningSummaries(tasks, now, t);
+    // today's 8:00 has passed; tomorrow has two open tasks
+    expect(out.map((e) => [e.id, e.title, e.body])).toEqual([
+      ["summary:2026-11-26:2", "2 to do", "Họp · Gọi"],
+    ]);
+    expect(new Date(out[0]!.at).getHours()).toBe(8);
+  });
+  it("skips steps and empty days", () => {
+    const tasks = [mk({ id: "s", title: "bước", day: null, parentId: "a" })];
+    expect(morningSummaries(tasks, now, t)).toEqual([]);
   });
 });

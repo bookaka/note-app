@@ -16,8 +16,10 @@ import { useClock } from "../../src/tasks/use-tasks";
 import { Icon } from "../../src/ui/icon";
 import { Card, Chip } from "../../src/ui/kit";
 import { Sheet } from "../../src/ui/sheet";
+import { Subtasks } from "../../src/ui/subtasks";
 import { TimeFields } from "../../src/ui/time-fields";
 import { usePalette } from "../../src/ui/theme";
+import { useToast } from "../../src/ui/toast";
 
 export default function TaskSheet() {
   const { id, noteId, key, text } = useLocalSearchParams<{
@@ -30,6 +32,7 @@ export default function TaskSheet() {
   const p = usePalette();
   const { t } = useT();
   const store = useStore();
+  const toast = useToast();
   const { today } = useClock();
   const existing = useStoreQuery((s) => (isNew ? undefined : s.getTask(id)));
   const lists = useStoreQuery((s) => [
@@ -118,7 +121,18 @@ export default function TaskSheet() {
         style: "destructive",
         onPress: () => {
           gone.current = true;
-          if (existing) store.deleteTask(existing.id);
+          if (existing) {
+            const steps = store.subtasksOf(existing.id);
+            store.deleteTask(existing.id);
+            toast({
+              message: t("taskDeleted"),
+              actionLabel: t("undo"),
+              onAction: () => {
+                store.restoreTask(existing);
+                for (const s of steps) store.restoreTask(s);
+              },
+            });
+          }
           router.back();
         },
       },
@@ -189,6 +203,8 @@ export default function TaskSheet() {
           </View>
         )}
       </View>
+
+      {!isNew && existing && <Subtasks parentId={existing.id} today={today} />}
 
       {linkedNote !== null && noteTitle !== undefined && (
         <Card>

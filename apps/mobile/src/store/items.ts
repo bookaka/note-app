@@ -66,6 +66,8 @@ function dataOf(ctx: StoreContext, kind: ItemKind, id: string): Record<string, u
       done_day: string | null;
       note_id: string | null;
       item_key: string | null;
+      parent_id: string | null;
+      sort_order: number | null;
       created_at: number;
     }>("SELECT * FROM tasks WHERE id = ? AND space = ?", id, ctx.space);
     return r
@@ -81,6 +83,8 @@ function dataOf(ctx: StoreContext, kind: ItemKind, id: string): Record<string, u
           done_day: r.done_day,
           note_id: r.note_id,
           item_key: r.item_key,
+          parent: r.parent_id,
+          order: r.sort_order,
           created_at: r.created_at,
         }
       : null;
@@ -165,8 +169,8 @@ export function applyRemoteItems(ctx: StoreContext, items: RemoteItem[]): number
         if (task) {
           ctx.db.run(
             `INSERT INTO tasks (id, space, title, day, start_min, end_min, remind_min, repeat, list,
-                                priority, done_day, note_id, item_key, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                priority, done_day, note_id, item_key, parent_id, sort_order, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             it.id,
             ctx.space,
             task.title,
@@ -180,6 +184,8 @@ export function applyRemoteItems(ctx: StoreContext, items: RemoteItem[]): number
             task.done_day,
             task.note_id,
             task.item_key,
+            task.parent,
+            task.order,
             task.created_at,
             ctx.now(),
           );
@@ -223,6 +229,8 @@ interface RemoteTask {
   done_day: string | null;
   note_id: string | null;
   item_key: string | null;
+  parent: string | null;
+  order: number | null;
   created_at: number;
 }
 
@@ -234,7 +242,14 @@ function readRemoteTask(d: Record<string, unknown>): RemoteTask | null {
   const repeat = d.repeat;
   const created = int(d.created_at);
   if (title === null || created === null) return null;
-  if (repeat !== "none" && repeat !== "daily" && repeat !== "weekly") return null;
+  if (
+    repeat !== "none" &&
+    repeat !== "daily" &&
+    repeat !== "weekdays" &&
+    repeat !== "weekly" &&
+    repeat !== "monthly"
+  )
+    return null;
   const t: RemoteTask = {
     title,
     day: str(d.day),
@@ -247,6 +262,8 @@ function readRemoteTask(d: Record<string, unknown>): RemoteTask | null {
     done_day: str(d.done_day),
     note_id: str(d.note_id),
     item_key: str(d.item_key),
+    parent: str(d.parent),
+    order: int(d.order),
     created_at: created,
   };
   const ok = validTask({

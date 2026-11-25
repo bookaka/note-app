@@ -59,6 +59,65 @@ function trigger(
   return { type: Notifications.SchedulableTriggerInputTypes.DATE, date: d, channelId };
 }
 
+const TASK_CATEGORY = "task";
+export const ACTION_DONE = "done";
+export const ACTION_SNOOZE = "snooze";
+export const SNOOZE_MINUTES = 10;
+
+/** The buttons of a task's reminder: Done, and Snooze for ten minutes (P14). */
+export async function registerTaskActions(labels: { done: string; snooze: string }): Promise<void> {
+  await Notifications.setNotificationCategoryAsync(TASK_CATEGORY, [
+    { identifier: ACTION_DONE, buttonTitle: labels.done, options: { opensAppToForeground: false } },
+    {
+      identifier: ACTION_SNOOZE,
+      buttonTitle: labels.snooze,
+      options: { opensAppToForeground: false },
+    },
+  ]);
+}
+
+/** Snoozes a task: the same notification again in a few minutes (not tied to a reminder row). */
+export async function snoozeTask(o: {
+  taskId: string;
+  title: string;
+  body: string;
+  minutes: number;
+}): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: o.title,
+      body: o.body,
+      data: { taskId: o.taskId, noteId: "" },
+      categoryIdentifier: TASK_CATEGORY,
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: o.minutes * 60,
+      channelId: Platform.OS === "android" ? CHANNEL : undefined,
+    },
+  });
+}
+
+/** What a tapped notification is for: a task (and the button used, if any). */
+export function taskOfResponse(
+  r: Notifications.NotificationResponse | null | undefined,
+): { taskId: string; action: string; key: string } | null {
+  const data = r?.notification.request.content.data;
+  if (!r || !data) return null;
+  const reminderId = data.reminderId;
+  const fromReminder =
+    typeof reminderId === "string" && reminderId.startsWith("task:")
+      ? reminderId.split(":")[1]
+      : null;
+  const taskId = typeof data.taskId === "string" ? data.taskId : fromReminder;
+  if (!taskId) return null;
+  return {
+    taskId,
+    action: r.actionIdentifier,
+    key: `${r.notification.request.identifier}:${r.actionIdentifier}`,
+  };
+}
+
 export const expoScheduler: Scheduler = {
   schedule: (o) =>
     Notifications.scheduleNotificationAsync({
@@ -66,6 +125,7 @@ export const expoScheduler: Scheduler = {
         title: o.title,
         body: o.body,
         data: { reminderId: o.reminderId, noteId: o.noteId },
+        categoryIdentifier: o.reminderId.startsWith("task:") ? TASK_CATEGORY : undefined,
       },
       trigger: trigger(o.at, o.repeat),
     }),

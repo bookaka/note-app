@@ -93,6 +93,8 @@ type taskData struct {
 	DoneDay   *string `json:"done_day"`
 	NoteID    *string `json:"note_id"`
 	ItemKey   *string `json:"item_key"`
+	Parent    *string `json:"parent"`
+	Order     *int    `json:"order"`
 	CreatedAt int64   `json:"created_at"`
 }
 
@@ -115,7 +117,7 @@ func (d taskData) check() bool {
 	if title == "" || utf8.RuneCountInString(title) > 300 || utf8.RuneCountInString(d.List) > 60 || d.CreatedAt <= 0 {
 		return false
 	}
-	if d.Repeat != "none" && d.Repeat != "daily" && d.Repeat != "weekly" {
+	if d.Repeat != "none" && d.Repeat != "daily" && d.Repeat != "weekdays" && d.Repeat != "weekly" && d.Repeat != "monthly" {
 		return false
 	}
 	if !validDay(d.Day) || !validDay(d.DoneDay) || !minuteOK(d.Start) || !minuteOK(d.End) {
@@ -137,6 +139,14 @@ func (d taskData) check() bool {
 		return false
 	}
 	if d.ItemKey != nil && !itemKeyShape.MatchString(*d.ItemKey) {
+		return false
+	}
+	if d.Order != nil && (*d.Order < 0 || *d.Order > 1000000) {
+		return false
+	}
+	// A step of another task: its parent is a task id, and it carries no schedule of its own.
+	if d.Parent != nil && (!uuidShape.MatchString(strings.ToLower(*d.Parent)) || d.Day != nil || d.Start != nil ||
+		d.End != nil || d.Remind != nil || d.Repeat != "none" || d.NoteID != nil) {
 		return false
 	}
 	return true

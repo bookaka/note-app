@@ -37,6 +37,7 @@ export default function SettingsSheet() {
     router.back();
     router.push(href);
   };
+  const summaryOn = useStoreQuery((s) => s.getSetting("morningSummary")) !== "off";
   const nextRemind = () => {
     const next = REMIND_CYCLE[(REMIND_CYCLE.indexOf(remind) + 1) % REMIND_CYCLE.length] ?? null;
     store.setSetting("defaultRemind", next === null ? "none" : String(next));
@@ -117,6 +118,13 @@ export default function SettingsSheet() {
           t("defaultRemind"),
           nextRemind,
           remind === null ? t("remindNone") : remindText(t, remind),
+        )}
+        <Divider inset={14} />
+        {link(
+          "sun",
+          t("morningSummary"),
+          () => store.setSetting("morningSummary", summaryOn ? "off" : "on"),
+          summaryOn ? t("on") : t("off"),
         )}
         <Divider inset={14} />
         {link("users", t("teams"), () => go("/teams"))}

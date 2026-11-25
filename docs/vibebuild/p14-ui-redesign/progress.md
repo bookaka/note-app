@@ -25,9 +25,9 @@ Status: built on the Android emulator (iOS glass path written, not built). Not c
   gradient) and the SVG stops carry alpha as `stopOpacity` (Android ignores alpha in a color).
 
 ## Local tooling notes
-- Metro's file watcher does not push changes on this Windows machine. After editing, restart Metro
-  (`node ../../node_modules/expo/bin/cli start --dev-client --port 8081 --clear` with `CI=1`) and
-  relaunch the app; otherwise the emulator keeps running an old bundle and old crashes look new.
+- Metro's file watcher looked dead because Metro was started with `CI=1`, which makes Expo turn
+  watching off. Start it without `CI` (`EXPO_NO_TELEMETRY=1 node ../../node_modules/expo/bin/cli start
+  --dev-client --port 8081`) and edits reload with a double `r` (checked on the emulator).
 - A crash of the form "RenderThread SIGSEGV, prepareTreeImpl" repeated hundreds of times came from
   the old Android blur code, not from navigation.
 

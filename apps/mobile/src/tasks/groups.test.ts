@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { counts, nextToday, noDateGroups, progress, todayGroups, upcomingGroups } from "./groups";
-import { isDoneOn, isOnDay, rangeLabel, timeLabel, weekStart } from "./dates";
+import { addMonths, isDoneOn, isOnDay, monthGrid, rangeLabel, timeLabel, weekStart } from "./dates";
 import { validTask, type Task } from "./model";
 
 const TODAY = "2026-11-25";
@@ -18,6 +18,8 @@ const task = (o: Partial<Task>): Task => ({
   doneDay: null,
   noteId: null,
   itemKey: null,
+  parentId: null,
+  order: null,
   createdAt: n,
   updatedAt: n,
   ...o,
@@ -69,6 +71,17 @@ describe("grouping tasks (P14)", () => {
     expect(isOnDay(weekly, "2026-11-26")).toBe(false);
     expect(isOnDay(weekly, "2026-11-11")).toBe(false); // before it started
     expect(todayGroups([daily], TODAY)[0]!.key).toBe("morning");
+  });
+
+  it("reaches weekdays only, and the same day of every month", () => {
+    const weekdays = task({ day: "2026-11-02", repeat: "weekdays" });
+    expect(isOnDay(weekdays, "2026-11-25")).toBe(true); // a Wednesday
+    expect(isOnDay(weekdays, "2026-11-28")).toBe(false); // a Saturday
+    expect(isOnDay(weekdays, "2026-10-30")).toBe(false); // before it started
+    const monthly = task({ day: "2026-10-25", repeat: "monthly" });
+    expect(isOnDay(monthly, "2026-11-25")).toBe(true);
+    expect(isOnDay(monthly, "2026-11-24")).toBe(false);
+    expect(isOnDay(monthly, "2026-09-25")).toBe(false);
   });
 
   it("lists upcoming tasks by day and no-date tasks open first", () => {
@@ -124,5 +137,33 @@ describe("grouping tasks (P14)", () => {
     expect(
       validTask({ title: "a", day: null, startMin: null, endMin: null, remindMin: null, list: "" }),
     ).toBe(true);
+  });
+});
+
+describe("month calendar", () => {
+  it("moves by months and keeps to the end of a short month", () => {
+    expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
+    expect(addMonths("2026-03-15", -3)).toBe("2025-12-15");
+    expect(addMonths("2026-11-25", 2)).toBe("2027-01-25");
+  });
+  it("lays the month out in Monday-first weeks", () => {
+    const g = monthGrid("2026-11-25");
+    expect(g[0]![0]).toBe("2026-10-26"); // 1 Nov 2026 is a Sunday
+    expect(g.at(-1)![0]).toBe("2026-11-30"); // the last row starts on the 30th
+    expect(g.every((w) => w.length === 7)).toBe(true);
+    expect(g).toHaveLength(6);
+    expect(monthGrid("2026-02-10")).toHaveLength(5);
+  });
+});
+
+describe("manual order", () => {
+  it("puts tasks without a time in the order the person gave, after those with a time", () => {
+    const t1 = task({ id: "x1", order: 2 });
+    const t2 = task({ id: "x2", order: 0 });
+    const t3 = task({ id: "x3", order: 1 });
+    const timed = task({ id: "x4", startMin: 9 * 60 });
+    const [any, morning] = [todayGroups([t1, t2, t3], TODAY)[0]!, todayGroups([timed], TODAY)[0]!];
+    expect(any.tasks.map((x) => x.id)).toEqual(["x2", "x3", "x1"]);
+    expect(morning.key).toBe("morning");
   });
 });

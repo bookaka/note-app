@@ -24,7 +24,7 @@ import { migrate } from "./schema";
 import { search } from "./search";
 import * as spaces from "./spaces";
 import { listTrash, purgeExpired } from "./trash";
-import type { TaskInput } from "../tasks/model";
+import type { Task, TaskInput } from "../tasks/model";
 
 export type { Folder, FolderNode } from "./folders";
 export type { Note, NoteRow, Place } from "./notes";
@@ -39,7 +39,14 @@ export { FolderCycleError, FolderInTrashError, FolderNotFoundError } from "./fol
 export { NoteNotFoundError } from "./notes";
 export { InvalidNameError, InvalidTagError, InvalidTitleError } from "./text";
 
-export type SettingKey = "language" | "serverUrl" | "voiceConsent" | "theme" | "defaultRemind";
+export type SettingKey =
+  | "language"
+  | "serverUrl"
+  | "voiceConsent"
+  | "theme"
+  | "defaultRemind"
+  | "morningSummary"
+  | "lastNotifAction";
 export { InvalidTaskError } from "./tasks";
 export type { Task, TaskInput } from "../tasks/model";
 export type ThemeSetting = "system" | "light" | "dark";
@@ -239,6 +246,7 @@ export class LocalStore {
   // Tasks (P14).
   listTasks = () => taskStore.listTasks(this.ctx);
   getTask = (id: string) => taskStore.getTask(this.ctx, id);
+  subtasksOf = (parentId: string) => taskStore.subtasksOf(this.ctx, parentId);
   taskForItem = (noteId: string, itemKey: string) =>
     taskStore.taskForItem(this.ctx, noteId, itemKey);
   tasksOfNote = (noteId: string) => taskStore.tasksOfNote(this.ctx, noteId);
@@ -248,6 +256,8 @@ export class LocalStore {
   setTaskDone = (id: string, done: boolean, today: string) =>
     this.write(() => taskStore.setTaskDone(this.ctx, id, done, today));
   deleteTask = (id: string) => this.write(() => taskStore.deleteTask(this.ctx, id));
+  reorderTasks = (ids: string[]) => this.write(() => taskStore.reorderTasks(this.ctx, ids));
+  restoreTask = (t: Task) => this.write(() => taskStore.restoreTask(this.ctx, t));
 
   // On-device text recognition of images, for search (P12).
   pendingOcr = (limit: number) => attachments.pendingOcr(this.ctx, limit);

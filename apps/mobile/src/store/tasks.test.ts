@@ -40,6 +40,74 @@ describe("tasks in the local store (P14)", () => {
     expect(s.queuedItems(10).map((i) => [i.kind, i.data])).toEqual([["task", null]]);
   });
 
+  it("brings a deleted task back under the same id (undo)", () => {
+    const s = device();
+    const t = s.createTask({
+      title: "Nộp báo cáo",
+      day: "2026-11-26",
+      startMin: 540,
+      remindMin: 5,
+    });
+    s.deleteTask(t.id);
+    expect(s.listTasks()).toEqual([]);
+    s.restoreTask(t);
+    expect(s.getTask(t.id)).toMatchObject({ title: "Nộp báo cáo", startMin: 540, remindMin: 5 });
+    // What goes out is the task again, not the removal.
+    expect(s.queuedItems(10).map((i) => [i.kind, i.id, i.data !== null])).toEqual([
+      ["task", t.id, true],
+    ]);
+  });
+
+  it("keeps steps under a task, drops their schedule and deletes them with it", () => {
+    const s = device();
+    const parent = s.createTask({ title: "Chuyến đi", day: "2026-11-26", startMin: 540 });
+    const step = s.createTask({
+      title: "Đặt vé",
+      parentId: parent.id,
+      day: "2026-11-27",
+      startMin: 600,
+      remindMin: 5,
+      repeat: "daily",
+    });
+    expect(step).toMatchObject({ parentId: parent.id, day: null, startMin: null, repeat: "none" });
+    // steps are not part of the lists of tasks
+    expect(s.listTasks().map((t) => t.id)).toEqual([parent.id]);
+    expect(s.subtasksOf(parent.id).map((t) => t.title)).toEqual(["Đặt vé"]);
+    // one level only, and the parent must exist
+    expect(() => s.createTask({ title: "x", parentId: step.id })).toThrow(InvalidTaskError);
+    expect(() => s.createTask({ title: "x", parentId: "nope" })).toThrow(InvalidTaskError);
+    // what goes to the server names the parent
+    expect(s.queuedItems(10).find((i) => i.id === step.id)?.data).toMatchObject({
+      parent: parent.id,
+      day: null,
+    });
+
+    s.deleteTask(parent.id);
+    expect(s.subtasksOf(parent.id)).toEqual([]);
+    s.restoreTask(parent);
+    s.restoreTask(step);
+    expect(s.subtasksOf(parent.id)).toHaveLength(1);
+  });
+
+  it("keeps the order the person gave to tasks without a time", () => {
+    const s = device();
+    const a = s.createTask({ title: "a", day: "2026-11-25" });
+    const b = s.createTask({ title: "b", day: "2026-11-25" });
+    const c = s.createTask({ title: "c", day: "2026-11-25" });
+    s.reorderTasks([c.id, a.id, b.id]);
+    expect(
+      s
+        .listTasks()
+        .map((t) => [t.title, t.order] as const)
+        .sort((x, y) => x[0].localeCompare(y[0])),
+    ).toEqual([
+      ["a", 1],
+      ["b", 2],
+      ["c", 0],
+    ]);
+    expect(s.queuedItems(10).find((i) => i.id === c.id)?.data).toMatchObject({ order: 0 });
+  });
+
   it("refuses a task the server would refuse", () => {
     const s = device();
     expect(() => s.createTask({ title: "" })).toThrow(InvalidTaskError);

@@ -7,13 +7,21 @@ import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "../../src/store/provider";
-import { addDays, isDoneOn, isOnDay, weekStart } from "../../src/tasks/dates";
+import { addDays, addMonths, isDoneOn, isOnDay, monthGrid, weekStart } from "../../src/tasks/dates";
 import { longDate, monthName, weekdayShort } from "../../src/tasks/format";
 import { todayGroups } from "../../src/tasks/groups";
 import type { Task } from "../../src/tasks/model";
 import { useTasks } from "../../src/tasks/use-tasks";
 import { Icon } from "../../src/ui/icon";
-import { Card, Divider, GlassButton, Screen, SectionLabel, Title } from "../../src/ui/kit";
+import {
+  Card,
+  Divider,
+  GlassButton,
+  Screen,
+  Segmented,
+  SectionLabel,
+  Title,
+} from "../../src/ui/kit";
 import { BAR_SPACE } from "../../src/ui/tab-bar";
 import { TaskRow } from "../../src/ui/task-row";
 import { Text } from "../../src/ui/text";
@@ -35,8 +43,18 @@ export default function CalendarScreen() {
   const insets = useSafeAreaInsets();
   const { tasks, today } = useTasks();
   const [selected, setSelected] = useState(today);
+  const [mode, setMode] = useState<"week" | "month">("week");
   const start = weekStart(selected);
-  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(start, i)), [start]);
+  const weeks = useMemo(
+    () =>
+      mode === "week"
+        ? [Array.from({ length: 7 }, (_, i) => addDays(start, i))]
+        : monthGrid(selected),
+    [mode, start, selected],
+  );
+  const step = mode === "week" ? 7 : 0;
+  const move = (dir: 1 | -1) =>
+    setSelected(mode === "week" ? addDays(selected, dir * step) : addMonths(selected, dir));
   const dayTasks = tasksOn(tasks, selected, today);
   const open = dayTasks.filter((x) => !isDoneOn(x, selected));
 
@@ -61,61 +79,87 @@ export default function CalendarScreen() {
           <View style={{ flexDirection: "row", gap: 8 }}>
             <GlassButton
               icon="chevron-left"
-              label={t("previousWeek")}
-              onPress={() => setSelected(addDays(selected, -7))}
+              label={mode === "week" ? t("previousWeek") : t("previousMonth")}
+              onPress={() => move(-1)}
             />
             <GlassButton
               icon="chevron-right"
-              label={t("nextWeek")}
-              onPress={() => setSelected(addDays(selected, 7))}
+              label={mode === "week" ? t("nextWeek") : t("nextMonth")}
+              onPress={() => move(1)}
             />
           </View>
         </View>
 
+        <Segmented
+          label={t("calendarView")}
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "week", label: t("viewWeek") },
+            { value: "month", label: t("viewMonth") },
+          ]}
+        />
+
         <Card style={{ paddingVertical: 10, paddingHorizontal: 6 }}>
-          <View style={{ flexDirection: "row" }}>
-            {days.map((d) => {
-              const on = d === selected;
-              const isToday = d === today;
-              const has = tasks.some((x) => isOnDay(x, d) && !isDoneOn(x, d));
-              return (
-                <Pressable
-                  key={d}
-                  onPress={() => setSelected(d)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={longDate(lang, d)}
-                  style={styles.day}
-                >
-                  <Text
-                    style={{ fontSize: 11, fontWeight: "600", color: on ? p.accent : p.textMuted }}
+          {weeks.map((week) => (
+            <View key={week[0]} style={{ flexDirection: "row" }}>
+              {week.map((d) => {
+                const on = d === selected;
+                const isToday = d === today;
+                const has = tasks.some((x) => isOnDay(x, d) && !isDoneOn(x, d));
+                return (
+                  <Pressable
+                    key={d}
+                    onPress={() => setSelected(d)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={longDate(lang, d)}
+                    style={styles.day}
                   >
-                    {weekdayShort(lang, d)}
-                  </Text>
-                  <View
-                    style={[
-                      styles.num,
-                      {
-                        backgroundColor: on ? p.accent : "transparent",
-                        borderColor: isToday && !on ? p.accent : "transparent",
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 16,
-                        fontWeight: "600",
-                        color: on ? p.onAccent : isToday ? p.accent : p.text,
-                      }}
+                    {week === weeks[0] && (
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: "600",
+                          color: on ? p.accent : p.textMuted,
+                        }}
+                      >
+                        {weekdayShort(lang, d)}
+                      </Text>
+                    )}
+                    <View
+                      style={[
+                        styles.num,
+                        {
+                          backgroundColor: on ? p.accent : "transparent",
+                          borderColor: isToday && !on ? p.accent : "transparent",
+                        },
+                      ]}
                     >
-                      {Number(d.slice(8))}
-                    </Text>
-                  </View>
-                  <View style={[styles.dot, { backgroundColor: has ? p.accent : "transparent" }]} />
-                </Pressable>
-              );
-            })}
-          </View>
+                      <Text
+                        style={{
+                          fontSize: 16,
+                          fontWeight: "600",
+                          color: on
+                            ? p.onAccent
+                            : isToday
+                              ? p.accent
+                              : mode === "month" && d.slice(0, 7) !== selected.slice(0, 7)
+                                ? p.textFaint
+                                : p.text,
+                        }}
+                      >
+                        {Number(d.slice(8))}
+                      </Text>
+                    </View>
+                    <View
+                      style={[styles.dot, { backgroundColor: has ? p.accent : "transparent" }]}
+                    />
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
         </Card>
 
         <View style={styles.dayHeader}>

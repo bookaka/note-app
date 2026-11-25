@@ -2250,8 +2250,9 @@ paths:
         `weekly`). pin (the item id is the note id): `at`. template: `name` (1-200 characters),
         `body` (base64 Yjs state, at most 64 KiB). task: `title`, `day` (YYYY-MM-DD or null), `start`
         and `end` (minutes since local midnight or null; a time needs a day, an end needs a start and
-        is later), `remind` (minutes before the start, or null), `repeat`, `list`, `priority`,
-        `done_day`, `note_id` and `item_key` (a note, and optionally one of its checklist items), `created_at`.
+        is later), `remind` (minutes before the start, or null), `repeat` (`none`, `daily`, `weekdays`,
+        `weekly`, `monthly`), `list`, `priority`,
+        `done_day`, `note_id` and `item_key` (a note, and optionally one of its checklist items), `created_at`, and `parent` (the task this is a step of: a step has no day, time, repeat or note of its own), `order` (0..1000000, the place the person gave the task among those without a time, or null).
         Unknown fields are refused.
       tags:
         - items
