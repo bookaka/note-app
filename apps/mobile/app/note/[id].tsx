@@ -6,7 +6,7 @@
  */
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Alert, Share, Pressable, StyleSheet, View } from "react-native";
+import { Alert, Share, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../../src/ui/text";
 import { WebView } from "react-native-webview";
 import * as Y from "yjs";
@@ -86,8 +86,12 @@ function NoteEditorScreen() {
     note?.folderId ? s.getFolder(note.folderId)?.name : undefined,
   );
   const [title, setTitle] = useState(note?.title ?? "");
-  const [panel, setPanel] = useState<"menu" | "move" | "tags" | "template" | null>(null);
+  const [panel, setPanel] = useState<"menu" | "move" | "tags" | "template" | "nest" | null>(null);
   const prefs = useStoreQuery((s) => s.notePrefs(id));
+  // Sub-pages: the notes above this one and the ones nested under it.
+  const trail = useStoreQuery((s) => s.ancestorsOf(id));
+  const subPages = useStoreQuery((s) => s.listChildNotes(id));
+  const nestTargets = useStoreQuery((s) => s.recentNotes(15)).filter((n) => n.id !== id);
   // P5: the other people who have this note open right now.
   const [present, setPresent] = useState<PresentUser[]>([]);
 
@@ -356,6 +360,23 @@ function NoteEditorScreen() {
 
   if (!note) return null;
 
+  const addSubPage = () => {
+    try {
+      const child = store.createNote({ folderId: note.folderId });
+      store.setParent(child.id, id);
+      router.push(`/note/${child.id}?new=1`);
+    } catch (e) {
+      Alert.alert(t(errorKey(e)));
+    }
+  };
+  const nestUnder = (parentId: string | null) => {
+    try {
+      store.setParent(id, parentId);
+    } catch (e) {
+      Alert.alert(t(errorKey(e)));
+    }
+  };
+
   const remove = () => {
     saveTitle();
     void host.flush().then(() => {
@@ -432,13 +453,21 @@ function NoteEditorScreen() {
       });
   };
   const voiceActions = reading
-    ? [{ label: t("stopReading"), onPress: () => reading() }]
-    : [{ label: t("readAloud"), onPress: startReading }];
+    ? [{ label: t("stopReading"), icon: "volume-x" as const, onPress: () => reading() }]
+    : [{ label: t("readAloud"), icon: "volume-2" as const, onPress: startReading }];
   const historyActions =
     sessionState === "signed_in" && (note?.version ?? 0) > 0
       ? [
-          { label: t("comments"), onPress: () => router.push(`/note/comments/${id}`) },
-          { label: t("versionHistory"), onPress: () => router.push(`/note/history/${id}`) },
+          {
+            label: t("comments"),
+            icon: "message-circle" as const,
+            onPress: () => router.push(`/note/comments/${id}`),
+          },
+          {
+            label: t("versionHistory"),
+            icon: "clock" as const,
+            onPress: () => router.push(`/note/history/${id}`),
+          },
         ]
       : [];
   // P11: lock on this phone (asks the phone's own lock first, both ways).
@@ -468,29 +497,27 @@ function NoteEditorScreen() {
       Alert.alert(t("somethingWentWrong"));
     }
   };
-  const deviceActions = [
-    {
-      label: prefs.pinned ? t("unpinNote") : t("pinNote"),
-      onPress: () => store.setPinned(id, !prefs.pinned),
-    },
-    { label: t("shareText"), onPress: shareText },
-    { label: t("sharePdf"), onPress: () => void sharePdf() },
-    { label: t("importMarkdown"), onPress: () => void importMarkdown() },
-    {
-      label: prefs.locked ? t("unlockNoteAction") : t("lockNoteAction"),
-      onPress: () => void toggleLock(),
-    },
-    { label: t("saveAsTemplate"), onPress: () => setPanel("template") },
-    {
-      label: t("taskForNote"),
-      onPress: () =>
-        router.push({ pathname: "/task/new", params: { noteId: id, text: note?.title ?? "" } }),
-    },
-    {
-      label: pinned ? t("hideFromWidget") : t("showOnWidget"),
-      onPress: () => store.pinToWidget(id, !pinned),
-    },
-  ];
+  const pinAction = {
+    label: prefs.pinned ? t("unpinNote") : t("pinNote"),
+    icon: "bookmark" as const,
+    onPress: () => store.setPinned(id, !prefs.pinned),
+  };
+  const lockAction = {
+    label: prefs.locked ? t("unlockNoteAction") : t("lockNoteAction"),
+    icon: (prefs.locked ? "unlock" : "lock") as "unlock" | "lock",
+    onPress: () => void toggleLock(),
+  };
+  const taskAction = {
+    label: t("taskForNote"),
+    icon: "check-circle" as const,
+    onPress: () =>
+      router.push({ pathname: "/task/new", params: { noteId: id, text: note?.title ?? "" } }),
+  };
+  const widgetAction = {
+    label: pinned ? t("hideFromWidget") : t("showOnWidget"),
+    icon: "smartphone" as const,
+    onPress: () => store.pinToWidget(id, !pinned),
+  };
   // Markdown file (.md, .txt) into the note at the cursor, as headings, lists, checklists and code.
   const importMarkdown = async () => {
     try {
@@ -511,24 +538,91 @@ function NoteEditorScreen() {
     }
   };
   const attachActions = [
-    ...deviceActions,
-    ...historyActions,
-    ...voiceActions,
-    { label: t("aiSummary"), onPress: summarize },
-    { label: t("addImage"), onPress: () => attach("image") },
-    { label: t("attachFile"), onPress: () => attach("file") },
+    { label: t("addImage"), icon: "image" as const, onPress: () => attach("image") },
+    { label: t("attachFile"), icon: "paperclip" as const, onPress: () => attach("file") },
   ];
-
-  const actions = note.shared
-    ? [...attachActions, { label: t("leaveNote"), onPress: leave, destructive: true }]
+  const exportActions = [
+    ...(!note.shared && sessionState === "signed_in"
+      ? [
+          {
+            label: t("share"),
+            icon: "users" as const,
+            onPress: () => router.push(`/note/share/${id}`),
+          },
+        ]
+      : []),
+    { label: t("shareText"), icon: "share" as const, onPress: shareText },
+    { label: t("sharePdf"), icon: "file-text" as const, onPress: () => void sharePdf() },
+    { label: t("importMarkdown"), icon: "download" as const, onPress: () => void importMarkdown() },
+  ];
+  const quick = [pinAction, lockAction, taskAction, widgetAction];
+  const sections = note.shared
+    ? [
+        { title: t("menuGroupShare"), actions: exportActions },
+        { title: t("menuGroupInsert"), actions: attachActions },
+        {
+          title: t("menuGroupAi"),
+          actions: [
+            ...voiceActions,
+            { label: t("aiSummary"), icon: "zap" as const, onPress: summarize },
+          ],
+        },
+        { title: t("menuGroupHistory"), actions: historyActions },
+        {
+          title: t("menuGroupDanger"),
+          actions: [
+            { label: t("leaveNote"), icon: "log-out" as const, onPress: leave, destructive: true },
+          ],
+        },
+      ]
     : [
-        ...attachActions,
-        { label: t("moveTo"), onPress: () => setPanel("move") },
-        { label: t("editTags"), onPress: () => setPanel("tags") },
-        ...(sessionState === "signed_in"
-          ? [{ label: t("share"), onPress: () => router.push(`/note/share/${id}`) }]
-          : []),
-        { label: t("delete"), onPress: remove, destructive: true },
+        {
+          title: t("menuGroupNote"),
+          actions: [
+            { label: t("moveTo"), icon: "folder" as const, onPress: () => setPanel("move") },
+            {
+              label: t("addSubPage"),
+              icon: "plus-square" as const,
+              onPress: addSubPage,
+            },
+            {
+              label: t("nestUnder"),
+              icon: "corner-down-right" as const,
+              onPress: () => setPanel("nest"),
+            },
+            ...(trail.length > 0
+              ? [
+                  {
+                    label: t("makeTopLevel"),
+                    icon: "arrow-up-left" as const,
+                    onPress: () => nestUnder(null),
+                  },
+                ]
+              : []),
+            { label: t("editTags"), icon: "hash" as const, onPress: () => setPanel("tags") },
+            {
+              label: t("saveAsTemplate"),
+              icon: "copy" as const,
+              onPress: () => setPanel("template"),
+            },
+          ],
+        },
+        { title: t("menuGroupShare"), actions: exportActions },
+        { title: t("menuGroupInsert"), actions: attachActions },
+        {
+          title: t("menuGroupAi"),
+          actions: [
+            ...voiceActions,
+            { label: t("aiSummary"), icon: "zap" as const, onPress: summarize },
+          ],
+        },
+        { title: t("menuGroupHistory"), actions: historyActions },
+        {
+          title: t("menuGroupDanger"),
+          actions: [
+            { label: t("delete"), icon: "trash-2" as const, onPress: remove, destructive: true },
+          ],
+        },
       ];
 
   return (
@@ -546,6 +640,59 @@ function NoteEditorScreen() {
         autoFocus={isNew === "1"}
         returnKeyType="next"
       />
+      {trail.length > 0 && (
+        <View style={styles.crumbs}>
+          {trail.map((a) => (
+            <Pressable
+              key={a.id}
+              onPress={() => router.push(`/note/${a.id}`)}
+              style={styles.crumb}
+              hitSlop={6}
+            >
+              <Text style={{ fontSize: 13, color: p.textMuted }} numberOfLines={1}>
+                {a.title.trim() || t("emptyNote")}
+              </Text>
+              <Icon name="chevron-right" size={13} color={p.textFaint} />
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {(subPages.length > 0 || !note.shared) && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={styles.subPages}
+        >
+          {subPages.map((c) => (
+            <Pressable
+              key={c.id}
+              onPress={() => router.push(`/note/${c.id}`)}
+              accessibilityRole="button"
+              style={[styles.subChip, { backgroundColor: p.accentSoft }]}
+            >
+              <Icon name="file-text" size={14} color={p.accent} />
+              <Text style={{ fontSize: 13.5, fontWeight: "600" }} numberOfLines={1}>
+                {c.title.trim() || t("emptyNote")}
+              </Text>
+              {c.childCount > 0 && (
+                <Text style={{ fontSize: 12, color: p.textMuted }}>{c.childCount}</Text>
+              )}
+            </Pressable>
+          ))}
+          {!note.shared && (
+            <Pressable
+              onPress={addSubPage}
+              accessibilityRole="button"
+              accessibilityLabel={t("addSubPage")}
+              style={[styles.subChip, { borderWidth: 1, borderColor: p.border }]}
+            >
+              <Icon name="plus" size={14} color={p.textMuted} />
+              <Text style={{ fontSize: 13.5, color: p.textMuted }}>{t("addSubPage")}</Text>
+            </Pressable>
+          )}
+        </ScrollView>
+      )}
       {voice.listening && (
         <Text style={styles.listening} numberOfLines={2} accessibilityLiveRegion="polite">
           {voice.heard || t("listening")}
@@ -578,7 +725,10 @@ function NoteEditorScreen() {
       <MenuSheet
         visible={panel === "menu"}
         onClose={() => setPanel((p) => (p === "menu" ? null : p))}
-        actions={actions}
+        title={note.title || t("untitled")}
+        actions={[]}
+        quick={note.shared ? [pinAction] : quick}
+        sections={sections}
       />
       {panel === "move" && (
         <FolderPicker
@@ -594,6 +744,15 @@ function NoteEditorScreen() {
           onClose={() => setPanel(null)}
         />
       )}
+      <MenuSheet
+        visible={panel === "nest"}
+        title={t("nestUnder")}
+        onClose={() => setPanel((cur) => (cur === "nest" ? null : cur))}
+        actions={nestTargets.map((n) => ({
+          label: n.title.trim() || t("emptyNote"),
+          onPress: () => nestUnder(n.id),
+        }))}
+      />
       {panel === "tags" && <TagEditor visible noteId={id} onClose={() => setPanel(null)} />}
       {panel === "template" && (
         <NameDialog
@@ -614,14 +773,26 @@ function NoteEditorScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   title: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: "700",
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
     paddingHorizontal: 22,
-    paddingTop: 8,
-    paddingBottom: 2,
+    paddingTop: 14,
+    paddingBottom: 6,
   },
-  tags: { paddingHorizontal: 22, paddingBottom: 4, opacity: 0.6 },
+  crumbs: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 22, paddingBottom: 2 },
+  crumb: { flexDirection: "row", alignItems: "center", gap: 4, marginRight: 4, maxWidth: 160 },
+  subPages: { paddingHorizontal: 22, paddingBottom: 8, gap: 8 },
+  subChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: 17,
+    maxWidth: 220,
+  },
+  tags: { paddingHorizontal: 22, paddingBottom: 8, opacity: 0.75 },
   presence: { paddingHorizontal: 22, paddingBottom: 4, color: "#2e7d32", fontSize: 13 },
   editor: { flex: 1 },
   more: { fontSize: 22, paddingHorizontal: 8 },

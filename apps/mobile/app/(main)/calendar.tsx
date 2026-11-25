@@ -25,6 +25,7 @@ import {
 import { BAR_SPACE } from "../../src/ui/tab-bar";
 import { TaskRow } from "../../src/ui/task-row";
 import { Text } from "../../src/ui/text";
+import { usePullRefresh } from "../../src/ui/pull-refresh";
 import { usePalette } from "../../src/ui/theme";
 
 /** The tasks that belong on a day, in time order (and, today, the overdue ones first). */
@@ -40,6 +41,7 @@ function tasksOn(tasks: Task[], day: string, today: string): Task[] {
 export default function CalendarScreen() {
   const { t, lang } = useT();
   const p = usePalette();
+  const refresh = usePullRefresh();
   const insets = useSafeAreaInsets();
   const { tasks, today } = useTasks();
   const [selected, setSelected] = useState(today);
@@ -56,11 +58,11 @@ export default function CalendarScreen() {
   const move = (dir: 1 | -1) =>
     setSelected(mode === "week" ? addDays(selected, dir * step) : addMonths(selected, dir));
   const dayTasks = tasksOn(tasks, selected, today);
-  const open = dayTasks.filter((x) => !isDoneOn(x, selected));
 
   return (
     <Screen>
       <ScrollView
+        refreshControl={refresh}
         contentContainerStyle={{
           paddingTop: insets.top + 14,
           paddingBottom: BAR_SPACE + 20,
@@ -195,7 +197,7 @@ export default function CalendarScreen() {
             ))}
           </Card>
         )}
-        {open.length > 0 && dayTasks.length > 0 && selected !== today && (
+        {dayTasks.length > 0 && (
           <Pressable
             onPress={() => router.push({ pathname: "/quick-add", params: { day: selected } })}
             accessibilityRole="button"

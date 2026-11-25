@@ -15,6 +15,7 @@ import * as taskStore from "./tasks";
 import * as templates from "./templates";
 import * as widget from "./widget";
 import * as notes from "./notes";
+import * as pages from "./pages";
 import { pendingOutbox } from "./outbox";
 import { mergeOutbox } from "./outbox-merge";
 import * as remote from "./remote";
@@ -37,6 +38,7 @@ export type { OutboxRow } from "./outbox";
 export { GUEST_SPACE } from "./spaces";
 export { FolderCycleError, FolderInTrashError, FolderNotFoundError } from "./folders";
 export { NoteNotFoundError } from "./notes";
+export { PageCycleError } from "./pages";
 export { InvalidNameError, InvalidTagError, InvalidTitleError } from "./text";
 
 export type SettingKey =
@@ -133,6 +135,11 @@ export class LocalStore {
     );
   getNote = (id: string) => notes.getNote(this.ctx, id);
   listNotes = (place: notes.Place) => notes.listNotes(this.ctx, place);
+  listChildNotes = (parentId: string) => notes.listChildNotes(this.ctx, parentId);
+  ancestorsOf = (noteId: string) => pages.ancestorsOf(this.ctx, noteId);
+  parentOf = (noteId: string) => pages.parentOf(this.ctx, noteId);
+  setParent = (noteId: string, parentId: string | null) =>
+    this.write(() => pages.setParent(this.ctx, noteId, parentId));
   listTags = () => notes.listTags(this.ctx);
 
   // Bodies and search

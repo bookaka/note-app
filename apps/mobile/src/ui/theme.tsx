@@ -19,6 +19,8 @@ export interface Palette {
   /** A slightly raised or sunken fill (chips, segmented controls, inputs). */
   fill: string;
   text: string;
+  /** Secondary text that must stay easy to read (note previews). */
+  textSoft: string;
   textMuted: string;
   textFaint: string;
   accent: string;
@@ -48,6 +50,7 @@ export const lightPalette: Palette = {
   surface: "#FFFFFF",
   fill: "rgba(20,20,40,0.06)",
   text: "#15161A",
+  textSoft: "#3F4350",
   textMuted: "#6B6F7B",
   textFaint: "#8B8F9A",
   accent: "#4A55B8",
@@ -70,11 +73,12 @@ export const darkPalette: Palette = {
   dark: true,
   bg: "#0E0F13",
   glow: "#2A2D55",
-  surface: "#1A1B21",
+  surface: "#22242C",
   fill: "rgba(255,255,255,0.08)",
   text: "#F2F3F7",
-  textMuted: "#A0A4B2",
-  textFaint: "#7C8090",
+  textSoft: "#D8DBE6",
+  textMuted: "#B8BCCB",
+  textFaint: "#9096A6",
   accent: "#97A1F5",
   accentSoft: "rgba(151,161,245,0.18)",
   onAccent: "#101226",
@@ -82,7 +86,7 @@ export const darkPalette: Palette = {
   dangerSoft: "rgba(240,138,126,0.14)",
   warn: "#E0B15C",
   success: "#6CC9A0",
-  hairline: "rgba(255,255,255,0.09)",
+  hairline: "rgba(255,255,255,0.12)",
   border: "rgba(255,255,255,0.2)",
   scrim: "rgba(0,0,0,0.5)",
   glassTint: "rgba(40,42,52,0.55)",

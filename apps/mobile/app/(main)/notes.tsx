@@ -1,18 +1,40 @@
-/** The notes (P14): pinned notes as cards, the rest as a list, and the folders as chips. */
+/** The notes (P14): folders as rows you open (with a breadcrumb), pinned cards, then the notes. */
 import { router } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../src/ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { NewFolderButton } from "../../src/components/folder-actions";
 import { NoteCard, NoteRow } from "../../src/components/note-row";
+import type { FolderNode } from "../../src/store";
+import { Icon } from "../../src/ui/icon";
 import { useStoreQuery, useT } from "../../src/store/provider";
 import { useUiState } from "../../src/ui-state";
-import { Card, Chip, Divider, GlassButton, Screen, SectionLabel, Title } from "../../src/ui/kit";
+import { Card, Divider, GlassButton, Screen, SectionLabel, Title } from "../../src/ui/kit";
 import { BAR_SPACE } from "../../src/ui/tab-bar";
+import { usePullRefresh } from "../../src/ui/pull-refresh";
 import { usePalette } from "../../src/ui/theme";
+
+/** The folder with this id in the tree, and the folders from the top down to it. */
+function findPath(nodes: FolderNode[], id: string, trail: FolderNode[] = []): FolderNode[] | null {
+  for (const n of nodes) {
+    const here = [...trail, n];
+    if (n.id === id) return here;
+    const deeper = findPath(n.children, id, here);
+    if (deeper) return deeper;
+  }
+  return null;
+}
+
+function countNotes(node: FolderNode): number {
+  return node.noteCount + node.children.reduce((n, c) => n + countNotes(c), 0);
+}
+
+const FOLDER_TINTS = ["#E0B15C", "#6CC9A0", "#F08A7E", "#97A1F5", "#C79BF2", "#6CB8E0"];
 
 export default function NotesScreen() {
   const { t } = useT();
   const p = usePalette();
+  const refresh = usePullRefresh();
   const insets = useSafeAreaInsets();
   const { place, setPlace } = useUiState();
   const notes = useStoreQuery((s) => s.listNotes(place));
@@ -24,6 +46,9 @@ export default function NotesScreen() {
     place.kind === "tag"
       ? `# ${place.tag}`
       : (folderName ?? (place.kind === "all" ? t("tabNotes") : t("topLevel")));
+  const path = place.kind === "folder" && place.id !== null ? findPath(roots, place.id) : null;
+  const current = path ? path[path.length - 1] : undefined;
+  const folders = place.kind === "tag" ? [] : current ? current.children : roots;
   const pinned = notes.filter((n) => n.pinned);
   const rest = notes.filter((n) => !n.pinned);
 
@@ -33,6 +58,7 @@ export default function NotesScreen() {
   return (
     <Screen>
       <ScrollView
+        refreshControl={refresh}
         contentContainerStyle={{
           paddingTop: insets.top + 14,
           paddingBottom: BAR_SPACE + 20,
@@ -40,30 +66,85 @@ export default function NotesScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.header, { paddingHorizontal: 20 }]}>
-          <Title>{title}</Title>
-          <GlassButton icon="folder" label={t("folders")} onPress={() => router.push("/folders")} />
-        </View>
+        <View style={{ paddingHorizontal: 20, gap: 10 }}>
+          {path && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={styles.crumbs}>
+                <Pressable onPress={() => setPlace({ kind: "all" })} hitSlop={8}>
+                  <Text style={{ fontSize: 13, color: p.textMuted }}>{t("tabNotes")}</Text>
+                </Pressable>
+                {path.map((f, i) => (
+                  <View key={f.id} style={styles.crumbs}>
+                    <Icon name="chevron-right" size={13} color={p.textFaint} />
+                    <Pressable
+                      onPress={() => setPlace({ kind: "folder", id: f.id })}
+                      hitSlop={8}
+                      disabled={i === path.length - 1}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          color: i === path.length - 1 ? p.text : p.textMuted,
+                          fontWeight: i === path.length - 1 ? "600" : "400",
+                        }}
+                      >
+                        {f.name}
+                      </Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
+          )}
+          <View style={styles.header}>
+            <Title style={{ flex: 1 }}>{title}</Title>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+              <NewFolderButton parentId={current?.id ?? null} />
+              <GlassButton
+                icon="folder"
+                label={t("folders")}
+                onPress={() => router.push("/folders")}
+              />
+            </View>
+          </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}
-        >
-          <Chip
-            label={t("allNotes")}
-            selected={place.kind === "all"}
-            onPress={() => setPlace({ kind: "all" })}
-          />
-          {roots.map((f) => (
-            <Chip
-              key={f.id}
-              label={f.name}
-              selected={place.kind === "folder" && place.id === f.id}
-              onPress={() => setPlace({ kind: "folder", id: f.id })}
-            />
-          ))}
-        </ScrollView>
+          {folders.length > 0 && (
+            <Card>
+              {folders.map((f, i) => (
+                <View key={f.id}>
+                  {i > 0 && <Divider inset={64} />}
+                  <Pressable
+                    onPress={() => setPlace({ kind: "folder", id: f.id })}
+                    accessibilityRole="button"
+                    style={styles.folderRow}
+                  >
+                    <View
+                      style={[
+                        styles.folderIcon,
+                        { backgroundColor: `${FOLDER_TINTS[i % FOLDER_TINTS.length]}33` },
+                      ]}
+                    >
+                      <Icon
+                        name="folder"
+                        size={19}
+                        color={FOLDER_TINTS[i % FOLDER_TINTS.length]!}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 15.5, fontWeight: "600" }} numberOfLines={1}>
+                        {f.name}
+                      </Text>
+                      <Text style={{ fontSize: 12.5, color: p.textMuted }}>
+                        {t("noteCount", { count: countNotes(f) })}
+                      </Text>
+                    </View>
+                    <Icon name="chevron-right" size={18} color={p.textFaint} />
+                  </Pressable>
+                </View>
+              ))}
+            </Card>
+          )}
+        </View>
 
         <View style={{ paddingHorizontal: 20, gap: 10 }}>
           {pairs.length > 0 && <SectionLabel>{t("pinned")}</SectionLabel>}
@@ -72,7 +153,6 @@ export default function NotesScreen() {
               {pair.map((n) => (
                 <NoteCard key={n.id} note={n} />
               ))}
-              {pair.length === 1 && <View style={{ flex: 1 }} />}
             </View>
           ))}
 
@@ -104,6 +184,14 @@ export default function NotesScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  chips: { paddingHorizontal: 20, gap: 6 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  crumbs: { flexDirection: "row", alignItems: "center", gap: 6 },
+  folderRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  folderIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

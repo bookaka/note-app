@@ -26,31 +26,40 @@ export function NoteRow({ note }: { note: Row }) {
       onPress={() => router.push(`/note/${note.id}`)}
       accessibilityRole="button"
     >
-      <View style={styles.top}>
-        <View style={styles.titleLine}>
-          {note.pinned && <Icon name="bookmark" size={13} color={p.accent} />}
-          {note.locked && <Icon name="lock" size={13} color={p.textMuted} />}
+      <View style={[styles.tile, { backgroundColor: p.accentSoft }]}>
+        <Icon name={note.locked ? "lock" : "file-text"} size={17} color={p.accent} />
+      </View>
+      <View style={styles.main}>
+        <View style={styles.top}>
           <Text style={styles.title} numberOfLines={1}>
             {noteTitle(note, t("emptyNote"))}
           </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {note.childCount > 0 && (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                <Icon name="layers" size={12} color={p.textMuted} />
+                <Text style={{ fontSize: 12.5, color: p.textMuted }}>{note.childCount}</Text>
+              </View>
+            )}
+            <Text style={{ fontSize: 12.5, color: p.textMuted }}>{date(note.updatedAt)}</Text>
+          </View>
         </View>
-        <Text style={{ fontSize: 12, color: p.textFaint }}>{date(note.updatedAt)}</Text>
+        {body !== "" && (
+          <Text style={{ fontSize: 14, color: p.textSoft, lineHeight: 20 }} numberOfLines={2}>
+            {body}
+          </Text>
+        )}
+        {note.tags.length > 0 && (
+          <Text style={{ fontSize: 12, fontWeight: "500", color: p.accent }} numberOfLines={1}>
+            {note.tags.map((tag) => `#${tag}`).join("  ")}
+          </Text>
+        )}
       </View>
-      {body !== "" && (
-        <Text style={{ fontSize: 13, color: p.textMuted, lineHeight: 19 }} numberOfLines={2}>
-          {body}
-        </Text>
-      )}
-      {note.tags.length > 0 && (
-        <Text style={{ fontSize: 12, color: p.accent }} numberOfLines={1}>
-          {note.tags.map((tag) => `#${tag}`).join("  ")}
-        </Text>
-      )}
     </Pressable>
   );
 }
 
-/** A pinned note as a card (two to a row). */
+/** A pinned note as a card: two to a row, and a card alone in its row takes the whole row. */
 export function NoteCard({ note }: { note: Row }) {
   const { t, date } = useT();
   const p = usePalette();
@@ -65,32 +74,43 @@ export function NoteCard({ note }: { note: Row }) {
       accessibilityRole="button"
       style={[styles.card, { backgroundColor: p.surface, borderColor: p.hairline }]}
     >
-      <Text style={{ fontSize: 15, fontWeight: "600", lineHeight: 20 }} numberOfLines={2}>
+      <View style={styles.top}>
+        <View style={[styles.pin, { backgroundColor: p.accentSoft }]}>
+          <Icon name="bookmark" size={13} color={p.accent} />
+        </View>
+        <Text style={{ fontSize: 12.5, color: p.textMuted }}>{date(note.updatedAt)}</Text>
+      </View>
+      <Text style={{ fontSize: 16, fontWeight: "700", lineHeight: 21 }} numberOfLines={2}>
         {noteTitle(note, t("emptyNote"))}
       </Text>
       {body !== "" && (
-        <Text style={{ fontSize: 13, color: p.textMuted, lineHeight: 18 }} numberOfLines={4}>
+        <Text style={{ fontSize: 14, color: p.textSoft, lineHeight: 20 }} numberOfLines={4}>
           {body}
         </Text>
       )}
-      <Text style={{ fontSize: 12, color: p.textFaint, marginTop: "auto" }}>
-        {date(note.updatedAt)}
-      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { paddingHorizontal: 16, paddingVertical: 13, gap: 3 },
+  row: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  tile: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  main: { flex: 1, gap: 3 },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  titleLine: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
-  title: { fontSize: 15, fontWeight: "600", flexShrink: 1 },
+  title: { fontSize: 15.5, fontWeight: "600", flexShrink: 1 },
+  pin: { width: 24, height: 24, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   card: {
     flex: 1,
-    minHeight: 132,
-    borderRadius: 18,
+    minHeight: 128,
+    borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 14,
-    gap: 6,
+    gap: 8,
   },
 });

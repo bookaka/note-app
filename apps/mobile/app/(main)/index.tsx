@@ -37,11 +37,18 @@ import {
 import { BAR_SPACE } from "../../src/ui/tab-bar";
 import { TaskRow } from "../../src/ui/task-row";
 import { Icon } from "../../src/ui/icon";
+import { usePullRefresh } from "../../src/ui/pull-refresh";
 import { usePalette } from "../../src/ui/theme";
 import { useToast } from "../../src/ui/toast";
+import Svg, { Circle } from "react-native-svg";
+
+const RING = 74;
+const RING_W = 7;
+const RING_R = (RING - RING_W) / 2;
 
 export default function ChecklistScreen() {
   const p = usePalette();
+  const refresh = usePullRefresh();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const store = useStore();
@@ -174,6 +181,7 @@ export default function ChecklistScreen() {
   return (
     <Screen>
       <ScrollView
+        refreshControl={refresh}
         contentContainerStyle={{
           paddingTop: insets.top + 14,
           paddingBottom: BAR_SPACE + 20,
@@ -202,12 +210,55 @@ export default function ChecklistScreen() {
             </View>
           </View>
         ) : (
-          <View style={styles.header}>
-            <View style={{ gap: 2 }}>
+          <View style={[styles.header, { alignItems: "center", gap: 14 }]}>
+            {filter === "today" && (
+              <View
+                accessibilityRole="progressbar"
+                accessibilityLabel={t("progressToday", { done: prog.done, total: prog.total })}
+                accessibilityValue={{ min: 0, max: prog.total, now: prog.done }}
+                style={styles.ring}
+              >
+                <Svg width={RING} height={RING}>
+                  <Circle
+                    cx={RING / 2}
+                    cy={RING / 2}
+                    r={RING_R}
+                    stroke={p.fill}
+                    strokeWidth={RING_W}
+                    fill="none"
+                  />
+                  <Circle
+                    cx={RING / 2}
+                    cy={RING / 2}
+                    r={RING_R}
+                    stroke={p.accent}
+                    strokeWidth={RING_W}
+                    strokeLinecap="round"
+                    fill="none"
+                    strokeDasharray={`${2 * Math.PI * RING_R}`}
+                    strokeDashoffset={2 * Math.PI * RING_R * (1 - fraction)}
+                    transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
+                  />
+                </Svg>
+                <Text style={styles.ringText}>
+                  {prog.done}/{prog.total}
+                </Text>
+              </View>
+            )}
+            <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontSize: 13, fontWeight: "500", color: p.textMuted }}>
                 {longDate(lang, today)}
               </Text>
               <Title>{t("checklistTitle")}</Title>
+              {filter === "today" && (
+                <Text style={{ fontSize: 13.5, color: p.textMuted }}>
+                  {prog.total - prog.done > 0
+                    ? t("leftToday", { n: prog.total - prog.done })
+                    : prog.total > 0
+                      ? t("allDoneToday")
+                      : t("progressToday", { done: 0, total: 0 })}
+                </Text>
+              )}
             </View>
             <GlassButton
               label={t("account")}
@@ -217,33 +268,28 @@ export default function ChecklistScreen() {
           </View>
         )}
 
-        {filter === "today" && (
-          <View style={{ gap: 8 }}>
-            <View style={styles.progressText}>
-              <Text style={{ fontSize: 13, color: p.textMuted }}>
-                {t("progressToday", { done: prog.done, total: prog.total })}
+        {filter === "today" && !selecting && next?.startMin != null && (
+          <Pressable
+            onPress={() => router.push(`/task/${next.id}`)}
+            accessibilityRole="button"
+            style={[styles.nextCard, { backgroundColor: p.surface, borderColor: p.hairline }]}
+          >
+            <View style={[styles.nextIcon, { backgroundColor: p.accentSoft }]}>
+              <Icon name="clock" size={21} color={p.accent} />
+            </View>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={{ fontSize: 12, fontWeight: "600", color: p.accent }}>
+                {t("nextUp", { time: timeLabel(next.startMin, lang) })}
               </Text>
-              {next?.startMin != null && (
-                <Text style={{ fontSize: 13, color: p.textMuted }}>
-                  {t("nextAt", { time: timeLabel(next.startMin, lang) })}
-                </Text>
-              )}
+              <Text style={{ fontSize: 15.5, fontWeight: "600" }} numberOfLines={1}>
+                {next.title}
+              </Text>
+              <Text style={{ fontSize: 12.5, color: p.textMuted }}>
+                {t("startsIn", { n: Math.max(0, next.startMin - nowMin) })}
+              </Text>
             </View>
-            <View
-              accessibilityRole="progressbar"
-              accessibilityValue={{ min: 0, max: prog.total, now: prog.done }}
-              style={{ height: 4, borderRadius: 2, backgroundColor: p.fill }}
-            >
-              <View
-                style={{
-                  height: 4,
-                  borderRadius: 2,
-                  width: `${fraction * 100}%`,
-                  backgroundColor: p.accent,
-                }}
-              />
-            </View>
-          </View>
+            <Icon name="chevron-right" size={18} color={p.textFaint} />
+          </Pressable>
         )}
 
         <View style={{ marginTop: 4 }}>
@@ -374,5 +420,21 @@ export default function ChecklistScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
   groupHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  progressText: { flexDirection: "row", justifyContent: "space-between" },
+  ring: { width: RING, height: RING, alignItems: "center", justifyContent: "center" },
+  ringText: { position: "absolute", fontSize: 16, fontWeight: "700" },
+  nextCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    padding: 14,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  nextIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

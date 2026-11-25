@@ -39,6 +39,8 @@ export interface NoteRow extends Note {
   pinned: boolean;
   /** Locked behind the phone's biometrics on this device (P11). */
   locked: boolean;
+  /** How many live notes are nested under this one. */
+  childCount: number;
 }
 
 interface NoteDbRow {
@@ -56,6 +58,7 @@ interface NoteDbRow {
   snippet?: string | null;
   pinned_at?: number | null;
   locked?: number | null;
+  child_count?: number | null;
 }
 
 function toNote(r: NoteDbRow): Note {
@@ -154,7 +157,9 @@ export function moveNote(ctx: StoreContext, id: string, folderId: string | null)
 }
 
 const LIST_SELECT = `SELECT n.*, substr(coalesce(t.text, ''), 1, 120) AS snippet,
-  pin.pinned_at, p.locked
+  pin.pinned_at, p.locked,
+  (SELECT count(*) FROM note_parents np JOIN notes c ON c.id = np.note_id AND c.deleted_at IS NULL
+    WHERE np.parent_id = n.id AND np.space = n.space) AS child_count
   FROM notes n LEFT JOIN note_text t ON t.note_id = n.id LEFT JOIN note_prefs p ON p.note_id = n.id
   LEFT JOIN pins pin ON pin.note_id = n.id AND pin.space = n.space`;
 
@@ -165,21 +170,29 @@ function toRow(r: NoteDbRow): NoteRow {
     snippet: locked ? "" : (r.snippet ?? ""),
     pinned: r.pinned_at != null,
     locked,
+    childCount: r.child_count ?? 0,
   };
 }
 
 export function listNotes(ctx: StoreContext, place: Place): NoteRow[] {
   const base = `${LIST_SELECT} WHERE n.space = ? AND n.deleted_at IS NULL`;
+  // A sub-page lives inside its parent; it is a top-level note again when the parent is gone.
+  const topLevel = ` AND NOT EXISTS (SELECT 1 FROM note_parents np JOIN notes pn
+    ON pn.id = np.parent_id AND pn.deleted_at IS NULL WHERE np.note_id = n.id AND np.space = n.space)`;
   // Pinned notes first (most recently pinned on top), then the newest change first.
   const order = " ORDER BY pin.pinned_at IS NULL, pin.pinned_at DESC, n.updated_at DESC, n.id";
   let rows: NoteDbRow[];
   if (place.kind === "all") {
-    rows = ctx.db.all<NoteDbRow>(base + order, ctx.space);
+    rows = ctx.db.all<NoteDbRow>(base + topLevel + order, ctx.space);
   } else if (place.kind === "folder") {
     rows =
       place.id === null
-        ? ctx.db.all<NoteDbRow>(`${base} AND n.folder_id IS NULL${order}`, ctx.space)
-        : ctx.db.all<NoteDbRow>(`${base} AND n.folder_id = ?${order}`, ctx.space, place.id);
+        ? ctx.db.all<NoteDbRow>(`${base}${topLevel} AND n.folder_id IS NULL${order}`, ctx.space)
+        : ctx.db.all<NoteDbRow>(
+            `${base}${topLevel} AND n.folder_id = ?${order}`,
+            ctx.space,
+            place.id,
+          );
   } else {
     const tag = place.tag.normalize("NFC").trim().toLowerCase();
     rows = ctx.db.all<NoteDbRow>(
@@ -289,4 +302,17 @@ export function discardIfEmpty(ctx: StoreContext, id: string): boolean {
     }
     return true;
   });
+}
+
+/** The live notes nested directly under a note, newest change first. */
+export function listChildNotes(ctx: StoreContext, parentId: string): NoteRow[] {
+  return ctx.db
+    .all<NoteDbRow>(
+      `${LIST_SELECT} JOIN note_parents link ON link.note_id = n.id AND link.space = n.space
+       WHERE n.space = ? AND n.deleted_at IS NULL AND link.parent_id = ?
+       ORDER BY n.updated_at DESC, n.id`,
+      ctx.space,
+      parentId,
+    )
+    .map(toRow);
 }

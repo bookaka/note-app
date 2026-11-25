@@ -9,7 +9,7 @@ import { base64ToBytes, bytesToBase64 } from "@note/shared";
 import { type Repeat, validTask } from "../tasks/model";
 import type { StoreContext } from "./context";
 
-export type ItemKind = "reminder" | "pin" | "template" | "task";
+export type ItemKind = "reminder" | "pin" | "template" | "task" | "page";
 
 export interface QueuedItem {
   kind: ItemKind;
@@ -52,6 +52,14 @@ function dataOf(ctx: StoreContext, kind: ItemKind, id: string): Record<string, u
       ctx.space,
     );
     return p ? { at: p.pinned_at } : null;
+  }
+  if (kind === "page") {
+    const r = ctx.db.get<{ parent_id: string }>(
+      "SELECT parent_id FROM note_parents WHERE note_id = ? AND space = ?",
+      id,
+      ctx.space,
+    );
+    return r ? { parent: r.parent_id } : null;
   }
   if (kind === "task") {
     const r = ctx.db.get<{
@@ -121,6 +129,20 @@ export function ackItem(ctx: StoreContext, kind: ItemKind, id: string, rev: numb
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** Whether walking up from `start` through the parents reaches `target` (or is `target`). */
+export function reaches(ctx: StoreContext, start: string, target: string): boolean {
+  let cur: string | undefined = start;
+  for (let i = 0; i < 1000 && cur !== undefined; i++) {
+    if (cur === target) return true;
+    cur = ctx.db.get<{ parent_id: string }>(
+      "SELECT parent_id FROM note_parents WHERE note_id = ? AND space = ?",
+      cur,
+      ctx.space,
+    )?.parent_id;
+  }
+  return false;
+}
+
 /** Applies items from the server; returns how many changed something here. */
 export function applyRemoteItems(ctx: StoreContext, items: RemoteItem[]): number {
   let changed = 0;
@@ -162,6 +184,19 @@ export function applyRemoteItems(ctx: StoreContext, items: RemoteItem[]): number
             it.id,
             d.at,
           );
+        }
+      } else if (it.kind === "page") {
+        ctx.db.run("DELETE FROM note_parents WHERE note_id = ? AND space = ?", it.id, ctx.space);
+        if (d && typeof d.parent === "string" && UUID.test(d.parent) && d.parent !== it.id) {
+          // an edit made on another device must not close a loop here
+          if (!reaches(ctx, d.parent, it.id)) {
+            ctx.db.run(
+              "INSERT INTO note_parents (space, note_id, parent_id) VALUES (?, ?, ?)",
+              ctx.space,
+              it.id,
+              d.parent,
+            );
+          }
         }
       } else if (it.kind === "task") {
         ctx.db.run("DELETE FROM tasks WHERE id = ? AND space = ?", it.id, ctx.space);

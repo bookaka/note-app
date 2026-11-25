@@ -18,6 +18,7 @@ import { Card, Divider, Screen, SectionLabel, Title } from "../../src/ui/kit";
 import { BAR_SPACE } from "../../src/ui/tab-bar";
 import { TaskRow } from "../../src/ui/task-row";
 import { Text, TextInput } from "../../src/ui/text";
+import { usePullRefresh } from "../../src/ui/pull-refresh";
 import { usePalette } from "../../src/ui/theme";
 
 const fold = (s: string) =>
@@ -30,6 +31,7 @@ const fold = (s: string) =>
 export default function SearchScreen() {
   const { t } = useT();
   const p = usePalette();
+  const refresh = usePullRefresh();
   const store = useStore();
   const voice = useVoice();
   const insets = useSafeAreaInsets();
@@ -77,6 +79,7 @@ export default function SearchScreen() {
   return (
     <Screen>
       <ScrollView
+        refreshControl={refresh}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingTop: insets.top + 14,

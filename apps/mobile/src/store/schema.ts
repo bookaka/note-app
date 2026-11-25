@@ -9,7 +9,7 @@
  */
 import type { Db } from "./db";
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 const V1 = `
 CREATE TABLE folders (
@@ -280,6 +280,36 @@ ALTER TABLE item_outbox_v9 RENAME TO item_outbox;
  * P14: tasks may repeat on weekdays and monthly. SQLite cannot change a CHECK, so the table is
  * rebuilt (rows are kept).
  */
+const V13 = `
+CREATE TABLE note_parents (
+  space TEXT NOT NULL,
+  note_id TEXT NOT NULL,
+  parent_id TEXT NOT NULL,
+  PRIMARY KEY (space, note_id)
+);
+CREATE INDEX note_parents_parent ON note_parents (space, parent_id);
+CREATE TABLE item_outbox_v13 (
+  space TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('reminder', 'pin', 'template', 'task', 'page')),
+  id TEXT NOT NULL,
+  rev INTEGER NOT NULL,
+  PRIMARY KEY (space, kind, id)
+);
+INSERT INTO item_outbox_v13 SELECT space, kind, id, rev FROM item_outbox;
+DROP TABLE item_outbox;
+ALTER TABLE item_outbox_v13 RENAME TO item_outbox;
+DROP TRIGGER personal_items_note_gone;
+CREATE TRIGGER personal_items_note_gone AFTER DELETE ON notes BEGIN
+  DELETE FROM reminders WHERE note_id = OLD.id;
+  DELETE FROM pins WHERE note_id = OLD.id;
+  DELETE FROM note_parents WHERE note_id = OLD.id;
+END;
+`;
+
+/**
+ * P14: tasks may repeat on weekdays and monthly (V12 adds their manual order). Sub-pages (V13):
+ * a note nested under another note, kept per person and synced as items of kind "page".
+ */
 const V12 = `
 ALTER TABLE tasks ADD COLUMN sort_order INTEGER;
 `;
@@ -402,6 +432,12 @@ export function migrateTo(db: Db, target: number): { fts: boolean } {
     db.tx(() => {
       db.exec(V12);
       db.exec("PRAGMA user_version = 12");
+    });
+  }
+  if (version < 13 && target >= 13) {
+    db.tx(() => {
+      db.exec(V13);
+      db.exec("PRAGMA user_version = 13");
     });
   }
   const search = db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'search'");

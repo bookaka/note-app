@@ -1,6 +1,7 @@
 /** The catalog message to show for an error from the store, the session or the server. */
 import type { MessageKey } from "./i18n";
 import { FolderCycleError, FolderInTrashError } from "./store/folders";
+import { PageCycleError } from "./store/pages";
 import { InvalidTaskError } from "./store/tasks";
 import { InvalidNameError, InvalidTagError, InvalidTitleError } from "./store/text";
 import {
@@ -27,7 +28,8 @@ const API_CODES: Record<string, MessageKey> = {
 };
 
 export function errorKey(error: unknown): MessageKey {
-  if (error instanceof FolderCycleError) return "cannotMoveIntoItself";
+  if (error instanceof FolderCycleError || error instanceof PageCycleError)
+    return "cannotMoveIntoItself";
   if (error instanceof FolderInTrashError) return "folderInTrash";
   if (error instanceof InvalidNameError) return "nameTooLong";
   if (error instanceof InvalidTagError) return "tooManyTags";
