@@ -18,6 +18,8 @@ import { baseExtensions } from "./extensions";
 import { CURSOR_CSS, localCursor, RemoteCursors, setRemoteCursors } from "./cursors";
 import { setTaskBadges, TaskSchedule } from "./task-schedule";
 import { insertTextTransaction } from "./insert-text";
+import { jsonToMarkdown, looksLikeMarkdown, markdownToJson } from "./markdown";
+import { SlashMenu, setSlashLocale } from "./slash-menu";
 
 declare global {
   interface Window {
@@ -112,8 +114,28 @@ const editor = new Editor({
     TaskSchedule.configure({
       onSchedule: (itemKey, text) => post({ type: "scheduleItem", key: itemKey, text }),
     }),
+    SlashMenu,
   ],
+  editorProps: {
+    // Pasting Markdown text (from a chat, a README, another note app) makes real blocks. Pasting
+    // from a web page or another rich source keeps its own formatting.
+    handlePaste(_view, event) {
+      const data = event.clipboardData;
+      const text = data?.getData("text/plain") ?? "";
+      const html = data?.getData("text/html") ?? "";
+      const richBlocks = /<(h[1-6]|ul|ol|li|table|blockquote|pre)[\s>]/i.test(html);
+      if (richBlocks || !looksLikeMarkdown(text)) return false;
+      insertMarkdown(text);
+      return true;
+    },
+  },
 });
+
+/** Puts Markdown in at the cursor as blocks (a heading, a list, a checklist, code…). */
+function insertMarkdown(markdown: string): void {
+  const content = markdownToJson(markdown).content;
+  if (content && content.length > 0) editor.chain().focus().insertContent(content).run();
+}
 window.__editor = editor;
 
 // ---- Live cursors (P11) ------------------------------------------------------------------------
@@ -168,6 +190,8 @@ function handle(message: BridgeMessage): void {
         editor.commands.focus();
         const tr = insertTextTransaction(editor.state, message.command.text);
         if (tr) editor.view.dispatch(tr);
+      } else if (message.command.name === "insertMarkdown") {
+        insertMarkdown(message.command.markdown);
       } else if (message.command.name === "insertImage") {
         editor.chain().focus().setImage({ src: message.command.uri }).run();
       } else {
@@ -185,6 +209,12 @@ function handle(message: BridgeMessage): void {
           ])
           .run();
       }
+      break;
+    case "locale":
+      setSlashLocale(message.lang);
+      break;
+    case "getMarkdown":
+      post({ type: "markdown", markdown: jsonToMarkdown(editor.getJSON()) });
       break;
     case "cursors":
       setRemoteCursors(editor.view, message.cursors);

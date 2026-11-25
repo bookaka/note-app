@@ -344,6 +344,8 @@ export const en: Record<MessageKey, string> = {
   fromNote: "From a note",
   deleteTask: "Delete task",
   taskDeleted: "Task deleted",
+  importMarkdown: "Import Markdown file",
+  markdownTooLarge: "That file is too large to import.",
   stepsLabel: "Steps",
   actionDone: "Done",
   moveUp: "Move up",

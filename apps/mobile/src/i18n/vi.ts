@@ -343,6 +343,8 @@ export const vi = {
   fromNote: "Từ ghi chú",
   deleteTask: "Xoá việc",
   taskDeleted: "Đã xoá việc",
+  importMarkdown: "Nhập file Markdown",
+  markdownTooLarge: "File này quá lớn để nhập.",
   stepsLabel: "Các bước",
   actionDone: "Xong",
   moveUp: "Lên trên",

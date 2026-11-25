@@ -191,4 +191,21 @@ describe("P14 bridge messages", () => {
     ).toBe(true);
     expect(parseBridgeMessage({ type: "scheduleItem", key: "../x", text: "a" }).ok).toBe(false);
   });
+
+  it("takes Markdown commands and the locale, and refuses bad ones", () => {
+    expect(
+      parseBridgeMessage({ type: "command", command: { name: "insertMarkdown", markdown: "# a" } }),
+    ).toEqual({
+      ok: true,
+      message: { type: "command", command: { name: "insertMarkdown", markdown: "# a" } },
+    });
+    expect(parseBridgeMessage({ type: "command", command: { name: "insertMarkdown" } }).ok).toBe(
+      false,
+    );
+    expect(parseBridgeMessage({ type: "locale", lang: "vi" }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "locale", lang: "fr" }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "getMarkdown" }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "markdown", markdown: "x" }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "markdown", markdown: 3 }).ok).toBe(false);
+  });
 });

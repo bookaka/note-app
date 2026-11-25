@@ -21,7 +21,12 @@ export type InsertCommand =
   | { name: "insertText"; text: string }
   | { name: "insertImage"; uri: string }
   // P6: a file chip, a link to att:<id> showing the label.
-  | { name: "insertFile"; id: string; label: string };
+  | { name: "insertFile"; id: string; label: string }
+  // Markdown text, put in at the cursor as headings, lists, checklists, code and so on.
+  | { name: "insertMarkdown"; markdown: string };
+
+/** The longest Markdown text taken in one go (a pasted or imported file). */
+export const MAX_MARKDOWN_CHARS = 1_000_000;
 
 export type BridgeMessage =
   | { type: "ready" }
@@ -43,7 +48,12 @@ export type BridgeMessage =
   // App -> web view: the time of the checklist items that have a task, shown at the end of each.
   | { type: "taskBadges"; badges: TaskBadge[] }
   // Web view -> app: the person tapped the clock of a checklist item (key = its stable Yjs id).
-  | { type: "scheduleItem"; key: string; text: string };
+  | { type: "scheduleItem"; key: string; text: string }
+  // App -> web view: the language of the slash menu ("vi" or "en").
+  | { type: "locale"; lang: "vi" | "en" }
+  // App -> web view: send the note as Markdown. Web view -> app: here it is.
+  | { type: "getMarkdown" }
+  | { type: "markdown"; markdown: string };
 
 /** The colors the page uses, as CSS colors (validated: hex or rgb/rgba only). */
 export interface EditorTheme {
@@ -151,6 +161,11 @@ function parseCommand(value: unknown): InsertCommand | string {
       return "insertFile needs a label";
     return { name: "insertFile", id: value.id, label: value.label };
   }
+  if (value.name === "insertMarkdown") {
+    if (typeof value.markdown !== "string" || value.markdown.length > MAX_MARKDOWN_CHARS)
+      return "insertMarkdown needs a markdown string";
+    return { name: "insertMarkdown", markdown: value.markdown };
+  }
   return "unknown command";
 }
 
@@ -241,6 +256,15 @@ export function parseBridgeMessage(raw: unknown): ParseResult<BridgeMessage> {
         message: { type: "theme", theme: { dark: t.dark, ...out } as unknown as EditorTheme },
       };
     }
+    case "locale":
+      if (raw.lang !== "vi" && raw.lang !== "en") return fail("locale needs vi or en");
+      return { ok: true, message: { type: "locale", lang: raw.lang } };
+    case "getMarkdown":
+      return { ok: true, message: { type: "getMarkdown" } };
+    case "markdown":
+      if (typeof raw.markdown !== "string" || raw.markdown.length > MAX_MARKDOWN_CHARS)
+        return fail("markdown needs a markdown string");
+      return { ok: true, message: { type: "markdown", markdown: raw.markdown } };
     case "taskBadges": {
       if (!Array.isArray(raw.badges) || raw.badges.length > MAX_BADGES)
         return fail("badges needs a short list");

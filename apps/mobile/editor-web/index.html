@@ -217,6 +217,70 @@
         opacity: 0.7;
       }
 
+      /* The "/" menu. */
+      .slash-menu {
+        position: fixed;
+        left: 14px;
+        right: 14px;
+        max-width: 360px;
+        max-height: 280px;
+        overflow-y: auto;
+        z-index: 20;
+        padding: 6px;
+        border-radius: 18px;
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        box-shadow: 0 12px 36px rgba(20, 20, 40, 0.22);
+      }
+      .slash-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 10px;
+        border-radius: 12px;
+      }
+      .slash-item.on {
+        background: var(--accent-soft);
+      }
+      .slash-icon {
+        flex: none;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--fill);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 14px;
+      }
+      .slash-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .slash-text b {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .slash-text i {
+        font-style: normal;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      /* Code blocks and quotes read as in a document. */
+      .ProseMirror pre code {
+        background: transparent;
+        padding: 0;
+        font-size: 14px;
+      }
+      .ProseMirror hr {
+        border: 0;
+        border-top: 1px solid var(--hairline);
+        margin: 1.2em 0;
+      }
+
       /* The formatting bar floats at the bottom as glass. */
       #toolbar {
         position: fixed;

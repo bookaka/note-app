@@ -10,6 +10,7 @@ import { Alert, Share, Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../../src/ui/text";
 import { WebView } from "react-native-webview";
 import * as Y from "yjs";
+import { MAX_MARKDOWN_CHARS } from "@note/shared";
 import { FolderPicker } from "../../src/components/folder-picker";
 import { MenuSheet } from "../../src/components/menu-sheet";
 import { TagEditor } from "../../src/components/tag-editor";
@@ -38,6 +39,7 @@ import { onRestore } from "../../src/versions";
 import { LockGate } from "../../src/components/lock-gate";
 import { CursorBoard } from "../../src/cursors";
 import { onWidgetEdit } from "../../src/widget-actions";
+import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -288,6 +290,13 @@ function NoteEditorScreen() {
     send();
     return bridge.onMessage((m) => m.type === "ready" && send());
   }, [bridge, p]);
+  // The "/" menu speaks the app's language.
+  const { lang: appLang } = useT();
+  useEffect(() => {
+    const send = () => bridge.send({ type: "locale", lang: appLang });
+    send();
+    return bridge.onMessage((m) => m.type === "ready" && send());
+  }, [bridge, appLang]);
   const { today, lang: taskLang } = useClock();
   const noteTasks = useStoreQuery((s) => effectiveTasks(s, s.tasksOfNote(id), today));
   useEffect(() => {
@@ -466,6 +475,7 @@ function NoteEditorScreen() {
     },
     { label: t("shareText"), onPress: shareText },
     { label: t("sharePdf"), onPress: () => void sharePdf() },
+    { label: t("importMarkdown"), onPress: () => void importMarkdown() },
     {
       label: prefs.locked ? t("unlockNoteAction") : t("lockNoteAction"),
       onPress: () => void toggleLock(),
@@ -481,6 +491,25 @@ function NoteEditorScreen() {
       onPress: () => store.pinToWidget(id, !pinned),
     },
   ];
+  // Markdown file (.md, .txt) into the note at the cursor, as headings, lists, checklists and code.
+  const importMarkdown = async () => {
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: ["text/markdown", "text/plain", "text/x-markdown"],
+        copyToCacheDirectory: true,
+      });
+      const file = picked.canceled ? undefined : picked.assets[0];
+      if (!file) return;
+      const text = await FileSystem.readAsStringAsync(file.uri);
+      if (text.length > MAX_MARKDOWN_CHARS) {
+        Alert.alert(t("markdownTooLarge"));
+        return;
+      }
+      bridge.send({ type: "command", command: { name: "insertMarkdown", markdown: text } });
+    } catch {
+      Alert.alert(t("somethingWentWrong"));
+    }
+  };
   const attachActions = [
     ...deviceActions,
     ...historyActions,
