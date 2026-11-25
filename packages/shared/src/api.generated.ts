@@ -1312,7 +1312,7 @@ export interface paths {
         };
         /**
          * The signed-in person's own items changed after a cursor (synced between their devices)
-         * @description Reminders, pinned notes and note templates (P12). Pass the last `next_after` as `after`
+         * @description Reminders, pinned notes, note templates (P12) and tasks (P14). Pass the last `next_after` as `after`
          *     (0 for everything) until `has_more` is false. A removed item comes back with `deleted` set and
          *     `data` null. The last write to reach the server wins.
          */
@@ -1334,7 +1334,7 @@ export interface paths {
                 "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
             };
             path: {
-                kind: "reminder" | "pin" | "template";
+                kind: "reminder" | "pin" | "template" | "task";
                 item_id: string;
             };
             cookie?: never;
@@ -1344,7 +1344,11 @@ export interface paths {
          * Create or replace one of the signed-in person's items
          * @description `data` by kind. reminder: `note_id` (uuid), `at` (ms since 1970), `repeat` (`none`, `daily`,
          *     `weekly`). pin (the item id is the note id): `at`. template: `name` (1-200 characters),
-         *     `body` (base64 Yjs state, at most 64 KiB). Unknown fields are refused.
+         *     `body` (base64 Yjs state, at most 64 KiB). task: `title`, `day` (YYYY-MM-DD or null), `start`
+         *     and `end` (minutes since local midnight or null; a time needs a day, an end needs a start and
+         *     is later), `remind` (minutes before the start, or null), `repeat`, `list`, `priority`,
+         *     `done_day`, `note_id` and `item_key` (a note, and optionally one of its checklist items), `created_at`.
+         *     Unknown fields are refused.
          */
         put: operations["putUserItem"];
         post?: never;
@@ -1825,7 +1829,7 @@ export interface components {
         };
         UserItem: {
             /** @enum {string} */
-            kind: "reminder" | "pin" | "template";
+            kind: "reminder" | "pin" | "template" | "task";
             /** Format: uuid */
             id: string;
             data: Record<string, never> | null;
@@ -4290,7 +4294,7 @@ export interface operations {
                 "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
             };
             path: {
-                kind: "reminder" | "pin" | "template";
+                kind: "reminder" | "pin" | "template" | "task";
                 item_id: string;
             };
             cookie?: never;
@@ -4328,7 +4332,7 @@ export interface operations {
                 "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
             };
             path: {
-                kind: "reminder" | "pin" | "template";
+                kind: "reminder" | "pin" | "template" | "task";
                 item_id: string;
             };
             cookie?: never;

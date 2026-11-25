@@ -1,6 +1,8 @@
 /** A small dialog that asks for a name (Android has no prompt). Errors from onSubmit are shown. */
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { usePalette } from "../ui/theme";
+import { Text, TextInput } from "../ui/text";
 import { errorKey } from "../errors";
 import { useT } from "../store/provider";
 
@@ -12,6 +14,7 @@ export function NameDialog(p: {
   onClose: () => void;
 }) {
   const { t } = useT();
+  const box = useDialogBox();
   const [name, setName] = useState(p.initial ?? "");
   const [error, setError] = useState<string | null>(null);
   const submit = () => {
@@ -26,7 +29,7 @@ export function NameDialog(p: {
   return (
     <Modal visible={p.visible} transparent animationType="fade" onRequestClose={p.onClose}>
       <View style={styles.backdrop}>
-        <View style={styles.box}>
+        <View style={[styles.box, box]}>
           <Text style={styles.title}>{p.title}</Text>
           <TextInput
             style={styles.input}
@@ -71,3 +74,9 @@ const styles = StyleSheet.create({
   button: { paddingHorizontal: 12, paddingVertical: 8 },
   primary: { fontWeight: "600", color: "#3b6cff" },
 });
+
+/** The box of a dialog in the theme's surface color. */
+export function useDialogBox() {
+  const p = usePalette();
+  return { backgroundColor: p.surface };
+}

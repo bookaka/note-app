@@ -5,17 +5,11 @@
  */
 import { router } from "expo-router";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-} from "react-native";
-import { useStore, useT } from "../../src/store/provider";
-import { contextNotes, type AiAnswer } from "../../src/sync/ai";
-import { useAi } from "../../src/sync/use-ai";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet } from "react-native";
+import { Text, TextInput } from "../src/ui/text";
+import { useStore, useT } from "../src/store/provider";
+import { contextNotes, type AiAnswer } from "../src/sync/ai";
+import { useAi } from "../src/sync/use-ai";
 
 export default function AskScreen() {
   const { t } = useT();

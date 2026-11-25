@@ -105,8 +105,8 @@ describe("schema", () => {
     );
     db.run("INSERT INTO settings (key, value) VALUES ('language', 'en')");
     migrate(db);
-    expect(SCHEMA_VERSION).toBe(8);
-    expect(db.get<{ user_version: number }>("PRAGMA user_version")?.user_version).toBe(8);
+    expect(SCHEMA_VERSION).toBe(9);
+    expect(db.get<{ user_version: number }>("PRAGMA user_version")?.user_version).toBe(9);
     expect(db.all("SELECT id FROM folders")).toEqual([{ id: "f1" }]);
     // v3 (P4): existing notes are this account's own, not shared with it.
     expect(db.all("SELECT id, folder_id, shared FROM notes")).toEqual([
@@ -130,6 +130,7 @@ describe("schema", () => {
       "pins",
       "item_outbox",
       "item_sync",
+      "tasks",
     ])
       expect(names, t).toContain(t);
     db.run("INSERT INTO sync_state (space) VALUES ('u1')");

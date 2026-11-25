@@ -1,28 +1,76 @@
 import { Stack } from "expo-router";
+import { useEffect } from "react";
+import { Appearance } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { StoreProvider } from "../src/store/provider";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DeviceExtras } from "../src/device-extras";
+import { useT } from "../src/store/provider";
+import { StoreProvider } from "../src/store/provider";
 import { SyncProvider } from "../src/sync/provider";
+import { ThemeProvider, usePalette, useThemeSetting } from "../src/ui/theme";
+
+/** The screens. Plain screens get a native header in the app's colors; sheets are glass over a scrim. */
+function Screens() {
+  const p = usePalette();
+  const { t } = useT();
+  const setting = useThemeSetting();
+  // Native parts (keyboard, pickers, the glass itself) follow the chosen theme too.
+  useEffect(() => {
+    Appearance.setColorScheme(setting === "system" ? "unspecified" : setting);
+  }, [setting]);
+  const header = {
+    headerShown: true,
+    headerStyle: { backgroundColor: p.bg },
+    headerTintColor: p.text,
+    headerTitleStyle: { fontWeight: "600" as const },
+    headerShadowVisible: false,
+    contentStyle: { backgroundColor: p.bg },
+  };
+  const sheet = {
+    headerShown: false,
+    presentation: "transparentModal" as const,
+    animation: "slide_from_bottom" as const,
+    contentStyle: { backgroundColor: "transparent" },
+  };
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
+      <Stack.Screen name="(main)" />
+      <Stack.Screen name="note/[id]" options={header} />
+      <Stack.Screen name="team/[id]" options={header} />
+      <Stack.Screen name="note/share/[id]" options={header} />
+      <Stack.Screen name="note/history/[id]" options={header} />
+      <Stack.Screen name="note/remind/[id]" options={header} />
+      <Stack.Screen name="note/comments/[id]" options={header} />
+      <Stack.Screen name="templates" options={{ ...header, title: t("fromTemplate") }} />
+      <Stack.Screen name="teams" options={{ ...header, title: t("teams") }} />
+      <Stack.Screen name="ask" options={{ ...header, title: t("askAi") }} />
+      <Stack.Screen name="trash" options={{ ...header, title: t("trash") }} />
+      <Stack.Screen name="notices" options={{ ...header, title: t("notices") }} />
+      <Stack.Screen
+        name="sign-in"
+        options={{ presentation: "modal", contentStyle: { backgroundColor: p.bg } }}
+      />
+      <Stack.Screen name="settings" options={sheet} />
+      <Stack.Screen name="folders" options={sheet} />
+      <Stack.Screen name="quick-add" options={sheet} />
+      <Stack.Screen name="task/[id]" options={sheet} />
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <StoreProvider>
-        <SyncProvider>
-          <DeviceExtras />
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(main)" />
-            <Stack.Screen name="note/[id]" options={{ headerShown: true }} />
-            <Stack.Screen name="team/[id]" options={{ headerShown: true }} />
-            <Stack.Screen name="note/share/[id]" options={{ headerShown: true }} />
-            <Stack.Screen name="note/history/[id]" options={{ headerShown: true }} />
-            <Stack.Screen name="note/remind/[id]" options={{ headerShown: true }} />
-            <Stack.Screen name="note/comments/[id]" options={{ headerShown: true }} />
-            <Stack.Screen name="templates" options={{ headerShown: true }} />
-            <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />
-          </Stack>
-        </SyncProvider>
-      </StoreProvider>
+      <SafeAreaProvider>
+        <StoreProvider>
+          <SyncProvider>
+            <ThemeProvider>
+              <DeviceExtras />
+              <Screens />
+            </ThemeProvider>
+          </SyncProvider>
+        </StoreProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

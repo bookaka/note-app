@@ -7,7 +7,7 @@
 import * as Y from "yjs";
 import type { LocalStore } from "./store";
 import { plainText } from "./note-text";
-import { checkTaskItem } from "./widget-data";
+import { setTaskItemChecked } from "./widget-data";
 
 export interface WidgetCheck {
   noteId: string;
@@ -16,9 +16,23 @@ export interface WidgetCheck {
 
 /** Applies one tap; true when the item was open and is now done. */
 export function applyWidgetCheck(store: LocalStore, c: WidgetCheck): boolean {
-  const note = store.getNote(c.noteId);
-  if (!note || note.deletedAt !== null) return false;
   if (store.notePrefs(c.noteId).locked) return false; // never shown on the widget; ignore a stale tap
+  return setNoteItemChecked(store, c.noteId, c.key, true);
+}
+
+/**
+ * Ticks or unticks one checklist item of a note as an ordinary local edit (stored, then synced like
+ * typing). True when the item existed and changed. Used by the widget and by tasks linked to items.
+ */
+export function setNoteItemChecked(
+  store: LocalStore,
+  noteId: string,
+  key: string,
+  checked: boolean,
+): boolean {
+  const note = store.getNote(noteId);
+  if (!note || note.deletedAt !== null) return false;
+  const c = { noteId, key };
   const doc = new Y.Doc();
   for (const u of store.loadBody(c.noteId)) {
     try {
@@ -31,7 +45,7 @@ export function applyWidgetCheck(store: LocalStore, c: WidgetCheck): boolean {
   doc.on("update", (u: Uint8Array) => {
     update = u;
   });
-  if (!checkTaskItem(doc, c.key) || !update) return false;
+  if (!setTaskItemChecked(doc, c.key, checked) || !update) return false;
   store.appendBody(c.noteId, update, plainText(doc));
   for (const fn of listeners) fn(c.noteId, update);
   return true;

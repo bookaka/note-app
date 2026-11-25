@@ -1,0 +1,190 @@
+/**
+ * Calendar (P14): a week at a glance and the chosen day's tasks. A dot under a day says it has
+ * tasks; repeating tasks show on the days they reach.
+ */
+import { router } from "expo-router";
+import { useMemo, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useT } from "../../src/store/provider";
+import { addDays, isDoneOn, isOnDay, weekStart } from "../../src/tasks/dates";
+import { longDate, monthName, weekdayShort } from "../../src/tasks/format";
+import { todayGroups } from "../../src/tasks/groups";
+import type { Task } from "../../src/tasks/model";
+import { useTasks } from "../../src/tasks/use-tasks";
+import { Icon } from "../../src/ui/icon";
+import { Card, Divider, GlassButton, Screen, SectionLabel, Title } from "../../src/ui/kit";
+import { BAR_SPACE } from "../../src/ui/tab-bar";
+import { TaskRow } from "../../src/ui/task-row";
+import { Text } from "../../src/ui/text";
+import { usePalette } from "../../src/ui/theme";
+
+/** The tasks that belong on a day, in time order (and, today, the overdue ones first). */
+function tasksOn(tasks: Task[], day: string, today: string): Task[] {
+  if (day === today) {
+    return todayGroups(tasks, today).flatMap((g) => g.tasks);
+  }
+  return tasks
+    .filter((t) => isOnDay(t, day))
+    .sort((a, b) => (a.startMin ?? 24 * 60) - (b.startMin ?? 24 * 60) || a.createdAt - b.createdAt);
+}
+
+export default function CalendarScreen() {
+  const { t, lang } = useT();
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  const { tasks, today } = useTasks();
+  const [selected, setSelected] = useState(today);
+  const start = weekStart(selected);
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(start, i)), [start]);
+  const dayTasks = tasksOn(tasks, selected, today);
+  const open = dayTasks.filter((x) => !isDoneOn(x, selected));
+
+  return (
+    <Screen>
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: insets.top + 14,
+          paddingBottom: BAR_SPACE + 20,
+          paddingHorizontal: 20,
+          gap: 14,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <View>
+            <Text style={{ fontSize: 13, color: p.textMuted, fontWeight: "500" }}>
+              {selected.slice(0, 4)}
+            </Text>
+            <Title>{monthName(lang, selected)}</Title>
+          </View>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <GlassButton
+              icon="chevron-left"
+              label={t("previousWeek")}
+              onPress={() => setSelected(addDays(selected, -7))}
+            />
+            <GlassButton
+              icon="chevron-right"
+              label={t("nextWeek")}
+              onPress={() => setSelected(addDays(selected, 7))}
+            />
+          </View>
+        </View>
+
+        <Card style={{ paddingVertical: 10, paddingHorizontal: 6 }}>
+          <View style={{ flexDirection: "row" }}>
+            {days.map((d) => {
+              const on = d === selected;
+              const isToday = d === today;
+              const has = tasks.some((x) => isOnDay(x, d) && !isDoneOn(x, d));
+              return (
+                <Pressable
+                  key={d}
+                  onPress={() => setSelected(d)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={longDate(lang, d)}
+                  style={styles.day}
+                >
+                  <Text
+                    style={{ fontSize: 11, fontWeight: "600", color: on ? p.accent : p.textMuted }}
+                  >
+                    {weekdayShort(lang, d)}
+                  </Text>
+                  <View
+                    style={[
+                      styles.num,
+                      {
+                        backgroundColor: on ? p.accent : "transparent",
+                        borderColor: isToday && !on ? p.accent : "transparent",
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 16,
+                        fontWeight: "600",
+                        color: on ? p.onAccent : isToday ? p.accent : p.text,
+                      }}
+                    >
+                      {Number(d.slice(8))}
+                    </Text>
+                  </View>
+                  <View style={[styles.dot, { backgroundColor: has ? p.accent : "transparent" }]} />
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+
+        <View style={styles.dayHeader}>
+          <SectionLabel>{longDate(lang, selected)}</SectionLabel>
+          {selected !== today && (
+            <Pressable onPress={() => setSelected(today)} accessibilityRole="button" hitSlop={8}>
+              <Text style={{ fontSize: 13, fontWeight: "600", color: p.accent }}>
+                {t("goToToday")}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+
+        {dayTasks.length === 0 ? (
+          <View style={{ alignItems: "center", gap: 12, marginTop: 24 }}>
+            <Text style={{ color: p.textMuted }}>{t("nothingThisDay")}</Text>
+            <Pressable
+              onPress={() => router.push({ pathname: "/quick-add", params: { day: selected } })}
+              accessibilityRole="button"
+              style={[styles.add, { backgroundColor: p.accentSoft }]}
+            >
+              <Icon name="plus" size={16} color={p.accent} />
+              <Text style={{ fontWeight: "600", color: p.accent }}>{t("addTask")}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Card>
+            {dayTasks.map((task, i) => (
+              <View key={task.id}>
+                {i > 0 && <Divider />}
+                <TaskRow task={task} today={selected} />
+              </View>
+            ))}
+          </Card>
+        )}
+        {open.length > 0 && dayTasks.length > 0 && selected !== today && (
+          <Pressable
+            onPress={() => router.push({ pathname: "/quick-add", params: { day: selected } })}
+            accessibilityRole="button"
+            style={[styles.add, { backgroundColor: p.accentSoft, alignSelf: "center" }]}
+          >
+            <Icon name="plus" size={16} color={p.accent} />
+            <Text style={{ fontWeight: "600", color: p.accent }}>{t("addTask")}</Text>
+          </Pressable>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
+  day: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 4 },
+  num: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+  },
+  dot: { width: 5, height: 5, borderRadius: 3 },
+  dayHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  add: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+  },
+});

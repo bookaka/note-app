@@ -1,15 +1,17 @@
 /** Change password: the current one and the new one twice (12 to 72 bytes, the server's rule). */
 import { useState } from "react";
-import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../ui/text";
 import { errorKey } from "../errors";
 import type { MessageKey } from "../i18n";
 import { newPasswordProblem } from "../password-rule";
 import { useT } from "../store/provider";
 import { useSession } from "../sync/provider";
-import { dialogStyles } from "./name-dialog";
+import { dialogStyles, useDialogBox } from "./name-dialog";
 
 export function PasswordDialog(p: { visible: boolean; onClose: () => void }) {
   const { t } = useT();
+  const box = useDialogBox();
   const { session } = useSession();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -43,7 +45,7 @@ export function PasswordDialog(p: { visible: boolean; onClose: () => void }) {
   return (
     <Modal visible={p.visible} transparent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
-        <View style={styles.box}>
+        <View style={[styles.box, box]}>
           <Text style={styles.title}>{t("changePassword")}</Text>
           <TextInput
             style={styles.input}

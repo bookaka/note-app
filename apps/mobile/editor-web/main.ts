@@ -16,6 +16,7 @@ import {
 } from "@note/shared";
 import { baseExtensions } from "./extensions";
 import { CURSOR_CSS, localCursor, RemoteCursors, setRemoteCursors } from "./cursors";
+import { setTaskBadges, TaskSchedule } from "./task-schedule";
 import { insertTextTransaction } from "./insert-text";
 
 declare global {
@@ -108,6 +109,9 @@ const editor = new Editor({
     ImageWithAssets,
     Collaboration.configure({ document: doc, field: DOC_FRAGMENT_NAME }),
     RemoteCursors,
+    TaskSchedule.configure({
+      onSchedule: (itemKey, text) => post({ type: "scheduleItem", key: itemKey, text }),
+    }),
   ],
 });
 window.__editor = editor;
@@ -185,6 +189,24 @@ function handle(message: BridgeMessage): void {
     case "cursors":
       setRemoteCursors(editor.view, message.cursors);
       break;
+    case "taskBadges":
+      setTaskBadges(editor.view, message.badges);
+      break;
+    case "theme": {
+      const root = document.documentElement;
+      const t = message.theme;
+      root.style.setProperty("--bg", t.bg);
+      root.style.setProperty("--text", t.text);
+      root.style.setProperty("--muted", t.muted);
+      root.style.setProperty("--accent", t.accent);
+      root.style.setProperty("--accent-soft", t.accentSoft);
+      root.style.setProperty("--hairline", t.hairline);
+      root.style.setProperty("--fill", t.fill);
+      root.style.setProperty("--surface", t.surface);
+      root.style.setProperty("--glass", t.glass);
+      root.style.colorScheme = t.dark ? "dark" : "light";
+      break;
+    }
     case "asset": {
       assets.set(message.id, message.uri);
       for (const img of waiting.get(message.id) ?? []) img.src = message.uri || PLACEHOLDER;

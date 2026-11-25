@@ -1,6 +1,7 @@
 /** The search field above the list (debounced), with "only here" when a folder or tag is shown. */
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../ui/text";
 import { useT } from "../store/provider";
 import { useUiState } from "../ui-state";
 

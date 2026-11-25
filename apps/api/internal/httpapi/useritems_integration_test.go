@@ -161,3 +161,66 @@ func TestUserItemCursorsNeverSkipConcurrentWrites(t *testing.T) {
 		t.Errorf("a reader following the cursor saw %d of 40 writes", len(seen))
 	}
 }
+
+// P14: tasks are validated like the app validates them, and carry between devices.
+func TestUserItemsKeepTasksAndRefuseNonsense(t *testing.T) {
+	e := newNotesEnv(t)
+	ok := map[string]any{
+		"title": "  Gọi khách ABC ", "day": "2026-11-26", "start": 540, "end": 600, "remind": 15,
+		"repeat": "none", "list": "Công việc", "priority": true, "done_day": nil,
+		"note_id": noteA, "item_key": "3737771221:13", "created_at": 1795543994371,
+	}
+	if st := e.putItem(e.alice, "task", itemA, ok); st != 200 {
+		t.Fatalf("put task: %d", st)
+	}
+	p := e.items(t, e.alice, 0, 0)
+	if len(p.Items) != 1 || p.Items[0].Kind != "task" || p.Items[0].Data["title"] != "Gọi khách ABC" || p.Items[0].Data["note_id"] != noteA {
+		t.Fatalf("list: %+v", p)
+	}
+	if q := e.items(t, e.bob, 0, 0); len(q.Items) != 0 {
+		t.Errorf("bob sees alice's task: %+v", q)
+	}
+	// A task with no date or time is fine, as is a repeating one.
+	free := map[string]any{"title": "Đọc sách", "day": nil, "start": nil, "end": nil, "remind": nil, "repeat": "daily",
+		"list": "", "priority": false, "done_day": nil, "note_id": nil, "item_key": nil, "created_at": 1}
+	if st := e.putItem(e.alice, "task", itemB, free); st != 200 {
+		t.Errorf("put free task: %d", st)
+	}
+	with := func(k string, v any) map[string]any {
+		m := map[string]any{}
+		for key, val := range ok {
+			m[key] = val
+		}
+		m[k] = v
+		return m
+	}
+	if st := e.putItem(e.alice, "task", itemB, with("item_key", nil)); st != 200 {
+		t.Errorf("a task may point at a note alone: %d", st)
+	}
+	for name, bad := range map[string]map[string]any{
+		"empty title":         with("title", "   "),
+		"end before start":    with("end", 500),
+		"end without start":   with("start", nil),
+		"time without day":    with("day", nil),
+		"bad day":             with("day", "2026-02-30"),
+		"minute out of range": with("start", 1500),
+		"reminder no start":   with("remind", 5),
+		"unknown repeat":      with("repeat", "monthly"),
+		"item without note":   with("note_id", nil),
+		"bad item key":        with("item_key", "abc"),
+		"no creation time":    with("created_at", 0),
+		"extra field":         with("secret", "x"),
+	} {
+		if name == "reminder no start" {
+			bad = with("start", nil)
+			bad["end"] = nil
+			bad["remind"] = 5
+		}
+		if st := e.putItem(e.alice, "task", itemA, bad); st != 400 {
+			t.Errorf("%s: %d", name, st)
+		}
+	}
+	if resp := e.client.Do("DELETE", "/v1/me/items/task/"+itemA, nil, e.alice...); resp.Status != 204 {
+		t.Errorf("delete task: %d", resp.Status)
+	}
+}

@@ -1,11 +1,12 @@
 /** Notices from the server (for now: an edit that reached a deleted note was kept in a copy). */
 import { router } from "expo-router";
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { errorKey } from "../../src/errors";
-import { useStore, useT } from "../../src/store/provider";
-import { parseServerTime } from "../../src/sync/api";
-import { noticeMessage } from "../../src/sync/notices";
-import { useNotices } from "../../src/sync/provider";
+import { Alert, FlatList, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../src/ui/text";
+import { errorKey } from "../src/errors";
+import { useStore, useT } from "../src/store/provider";
+import { parseServerTime } from "../src/sync/api";
+import { noticeMessage } from "../src/sync/notices";
+import { useNotices } from "../src/sync/provider";
 
 export default function NoticesScreen() {
   const { t, date } = useT();

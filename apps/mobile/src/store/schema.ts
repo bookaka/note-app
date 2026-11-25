@@ -9,7 +9,7 @@
  */
 import type { Db } from "./db";
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 const V1 = `
 CREATE TABLE folders (
@@ -240,6 +240,42 @@ ALTER TABLE attachments ADD COLUMN ocr_text TEXT;
 ALTER TABLE attachments ADD COLUMN ocr_done INTEGER NOT NULL DEFAULT 0;
 `;
 
+/**
+ * P14: tasks (things to do with a day, a time range, a reminder, a repeat) and the sync queue
+ * accepting them. SQLite cannot change a CHECK, so item_outbox is rebuilt.
+ */
+const V9 = `
+CREATE TABLE tasks (
+  id TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  title TEXT NOT NULL,
+  day TEXT,
+  start_min INTEGER,
+  end_min INTEGER,
+  remind_min INTEGER,
+  repeat TEXT NOT NULL DEFAULT 'none' CHECK (repeat IN ('none', 'daily', 'weekly')),
+  list TEXT NOT NULL DEFAULT '',
+  priority INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1)),
+  done_day TEXT,
+  note_id TEXT,
+  item_key TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX tasks_space_day ON tasks (space, day);
+CREATE INDEX tasks_item ON tasks (note_id, item_key);
+CREATE TABLE item_outbox_v9 (
+  space TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('reminder', 'pin', 'template', 'task')),
+  id TEXT NOT NULL,
+  rev INTEGER NOT NULL,
+  PRIMARY KEY (space, kind, id)
+);
+INSERT INTO item_outbox_v9 SELECT space, kind, id, rev FROM item_outbox;
+DROP TABLE item_outbox;
+ALTER TABLE item_outbox_v9 RENAME TO item_outbox;
+`;
+
 const SEARCH_FTS = `CREATE VIRTUAL TABLE search USING fts5 (note_id UNINDEXED, title, body, tags, tokenize = 'unicode61')`;
 export const SEARCH_PLAIN = `CREATE TABLE search (note_id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, tags TEXT NOT NULL)`;
 
@@ -304,6 +340,12 @@ export function migrateTo(db: Db, target: number): { fts: boolean } {
     db.tx(() => {
       db.exec(V8);
       db.exec("PRAGMA user_version = 8");
+    });
+  }
+  if (version < 9 && target >= 9) {
+    db.tx(() => {
+      db.exec(V9);
+      db.exec("PRAGMA user_version = 9");
     });
   }
   const search = db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'search'");

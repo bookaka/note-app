@@ -1,6 +1,7 @@
 /** The catalog message to show for an error from the store, the session or the server. */
 import type { MessageKey } from "./i18n";
 import { FolderCycleError, FolderInTrashError } from "./store/folders";
+import { InvalidTaskError } from "./store/tasks";
 import { InvalidNameError, InvalidTagError, InvalidTitleError } from "./store/text";
 import {
   ApiError,
@@ -31,6 +32,7 @@ export function errorKey(error: unknown): MessageKey {
   if (error instanceof InvalidNameError) return "nameTooLong";
   if (error instanceof InvalidTagError) return "tooManyTags";
   if (error instanceof InvalidTitleError) return "titleTooLong";
+  if (error instanceof InvalidTaskError) return "invalidTask";
   if (error instanceof SessionEndedError) return "sessionEnded";
   if (error instanceof UpgradeRequiredError) return "updateRequired";
   if (error instanceof NetworkError) return "serverUnreachable";

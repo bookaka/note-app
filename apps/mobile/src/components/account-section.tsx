@@ -1,19 +1,25 @@
-/** The account part of Settings: sign in, change password, sign out (here or everywhere), upload
- * notes made before sign-in. Sign-out with unsent changes warns first. */
+/**
+ * The account part of Settings (P14): sign in, change password, link Google, upload notes made
+ * before sign-in, sign out (here or everywhere). Sign-out with unsent changes warns first.
+ */
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
+import { Text } from "../ui/text";
 import { errorKey } from "../errors";
 import { useStore, useStoreQuery, useT } from "../store/provider";
 import { useSession } from "../sync/provider";
+import { Card, Divider } from "../ui/kit";
+import { usePalette } from "../ui/theme";
 import { GoogleLinkDialog } from "./google-link-dialog";
 import { GuestUploadDialog, hasGuestRows } from "./guest-upload-dialog";
 import { PasswordDialog } from "./password-dialog";
 
 export function AccountSection() {
   const { t } = useT();
+  const p = usePalette();
   const store = useStore();
-  const { session, state, email, syncNow } = useSession();
+  const { session, state, syncNow } = useSession();
   const guestRows = useStoreQuery((s) => hasGuestRows(s.spaceCounts("guest")));
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -43,54 +49,49 @@ export function AccountSection() {
       },
     ]);
 
+  const rows: { label: string; onPress: () => void; tone?: "danger" | "accent" }[] = [];
+  if (state === "signed_out")
+    rows.push({ label: t("signIn"), onPress: () => router.push("/sign-in"), tone: "accent" });
+  if (state === "ended")
+    rows.push({ label: t("signInAgain"), onPress: () => router.push("/sign-in"), tone: "accent" });
+  if (state === "signed_in") {
+    rows.push({ label: t("changePassword"), onPress: () => setPasswordOpen(true) });
+    rows.push({ label: t("linkGoogle"), onPress: () => setGoogleOpen(true) });
+    if (guestRows) rows.push({ label: t("uploadGuestLater"), onPress: () => setUploadOpen(true) });
+    rows.push({ label: t("signOutEverywhere"), onPress: signOutEverywhere });
+  }
+  if (state !== "signed_out") rows.push({ label: t("signOut"), onPress: signOut, tone: "danger" });
+
   return (
-    <View>
-      <Text style={styles.header}>{t("account")}</Text>
-      {state === "signed_out" && (
-        <Row label={t("signIn")} onPress={() => router.push("/sign-in")} />
-      )}
-      {state !== "signed_out" && email !== null && (
-        <Text style={styles.line}>{t("signedInAs", { email })}</Text>
-      )}
+    <View style={{ gap: 8 }}>
       {state === "ended" && (
-        <>
-          <Text style={[styles.line, styles.warning]}>{t("sessionEnded")}</Text>
-          <Row label={t("signInAgain")} onPress={() => router.push("/sign-in")} />
-        </>
+        <Text style={{ color: p.warn, paddingHorizontal: 4 }}>{t("sessionEnded")}</Text>
       )}
-      {state === "signed_in" && (
-        <>
-          <Row label={t("changePassword")} onPress={() => setPasswordOpen(true)} />
-          <Row label={t("linkGoogle")} onPress={() => setGoogleOpen(true)} />
-          {guestRows && <Row label={t("uploadGuestLater")} onPress={() => setUploadOpen(true)} />}
-          <Row label={t("signOutEverywhere")} onPress={signOutEverywhere} />
-        </>
-      )}
-      {state !== "signed_out" && <Row label={t("signOut")} onPress={signOut} />}
+      <Card>
+        {rows.map((r, i) => (
+          <View key={r.label}>
+            {i > 0 && <Divider inset={14} />}
+            <Pressable
+              onPress={r.onPress}
+              accessibilityRole="button"
+              style={{ paddingHorizontal: 14, paddingVertical: 13 }}
+            >
+              <Text
+                style={{
+                  fontSize: 15,
+                  color: r.tone === "danger" ? p.danger : r.tone === "accent" ? p.accent : p.text,
+                  fontWeight: r.tone ? "600" : "400",
+                }}
+              >
+                {r.label}
+              </Text>
+            </Pressable>
+          </View>
+        ))}
+      </Card>
       <PasswordDialog visible={passwordOpen} onClose={() => setPasswordOpen(false)} />
       <GuestUploadDialog visible={uploadOpen} onClose={() => setUploadOpen(false)} />
       <GoogleLinkDialog visible={googleOpen} onClose={() => setGoogleOpen(false)} />
     </View>
   );
 }
-
-function Row(p: { label: string; onPress: () => void }) {
-  return (
-    <Pressable style={styles.row} onPress={p.onPress} accessibilityRole="button">
-      <Text>{p.label}</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  header: {
-    fontSize: 12,
-    fontWeight: "600",
-    opacity: 0.6,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  line: { paddingHorizontal: 16, paddingVertical: 8 },
-  warning: { color: "#b26a00" },
-  row: { paddingHorizontal: 16, paddingVertical: 12 },
-});

@@ -13,10 +13,9 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Text, TextInput } from "../../../src/ui/text";
 import { LockGate } from "../../../src/components/lock-gate";
 import { errorKey } from "../../../src/errors";
 import type { MessageKey } from "../../../src/i18n";

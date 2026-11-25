@@ -7,30 +7,33 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, interactive-widget=resizes-content"
     />
     <style>
+      /* The app sends its theme (light or dark) over the bridge; these are the light defaults. */
+      :root {
+        --bg: #ffffff;
+        --text: #15161a;
+        --muted: #6b6f7b;
+        --accent: #4a55b8;
+        --accent-soft: rgba(74, 85, 184, 0.1);
+        --hairline: rgba(20, 20, 40, 0.08);
+        --fill: rgba(20, 20, 40, 0.06);
+        --surface: #ffffff;
+        --glass: rgba(255, 255, 255, 0.62);
+        color-scheme: light;
+      }
       html,
       body {
         margin: 0;
         padding: 0;
         height: 100%;
-        font-family: sans-serif;
-        background: #ffffff;
-        color: #111111;
-      }
-      #toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-        padding: 6px;
-        background: #f3f4f6;
-        border-bottom: 1px solid #d1d5db;
-        flex: 0 0 auto;
-      }
-      #toolbar button {
-        font-size: 15px;
-        padding: 6px 9px;
-        border: 1px solid #9ca3af;
-        border-radius: 6px;
-        background: #ffffff;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        -webkit-tap-highlight-color: transparent;
       }
       html {
         overflow: hidden;
@@ -46,56 +49,274 @@
       #editor {
         flex: 1 1 auto;
         overflow-y: auto;
-        padding: 10px 12px 20vh;
+        padding: 6px 22px 110px;
       }
       .ProseMirror {
         outline: none;
         min-height: 50vh;
         font-size: 17px;
-        line-height: 1.45;
+        line-height: 1.55;
+        caret-color: var(--accent);
+      }
+      .ProseMirror ::selection {
+        background: var(--accent-soft);
       }
       .ProseMirror h1,
       .ProseMirror h2,
       .ProseMirror h3 {
-        margin: 0.6em 0 0.3em;
+        margin: 0.9em 0 0.3em;
+        letter-spacing: -0.015em;
+        line-height: 1.25;
       }
       .ProseMirror p {
-        margin: 0.3em 0;
+        margin: 0.35em 0;
+      }
+      .ProseMirror a {
+        color: var(--accent);
+      }
+      .ProseMirror blockquote {
+        margin: 0.6em 0;
+        padding-left: 14px;
+        border-left: 3px solid var(--hairline);
+        color: var(--muted);
+      }
+      .ProseMirror code,
+      .ProseMirror pre {
+        background: var(--fill);
+        border-radius: 8px;
+      }
+      .ProseMirror code {
+        padding: 1px 5px;
+      }
+      .ProseMirror pre {
+        padding: 10px 12px;
+        overflow-x: auto;
       }
       .ProseMirror img {
         max-width: 100%;
         height: auto;
+        border-radius: 12px;
       }
+
+      /* Checklists: round ticks in the accent color. */
       ul[data-type="taskList"] {
         list-style: none;
-        padding-left: 4px;
+        padding-left: 2px;
       }
       ul[data-type="taskList"] li {
         display: flex;
         align-items: flex-start;
-        gap: 8px;
+        gap: 10px;
       }
       ul[data-type="taskList"] li > label {
-        margin-top: 3px;
+        margin-top: 5px;
+        flex: none;
+        display: flex;
       }
       ul[data-type="taskList"] li > div {
         flex: 1;
+        min-width: 0;
+      }
+      ul[data-type="taskList"] input[type="checkbox"] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 21px;
+        height: 21px;
+        margin: 0;
+        border-radius: 50%;
+        border: 1.6px solid var(--muted);
+        background: transparent;
+        display: grid;
+        place-content: center;
+      }
+      ul[data-type="taskList"] input[type="checkbox"]:checked {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      ul[data-type="taskList"] input[type="checkbox"]:checked::after {
+        content: "";
+        width: 10px;
+        height: 5px;
+        border-left: 2px solid var(--bg);
+        border-bottom: 2px solid var(--bg);
+        transform: rotate(-45deg) translate(1px, -1px);
+      }
+      ul[data-type="taskList"] li[data-checked="true"] > div {
+        color: var(--muted);
+        text-decoration: line-through;
+      }
+      ul[data-type="taskList"] li[data-checked="true"] .task-chip {
+        text-decoration: none;
+      }
+
+      /* The time of a checklist item (P14). */
+      .task-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: 8px;
+        padding: 1px 8px;
+        height: 22px;
+        border: 0;
+        border-radius: 11px;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        vertical-align: 1px;
+        user-select: none;
+        -webkit-user-select: none;
+        background: var(--fill);
+        color: var(--muted);
+      }
+      .task-chip.idle {
+        padding: 0 6px;
+        background: transparent;
+        opacity: 0.55;
+      }
+      .task-chip.accent {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .task-chip.danger {
+        background: rgba(220, 80, 66, 0.14);
+        color: #d8574a;
+      }
+      .task-chip.done {
+        text-decoration: none;
+        opacity: 0.7;
+      }
+
+      /* The formatting bar floats at the bottom as glass. */
+      #toolbar {
+        position: fixed;
+        left: 50%;
+        bottom: 12px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 2px;
+        padding: 5px;
+        border-radius: 26px;
+        background: var(--glass);
+        -webkit-backdrop-filter: blur(18px) saturate(190%);
+        backdrop-filter: blur(18px) saturate(190%);
+        border: 1px solid var(--hairline);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.55),
+          0 10px 30px rgba(20, 20, 40, 0.16);
+        max-width: calc(100% - 16px);
+      }
+      #toolbar button {
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        border: 0;
+        border-radius: 19px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #toolbar button[data-action="tasks"] {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      #toolbar button:active {
+        background: var(--fill);
       }
     </style>
   </head>
   <body>
-    <div id="toolbar">
-      <!-- Symbols only: the toolbar reads the same in Vietnamese and English (P2). -->
-      <button data-action="h2">H</button>
-      <button data-action="bold"><b>B</b></button>
-      <button data-action="italic"><i>I</i></button>
-      <button data-action="bullets">&bull;&#8801;</button>
-      <button data-action="numbers">1.&#8801;</button>
-      <button data-action="tasks">&#9745;</button>
-      <button data-action="undo">&#8630;</button>
-      <button data-action="redo">&#8631;</button>
-    </div>
     <div id="editor"></div>
+    <div id="toolbar" role="toolbar" aria-label="Format">
+      <!-- Symbols only: the toolbar reads the same in Vietnamese and English (P2). -->
+      <button data-action="h2" aria-label="Heading"><b>H</b></button>
+      <button data-action="bold" aria-label="Bold"><b>B</b></button>
+      <button data-action="italic" aria-label="Italic"><i>I</i></button>
+      <button data-action="bullets" aria-label="Bullets">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <path d="M9 6h11M9 12h11M9 18h11" />
+          <circle cx="4.5" cy="6" r="1" fill="currentColor" />
+          <circle cx="4.5" cy="12" r="1" fill="currentColor" />
+          <circle cx="4.5" cy="18" r="1" fill="currentColor" />
+        </svg>
+      </button>
+      <button data-action="numbers" aria-label="Numbers">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <path d="M10 6h11M10 12h11M10 18h11" />
+          <path
+            d="M4 5l1.5-1v4M3.5 11.5h3L3.5 15h3M3.5 17.5h3v3h-3"
+            stroke-width="1.4"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+      <button data-action="tasks" aria-label="Checklist">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="4" width="7" height="7" rx="2" />
+          <path d="M5 7.5l1.2 1.2L8.5 6" />
+          <path d="M13 7.5h8M13 16.5h8" />
+          <rect x="3" y="13" width="7" height="7" rx="2" />
+        </svg>
+      </button>
+      <button data-action="undo" aria-label="Undo">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M9 14L4 9l5-5" />
+          <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
+        </svg>
+      </button>
+      <button data-action="redo" aria-label="Redo">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M15 14l5-5-5-5" />
+          <path d="M20 9H9a5 5 0 0 0 0 10h3" />
+        </svg>
+      </button>
+    </div>
     <script>
       __BUNDLE__;
     </script>

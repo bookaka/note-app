@@ -1,7 +1,8 @@
 /** The trash: binned notes and folder branches, days left, restore and delete forever. */
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import type { TrashItem } from "../../src/store";
-import { useStore, useStoreQuery, useT } from "../../src/store/provider";
+import { Alert, FlatList, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../src/ui/text";
+import type { TrashItem } from "../src/store";
+import { useStore, useStoreQuery, useT } from "../src/store/provider";
 
 export default function TrashScreen() {
   const { t } = useT();

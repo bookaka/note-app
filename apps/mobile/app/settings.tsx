@@ -1,0 +1,154 @@
+/**
+ * Account and settings as a sheet (P14), opened from the avatar on the Checklist: the account,
+ * the language and the theme, the default reminder, and the ways to the rest (teams, AI, notices,
+ * trash).
+ */
+import Constants from "expo-constants";
+import { router, type Href } from "expo-router";
+import { Pressable, View } from "react-native";
+import { Text } from "../src/ui/text";
+import { AccountSection } from "../src/components/account-section";
+import { SyncStatusLine } from "../src/components/sync-status";
+import { SyncWarningsSection } from "../src/components/sync-warnings";
+import { createLargeTestNote } from "../src/dev-tools";
+import type { LanguageSetting, ThemeSetting } from "../src/store";
+import { useStore, useStoreQuery, useT } from "../src/store/provider";
+import { useNotices, useSession } from "../src/sync/provider";
+import { defaultRemind } from "../src/tasks/edit";
+import { Icon, type IconName } from "../src/ui/icon";
+import { Card, Divider, SectionLabel, Segmented } from "../src/ui/kit";
+import { Sheet } from "../src/ui/sheet";
+import { remindText } from "../src/ui/task-row";
+import { usePalette, useThemeSetting } from "../src/ui/theme";
+
+const REMIND_CYCLE: (number | null)[] = [15, 0, 5, 60, 1440, null];
+
+export default function SettingsSheet() {
+  const { t } = useT();
+  const p = usePalette();
+  const store = useStore();
+  const { state, email } = useSession();
+  const notices = useNotices();
+  const language = (useStoreQuery((s) => s.getSetting("language")) ?? "system") as LanguageSetting;
+  const theme: ThemeSetting = useThemeSetting();
+  const remind = defaultRemind(useStoreQuery((s) => s.getSetting("defaultRemind")));
+
+  const go = (href: Href) => {
+    router.back();
+    router.push(href);
+  };
+  const nextRemind = () => {
+    const next = REMIND_CYCLE[(REMIND_CYCLE.indexOf(remind) + 1) % REMIND_CYCLE.length] ?? null;
+    store.setSetting("defaultRemind", next === null ? "none" : String(next));
+  };
+
+  const link = (icon: IconName, label: string, onPress: () => void, detail?: string) => (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14 }}
+    >
+      <Icon name={icon} size={18} color={p.textMuted} />
+      <Text style={{ flex: 1, fontSize: 15 }}>{label}</Text>
+      {detail !== undefined && <Text style={{ fontSize: 15, color: p.textFaint }}>{detail}</Text>}
+      <Icon name="chevron-right" size={16} color={p.textFaint} />
+    </Pressable>
+  );
+
+  return (
+    <Sheet onClose={() => router.back()} scroll>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View
+          style={{
+            width: 46,
+            height: 46,
+            borderRadius: 23,
+            backgroundColor: p.accentSoft,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Text style={{ fontSize: 18, fontWeight: "700", color: p.accent }}>
+            {state !== "signed_out" && email ? email.charAt(0).toUpperCase() : "·"}
+          </Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 16, fontWeight: "600" }} numberOfLines={1}>
+            {state !== "signed_out" && email ? email : t("notSignedIn")}
+          </Text>
+          <SyncStatusLine />
+        </View>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={8}>
+          <Text style={{ fontSize: 15, fontWeight: "600", color: p.accent }}>{t("done")}</Text>
+        </Pressable>
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <SectionLabel>{t("language")}</SectionLabel>
+        <Segmented<LanguageSetting>
+          label={t("language")}
+          value={language}
+          onChange={(v) => store.setSetting("language", v)}
+          options={[
+            { value: "system", label: t("languageSystem") },
+            { value: "vi", label: t("languageVi") },
+            { value: "en", label: t("languageEn") },
+          ]}
+        />
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <SectionLabel>{t("theme")}</SectionLabel>
+        <Segmented<ThemeSetting>
+          label={t("theme")}
+          value={theme}
+          onChange={(v) => store.setSetting("theme", v)}
+          options={[
+            { value: "system", label: t("languageSystem") },
+            { value: "light", label: t("themeLight") },
+            { value: "dark", label: t("themeDark") },
+          ]}
+        />
+      </View>
+
+      <Card>
+        {link(
+          "bell",
+          t("defaultRemind"),
+          nextRemind,
+          remind === null ? t("remindNone") : remindText(t, remind),
+        )}
+        <Divider inset={14} />
+        {link("users", t("teams"), () => go("/teams"))}
+        <Divider inset={14} />
+        {link("star", t("askAi"), () => go("/ask"))}
+        <Divider inset={14} />
+        {link(
+          "inbox",
+          t("notices"),
+          () => go("/notices"),
+          notices.items.length > 0 ? String(notices.items.length) : undefined,
+        )}
+        <Divider inset={14} />
+        {link("trash-2", t("trash"), () => go("/trash"))}
+      </Card>
+
+      <View style={{ gap: 8 }}>
+        <SectionLabel>{t("account")}</SectionLabel>
+        <AccountSection />
+      </View>
+      <SyncWarningsSection />
+
+      <Text style={{ fontSize: 12, color: p.textFaint, textAlign: "center" }}>
+        {t("about", { version: Constants.expoConfig?.version ?? "0.0.0" })}
+      </Text>
+      {__DEV__ && (
+        <Pressable onPress={() => createLargeTestNote(store)}>
+          <Text style={{ fontSize: 12, color: p.textFaint, textAlign: "center" }}>
+            {`DEV · 100k · FTS ${store.fts ? "on" : "off"}`}
+          </Text>
+        </Pressable>
+      )}
+    </Sheet>
+  );
+}

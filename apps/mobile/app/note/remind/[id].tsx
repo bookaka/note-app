@@ -6,7 +6,8 @@
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../../src/ui/text";
 import { ensureNotificationPermission } from "../../../src/expo-reminders";
 import { presetTimes } from "../../../src/reminders";
 import type { Repeat } from "../../../src/store/reminders";

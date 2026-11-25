@@ -3,7 +3,8 @@
  * Google page opens; afterwards "Sign in with Google" works for this account.
  */
 import { useState } from "react";
-import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../ui/text";
 import { errorKey } from "../errors";
 import type { MessageKey } from "../i18n";
 import { useT } from "../store/provider";
@@ -11,10 +12,11 @@ import { ApiError } from "../sync/api";
 import { GOOGLE_REDIRECT } from "../sync/google";
 import { useSession } from "../sync/provider";
 import { newPkce, runGoogle } from "../sync/use-google";
-import { dialogStyles } from "./name-dialog";
+import { dialogStyles, useDialogBox } from "./name-dialog";
 
 export function GoogleLinkDialog(p: { visible: boolean; onClose: () => void }) {
   const { t } = useT();
+  const box = useDialogBox();
   const { session } = useSession();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<MessageKey | null>(null);
@@ -54,7 +56,7 @@ export function GoogleLinkDialog(p: { visible: boolean; onClose: () => void }) {
   return (
     <Modal visible={p.visible} transparent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
-        <View style={styles.box}>
+        <View style={[styles.box, box]}>
           <Text style={styles.title}>{t("linkGoogle")}</Text>
           <Text style={styles.hint}>{t("linkGoogleHint")}</Text>
           <TextInput

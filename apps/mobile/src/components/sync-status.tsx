@@ -1,5 +1,6 @@
 /** One line in the drawer: synced, syncing, offline (with how many changes wait), or why not. */
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet } from "react-native";
+import { Text } from "../ui/text";
 import { useT } from "../store/provider";
 import { useSyncStatus } from "../sync/provider";
 import { statusKey } from "../sync/status-text";

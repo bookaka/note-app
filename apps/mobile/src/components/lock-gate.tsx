@@ -4,7 +4,8 @@
  */
 import { Stack } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../ui/text";
 import { confirmOwner } from "../biometrics";
 import { useStoreQuery, useT } from "../store/provider";
 

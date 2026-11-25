@@ -6,9 +6,10 @@
  * newer, and goes to the server next).
  */
 import { base64ToBytes, bytesToBase64 } from "@note/shared";
+import { type Repeat, validTask } from "../tasks/model";
 import type { StoreContext } from "./context";
 
-export type ItemKind = "reminder" | "pin" | "template";
+export type ItemKind = "reminder" | "pin" | "template" | "task";
 
 export interface QueuedItem {
   kind: ItemKind;
@@ -51,6 +52,38 @@ function dataOf(ctx: StoreContext, kind: ItemKind, id: string): Record<string, u
       ctx.space,
     );
     return p ? { at: p.pinned_at } : null;
+  }
+  if (kind === "task") {
+    const r = ctx.db.get<{
+      title: string;
+      day: string | null;
+      start_min: number | null;
+      end_min: number | null;
+      remind_min: number | null;
+      repeat: string;
+      list: string;
+      priority: number;
+      done_day: string | null;
+      note_id: string | null;
+      item_key: string | null;
+      created_at: number;
+    }>("SELECT * FROM tasks WHERE id = ? AND space = ?", id, ctx.space);
+    return r
+      ? {
+          title: r.title,
+          day: r.day,
+          start: r.start_min,
+          end: r.end_min,
+          remind: r.remind_min,
+          repeat: r.repeat,
+          list: r.list,
+          priority: r.priority === 1,
+          done_day: r.done_day,
+          note_id: r.note_id,
+          item_key: r.item_key,
+          created_at: r.created_at,
+        }
+      : null;
   }
   const t = ctx.db.get<{ name: string; body: Uint8Array }>(
     "SELECT name, body FROM templates WHERE id = ? AND space = ?",
@@ -126,6 +159,31 @@ export function applyRemoteItems(ctx: StoreContext, items: RemoteItem[]): number
             d.at,
           );
         }
+      } else if (it.kind === "task") {
+        ctx.db.run("DELETE FROM tasks WHERE id = ? AND space = ?", it.id, ctx.space);
+        const task = d && readRemoteTask(d);
+        if (task) {
+          ctx.db.run(
+            `INSERT INTO tasks (id, space, title, day, start_min, end_min, remind_min, repeat, list,
+                                priority, done_day, note_id, item_key, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            it.id,
+            ctx.space,
+            task.title,
+            task.day,
+            task.start,
+            task.end,
+            task.remind,
+            task.repeat,
+            task.list,
+            task.priority ? 1 : 0,
+            task.done_day,
+            task.note_id,
+            task.item_key,
+            task.created_at,
+            ctx.now(),
+          );
+        }
       } else if (it.kind === "template") {
         ctx.db.run("DELETE FROM templates WHERE id = ? AND space = ?", it.id, ctx.space);
         if (d && typeof d.name === "string" && typeof d.body === "string") {
@@ -151,6 +209,55 @@ export function applyRemoteItems(ctx: StoreContext, items: RemoteItem[]): number
     }
   });
   return changed;
+}
+
+interface RemoteTask {
+  title: string;
+  day: string | null;
+  start: number | null;
+  end: number | null;
+  remind: number | null;
+  repeat: Repeat;
+  list: string;
+  priority: boolean;
+  done_day: string | null;
+  note_id: string | null;
+  item_key: string | null;
+  created_at: number;
+}
+
+/** A task from the server, or null when its shape is not one this app understands. */
+function readRemoteTask(d: Record<string, unknown>): RemoteTask | null {
+  const str = (v: unknown) => (typeof v === "string" ? v : null);
+  const int = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : null);
+  const title = str(d.title);
+  const repeat = d.repeat;
+  const created = int(d.created_at);
+  if (title === null || created === null) return null;
+  if (repeat !== "none" && repeat !== "daily" && repeat !== "weekly") return null;
+  const t: RemoteTask = {
+    title,
+    day: str(d.day),
+    start: int(d.start),
+    end: int(d.end),
+    remind: int(d.remind),
+    repeat,
+    list: str(d.list) ?? "",
+    priority: d.priority === true,
+    done_day: str(d.done_day),
+    note_id: str(d.note_id),
+    item_key: str(d.item_key),
+    created_at: created,
+  };
+  const ok = validTask({
+    title: t.title,
+    day: t.day,
+    startMin: t.start,
+    endMin: t.end,
+    remindMin: t.remind,
+    list: t.list,
+  });
+  return ok ? t : null;
 }
 
 export function itemCursor(ctx: StoreContext): number {

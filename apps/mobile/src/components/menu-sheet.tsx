@@ -1,7 +1,8 @@
 /** A list of actions shown over the screen. */
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../ui/text";
 import { useT } from "../store/provider";
-import { dialogStyles } from "./name-dialog";
+import { dialogStyles, useDialogBox } from "./name-dialog";
 
 export interface MenuAction {
   label: string;
@@ -16,10 +17,11 @@ export function MenuSheet(p: {
   onClose: () => void;
 }) {
   const { t } = useT();
+  const box = useDialogBox();
   return (
     <Modal visible={p.visible} transparent animationType="fade" onRequestClose={p.onClose}>
       <Pressable style={dialogStyles.backdrop} onPress={p.onClose}>
-        <View style={dialogStyles.box}>
+        <View style={[dialogStyles.box, box]}>
           {p.title !== undefined && (
             <Text style={styles.title} numberOfLines={1}>
               {p.title}

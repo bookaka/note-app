@@ -5,16 +5,8 @@
  */
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Alert, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../../src/ui/text";
 import { errorKey } from "../../src/errors";
 import type { MessageKey } from "../../src/i18n";
 import { useT } from "../../src/store/provider";

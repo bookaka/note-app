@@ -12,6 +12,9 @@ import { expoScheduler, noteOfResponse } from "./expo-reminders";
 import { systemRecognizer } from "./expo-ocr";
 import { runOcr } from "./ocr";
 import { reconcileReminders } from "./reminders";
+import { toDay } from "./tasks/dates";
+import { effectiveTasks } from "./tasks/link";
+import { taskReminders } from "./tasks/reminders";
 import { useStore, useT } from "./store/provider";
 import { buildSnapshot } from "./widget-data";
 import { applyWidgetCheck } from "./widget-actions";
@@ -21,7 +24,7 @@ const DEBOUNCE_MS = 1500;
 
 export function DeviceExtras() {
   const store = useStore();
-  const { t } = useT();
+  const { t, lang } = useT();
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -36,10 +39,17 @@ export function DeviceExtras() {
       try {
         // P12: to-dos checked on the iOS widget while the app was not running.
         for (const c of takeQueuedChecks()) applyWidgetCheck(store, c);
-        await reconcileReminders(store.activeReminders(), expoScheduler, {
-          untitled: t("untitled"),
-          body: t("reminderBody"),
-        }).catch((e: unknown) => console.warn(`reminders: ${e instanceof Error ? e.name : ""}`));
+        // Note reminders (P10) and the reminders of tasks (P14), in one pass.
+        const now = Date.now();
+        const tasks = effectiveTasks(store, store.listTasks(), toDay(new Date(now)));
+        await reconcileReminders(
+          [
+            ...store.activeReminders(),
+            ...taskReminders(tasks, now, lang, (time) => t("taskStartsAt", { time })),
+          ],
+          expoScheduler,
+          { untitled: t("untitled"), body: t("reminderBody") },
+        ).catch((e: unknown) => console.warn(`reminders: ${e instanceof Error ? e.name : ""}`));
         const snapshot = buildSnapshot(
           store.widgetNotes(),
           (id) => store.loadBody(id),
@@ -81,7 +91,7 @@ export function DeviceExtras() {
       sub.remove();
       if (timer) clearTimeout(timer);
     };
-  }, [store, t]);
+  }, [store, t, lang]);
 
   // A tapped reminder opens its note (also when the tap started the app).
   const last = Notifications.useLastNotificationResponse();

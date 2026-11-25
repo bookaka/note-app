@@ -1,0 +1,167 @@
+/**
+ * Search (P14): notes (title, text, tags, file names, text in images) and tasks, in one field. The
+ * microphone takes the voice commands of before: "find …", "read note …", "new note …".
+ */
+import { router } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { NoteRow } from "../../src/components/note-row";
+import { errorKey } from "../../src/errors";
+import { useStore, useStoreQuery, useT } from "../../src/store/provider";
+import { useTasks } from "../../src/tasks/use-tasks";
+import { parseVoiceCommand } from "../../src/voice/commands";
+import { useVoice } from "../../src/voice/use-voice";
+import { Glass } from "../../src/ui/glass";
+import { Icon } from "../../src/ui/icon";
+import { Card, Divider, Screen, SectionLabel, Title } from "../../src/ui/kit";
+import { BAR_SPACE } from "../../src/ui/tab-bar";
+import { TaskRow } from "../../src/ui/task-row";
+import { Text, TextInput } from "../../src/ui/text";
+import { usePalette } from "../../src/ui/theme";
+
+const fold = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase();
+
+export default function SearchScreen() {
+  const { t } = useT();
+  const p = usePalette();
+  const store = useStore();
+  const voice = useVoice();
+  const insets = useSafeAreaInsets();
+  const { tasks, today } = useTasks();
+  const [text, setText] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(text.trim()), 150);
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  const notes = useStoreQuery((s) => (query === "" ? [] : s.search(query).map((h) => h.note)));
+  const found = useMemo(() => {
+    const q = fold(query);
+    return q === ""
+      ? []
+      : tasks.filter((x) => fold(x.title).includes(q) || fold(x.list).includes(q));
+  }, [tasks, query]);
+
+  const command = () =>
+    voice.listen((spoken) => {
+      const c = parseVoiceCommand(spoken);
+      if (!c) {
+        Alert.alert(t("voiceUnknownCommand"));
+        return;
+      }
+      if (c.kind === "find") {
+        setText(c.query);
+        return;
+      }
+      if (c.kind === "read") {
+        const hit = store.search(c.query)[0];
+        if (!hit) Alert.alert(t("voiceNoNote", { query: c.query }));
+        else router.push(`/note/${hit.note.id}?read=1`);
+        return;
+      }
+      try {
+        const note = store.createNote({ title: c.title });
+        router.push(`/note/${note.id}`);
+      } catch (e) {
+        Alert.alert(t(errorKey(e)));
+      }
+    });
+
+  return (
+    <Screen>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          paddingTop: insets.top + 14,
+          paddingBottom: BAR_SPACE + 20,
+          paddingHorizontal: 20,
+          gap: 12,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Title>{t("tabSearch")}</Title>
+        <Glass radius={23} style={{ height: 46 }}>
+          <View style={styles.field}>
+            <Icon name="search" size={17} color={p.textMuted} />
+            <TextInput
+              style={styles.input}
+              value={text}
+              onChangeText={setText}
+              placeholder={t("searchEverything")}
+              returnKeyType="search"
+              accessibilityLabel={t("tabSearch")}
+            />
+            {text !== "" && (
+              <Pressable onPress={() => setText("")} hitSlop={8} accessibilityLabel={t("clear")}>
+                <Icon name="x-circle" size={17} color={p.textFaint} />
+              </Pressable>
+            )}
+            <Pressable
+              onPress={() => (voice.listening ? voice.stop() : command())}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t("voiceCommand")}
+            >
+              <Icon name="mic" size={18} color={voice.listening ? p.danger : p.textMuted} />
+            </Pressable>
+          </View>
+        </Glass>
+        {voice.listening && (
+          <Text style={{ color: p.textMuted, fontStyle: "italic" }}>
+            {voice.heard || t("listening")}
+          </Text>
+        )}
+
+        {query === "" && (
+          <Text style={{ color: p.textMuted, textAlign: "center", marginTop: 32 }}>
+            {t("searchHint")}
+          </Text>
+        )}
+        {query !== "" && found.length === 0 && notes.length === 0 && (
+          <Text style={{ color: p.textMuted, textAlign: "center", marginTop: 32 }}>
+            {t("noResults")}
+          </Text>
+        )}
+
+        {found.length > 0 && (
+          <View style={{ gap: 8 }}>
+            <SectionLabel>{t("groupTasks")}</SectionLabel>
+            <Card>
+              {found.slice(0, 20).map((task, i) => (
+                <View key={task.id}>
+                  {i > 0 && <Divider />}
+                  <TaskRow task={task} today={today} showDay />
+                </View>
+              ))}
+            </Card>
+          </View>
+        )}
+        {notes.length > 0 && (
+          <View style={{ gap: 8 }}>
+            <SectionLabel>{t("tabNotes")}</SectionLabel>
+            <Card>
+              {notes.map((n, i) => (
+                <View key={n.id}>
+                  {i > 0 && <Divider inset={16} />}
+                  <NoteRow note={n} />
+                </View>
+              ))}
+            </Card>
+          </View>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16 },
+  input: { flex: 1, fontSize: 15, paddingVertical: 0 },
+});

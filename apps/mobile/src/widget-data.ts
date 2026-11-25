@@ -100,6 +100,33 @@ export function taskItems(doc: Y.Doc): { key: string; text: string; checked: boo
   return out;
 }
 
+/** Whether the checklist item with this key is ticked; null when the note has no such item. */
+export function taskItemState(doc: Y.Doc, key: string): boolean | null {
+  let state: boolean | null = null;
+  walkTaskItems(doc, (el) => {
+    if (state === null && elementKey(el) === key) state = isChecked(el);
+  });
+  return state;
+}
+
+/** Ticks or unticks the item with this key in one transaction; false when nothing changed. */
+export function setTaskItemChecked(
+  doc: Y.Doc,
+  key: string,
+  checked: boolean,
+  origin: unknown = null,
+): boolean {
+  let target: Y.XmlElement | null = null;
+  walkTaskItems(doc, (el) => {
+    if (!target && elementKey(el) === key) target = el;
+  });
+  if (!target) return false;
+  const el: Y.XmlElement = target;
+  if (isChecked(el) === checked) return false;
+  doc.transact(() => el.setAttribute("checked", checked as unknown as string), origin);
+  return true;
+}
+
 /**
  * Marks the task item with this key done, in one transaction with the given origin. Marking (not
  * toggling) makes a repeated or late tap harmless. Returns false when there is no such open item.

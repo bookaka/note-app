@@ -132,3 +132,57 @@ describe("attachment messages (P6)", () => {
     ).toBe(false);
   });
 });
+
+describe("P14 bridge messages", () => {
+  const theme = {
+    dark: true,
+    bg: "#0E0F13",
+    text: "#F2F3F7",
+    muted: "rgba(160,164,178,1)",
+    accent: "#97A1F5",
+    accentSoft: "rgba(151,161,245,0.18)",
+    hairline: "rgba(255,255,255,0.09)",
+    fill: "rgba(255,255,255,0.08)",
+    surface: "#1A1B21",
+    glass: "rgba(40,42,52,0.55)",
+  };
+  it("accepts a theme and refuses anything that is not a plain color", () => {
+    expect(parseBridgeMessage({ type: "theme", theme }).ok).toBe(true);
+    expect(
+      parseBridgeMessage({ type: "theme", theme: { ...theme, bg: "red; background:url(x)" } }).ok,
+    ).toBe(false);
+    expect(
+      parseBridgeMessage({ type: "theme", theme: { ...theme, accent: "url(javascript:1)" } }).ok,
+    ).toBe(false);
+    expect(parseBridgeMessage({ type: "theme", theme: { ...theme, dark: "yes" } }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "theme", theme: { dark: true } }).ok).toBe(false);
+  });
+  it("accepts task badges and a schedule request, with limits", () => {
+    expect(
+      parseBridgeMessage({
+        type: "taskBadges",
+        badges: [{ key: "12:3", label: "14:00", tone: "accent" }],
+      }).ok,
+    ).toBe(true);
+    expect(
+      parseBridgeMessage({
+        type: "taskBadges",
+        badges: [{ key: "x", label: "14:00", tone: "accent" }],
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseBridgeMessage({
+        type: "taskBadges",
+        badges: [{ key: "1:2", label: "x".repeat(61), tone: "accent" }],
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseBridgeMessage({ type: "taskBadges", badges: [{ key: "1:2", label: "a", tone: "pink" }] })
+        .ok,
+    ).toBe(false);
+    expect(
+      parseBridgeMessage({ type: "scheduleItem", key: "3737771221:13", text: "Mua sữa" }).ok,
+    ).toBe(true);
+    expect(parseBridgeMessage({ type: "scheduleItem", key: "../x", text: "a" }).ok).toBe(false);
+  });
+});

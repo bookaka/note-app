@@ -1,6 +1,7 @@
 /** Folder actions in the drawer: new folder, and per folder new subfolder, rename, move, delete. */
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text } from "react-native";
+import { Alert, Pressable, StyleSheet } from "react-native";
+import { Text } from "../ui/text";
 import { errorKey } from "../errors";
 import type { FolderNode } from "../store";
 import { useStore, useT } from "../store/provider";

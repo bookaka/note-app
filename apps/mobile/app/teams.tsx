@@ -4,12 +4,13 @@
  */
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { errorKey } from "../../src/errors";
-import type { MessageKey } from "../../src/i18n";
-import { useT } from "../../src/store/provider";
-import { useSession } from "../../src/sync/provider";
-import { TeamsClient, cleanTeamName, extractCode, type Team } from "../../src/sync/teams";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../src/ui/text";
+import { errorKey } from "../src/errors";
+import type { MessageKey } from "../src/i18n";
+import { useT } from "../src/store/provider";
+import { useSession } from "../src/sync/provider";
+import { TeamsClient, cleanTeamName, extractCode, type Team } from "../src/sync/teams";
 
 export default function TeamsScreen() {
   const { t } = useT();

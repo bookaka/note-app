@@ -1,6 +1,6 @@
 # Roadmap: note
 Source: project-plan (plan: project-plan/03-plan.md v5, architecture: project-plan/04-design.md v5)
-Last updated: 2026-11-24 (P3b to P8, P10 to P12 built; Docker checks done; P9 prepared, waiting for the user)
+Last updated: 2026-11-25 (P14 UI redesign built on Android; P3b to P8, P10 to P12 built; P9 prepared, waiting for the user)
 
 Two tracks run side by side after P1: the **app track** (P2, P3a-app) and the **API track** (P3a-api). Each phase is still a separate run. The tracks meet at P3a-app, where the app connects to the real API.
 
@@ -21,3 +21,4 @@ Two tracks run side by side after P1: the **app track** (P2, P3a-app) and the **
 | P11 | Everyday features: pin/recent, file-name search, export/share, templates, phone lock, live cursors, Google sign-in in the app, comments and mentions | P4, P5, P10 | M | no | standard | built | p11-everyday-features |
 | P12 | Follow-ups: check to-dos on the widget, reminders/pins/templates synced between a person's devices, on-device OCR for search | P10, P11 | M | no | standard | built (iOS parts not built) | p12-follow-ups |
 | P13 | Web version | P3a-P5 | L | no | standard | not started | - |
+| P14 | UI redesign and day checklist: tabs, tasks with time, reminders, languages, themes, glass | P10-P12 | L | no | standard | built (Android; iOS not built) | p14-ui-redesign |

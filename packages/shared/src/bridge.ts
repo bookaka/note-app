@@ -37,7 +37,49 @@ export type BridgeMessage =
   // P11 live cursors. Web view -> app: this editor's selection (JSON of two Yjs relative
   // positions), null when the editor lost focus. App -> web view: the other people's cursors.
   | { type: "cursor"; cursor: string | null }
-  | { type: "cursors"; cursors: RemoteCursor[] };
+  | { type: "cursors"; cursors: RemoteCursor[] }
+  // P14. App -> web view: the colors of the app's theme (the page follows light and dark).
+  | { type: "theme"; theme: EditorTheme }
+  // App -> web view: the time of the checklist items that have a task, shown at the end of each.
+  | { type: "taskBadges"; badges: TaskBadge[] }
+  // Web view -> app: the person tapped the clock of a checklist item (key = its stable Yjs id).
+  | { type: "scheduleItem"; key: string; text: string };
+
+/** The colors the page uses, as CSS colors (validated: hex or rgb/rgba only). */
+export interface EditorTheme {
+  dark: boolean;
+  bg: string;
+  text: string;
+  muted: string;
+  accent: string;
+  accentSoft: string;
+  hairline: string;
+  fill: string;
+  surface: string;
+  glass: string;
+}
+
+/** The time shown at the end of a checklist item. */
+export interface TaskBadge {
+  key: string;
+  label: string;
+  tone: "accent" | "danger" | "done";
+}
+
+const CSS_COLOR = /^(#[0-9a-fA-F]{3,8}|rgba?\(\s*[\d.]+\s*(,\s*[\d.]+\s*){2,3}\))$/;
+const ITEM_KEY = /^\d{1,12}:\d{1,12}$/;
+const THEME_COLORS = [
+  "bg",
+  "text",
+  "muted",
+  "accent",
+  "accentSoft",
+  "hairline",
+  "fill",
+  "surface",
+  "glass",
+] as const;
+const MAX_BADGES = 500;
 
 /** Another person's cursor shown in the editor (P11). */
 export interface RemoteCursor {
@@ -182,6 +224,45 @@ export function parseBridgeMessage(raw: unknown): ParseResult<BridgeMessage> {
       }
       return { ok: true, message: { type: "cursors", cursors } };
     }
+    case "theme": {
+      const t = raw.theme;
+      if (!isRecord(t) || typeof t.dark !== "boolean") return fail("theme needs a dark flag");
+      const out: Record<string, string> = {};
+      for (const k of THEME_COLORS) {
+        const v = t[k];
+        if (typeof v !== "string" || !CSS_COLOR.test(v))
+          return fail(`theme color ${k} is not a color`);
+        out[k] = v;
+      }
+      return {
+        ok: true,
+        message: { type: "theme", theme: { dark: t.dark, ...out } as unknown as EditorTheme },
+      };
+    }
+    case "taskBadges": {
+      if (!Array.isArray(raw.badges) || raw.badges.length > MAX_BADGES)
+        return fail("badges needs a short list");
+      const badges: TaskBadge[] = [];
+      for (const b of raw.badges as unknown[]) {
+        if (
+          !isRecord(b) ||
+          typeof b.key !== "string" ||
+          !ITEM_KEY.test(b.key) ||
+          typeof b.label !== "string" ||
+          b.label.length > 60 ||
+          (b.tone !== "accent" && b.tone !== "danger" && b.tone !== "done")
+        )
+          return fail("a badge is malformed");
+        badges.push({ key: b.key, label: b.label, tone: b.tone });
+      }
+      return { ok: true, message: { type: "taskBadges", badges } };
+    }
+    case "scheduleItem":
+      if (typeof raw.key !== "string" || !ITEM_KEY.test(raw.key))
+        return fail("scheduleItem needs an item key");
+      if (typeof raw.text !== "string" || raw.text.length > 2000)
+        return fail("scheduleItem needs short text");
+      return { ok: true, message: { type: "scheduleItem", key: raw.key, text: raw.text } };
     default:
       return fail("unknown message type");
   }

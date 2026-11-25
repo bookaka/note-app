@@ -1,5 +1,6 @@
 /** Settings: the changes the server refused (the last 50), newest first. */
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../ui/text";
 import { useStoreQuery, useT } from "../store/provider";
 import { warningKey } from "../sync/status-text";
 

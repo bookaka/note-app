@@ -3,7 +3,8 @@
  * (saved from a note's menu), which can be removed here. The note lands where the list is.
  */
 import { router, Stack } from "expo-router";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../src/ui/text";
 import { errorKey } from "../src/errors";
 import type { MessageKey } from "../src/i18n";
 import { useStore, useStoreQuery, useT } from "../src/store/provider";

@@ -1,0 +1,285 @@
+/** Small building blocks shared by the screens (P14). */
+import * as Haptics from "expo-haptics";
+import { type ReactNode, useId } from "react";
+import { Pressable, StyleSheet, Text, type TextStyle, View, type ViewStyle } from "react-native";
+import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from "react-native-svg";
+import { Glass } from "./glass";
+import { Icon, type IconName } from "./icon";
+import { usePalette } from "./theme";
+
+const WASH_HEIGHT = 340;
+
+/** A screen: the background color with a soft wash of accent color at the top. */
+export function Screen({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const p = usePalette();
+  const id = `wash${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  return (
+    <View style={[{ flex: 1, backgroundColor: p.bg }, style]}>
+      <Svg pointerEvents="none" width="100%" height={WASH_HEIGHT} style={styles.wash}>
+        <Defs>
+          <SvgGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={p.glow} />
+            <Stop offset="1" stopColor={p.bg} />
+          </SvgGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height={WASH_HEIGHT} fill={`url(#${id})`} />
+      </Svg>
+      {children}
+    </View>
+  );
+}
+
+export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const p = usePalette();
+  return (
+    <View
+      style={[
+        {
+          backgroundColor: p.surface,
+          borderRadius: 18,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: p.hairline,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+export function Divider({ inset = 46 }: { inset?: number }) {
+  const p = usePalette();
+  return (
+    <View
+      style={{ height: StyleSheet.hairlineWidth, backgroundColor: p.hairline, marginLeft: inset }}
+    />
+  );
+}
+
+export function SectionLabel({ children, tone }: { children: ReactNode; tone?: "danger" }) {
+  const p = usePalette();
+  return (
+    <Text
+      style={{
+        fontSize: 12,
+        fontWeight: "600",
+        letterSpacing: 0.2,
+        paddingLeft: 4,
+        color: tone === "danger" ? p.danger : p.textMuted,
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
+
+export function Title({ children, style }: { children: ReactNode; style?: TextStyle }) {
+  const p = usePalette();
+  return (
+    <Text style={[{ fontSize: 32, fontWeight: "700", letterSpacing: -0.8, color: p.text }, style]}>
+      {children}
+    </Text>
+  );
+}
+
+/** The round tick of a task: empty ring, or filled with a check when done. */
+export function Check({
+  done,
+  onPress,
+  tone,
+  size = 22,
+  label,
+}: {
+  done: boolean;
+  onPress?: () => void;
+  tone?: "danger" | "accent";
+  size?: number;
+  label: string;
+}) {
+  const p = usePalette();
+  const ring = tone === "danger" ? p.danger : tone === "accent" ? p.accent : p.textFaint;
+  return (
+    <Pressable
+      onPress={() => {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+        onPress?.();
+      }}
+      hitSlop={10}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: done }}
+      accessibilityLabel={label}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        borderWidth: done ? 0 : 1.6,
+        borderColor: ring,
+        backgroundColor: done ? p.accent : "transparent",
+        alignItems: "center",
+        justifyContent: "center",
+        marginTop: 1,
+      }}
+    >
+      {done && <Icon name="check" size={size * 0.62} color={p.onAccent} />}
+    </Pressable>
+  );
+}
+
+export function Chip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress?: () => void;
+}) {
+  const p = usePalette();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      style={{
+        height: 32,
+        paddingHorizontal: 14,
+        borderRadius: 16,
+        justifyContent: "center",
+        backgroundColor: selected ? p.accent : p.fill,
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 13,
+          fontWeight: selected ? "600" : "500",
+          color: selected ? p.onAccent : p.text,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** A segmented control on glass: the chosen segment is a raised piece of glass. */
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  const p = usePalette();
+  return (
+    <Glass radius={21} style={{ height: 42 }}>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+        style={{ flex: 1, flexDirection: "row", padding: 4 }}
+      >
+        {options.map((o) => {
+          const on = o.value === value;
+          const inner = (
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: on ? "700" : "500",
+                color: on ? p.text : p.textMuted,
+              }}
+              numberOfLines={1}
+            >
+              {o.label}
+            </Text>
+          );
+          return (
+            <Pressable
+              key={o.value}
+              onPress={() => onChange(o.value)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              style={{ flex: 1 }}
+            >
+              {on ? (
+                <Glass radius={17} raised style={{ flex: 1 }}>
+                  <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+                    {inner}
+                  </View>
+                </Glass>
+              ) : (
+                <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+                  {inner}
+                </View>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+    </Glass>
+  );
+}
+
+/** A round button on glass (account, folders, voice…). */
+export function GlassButton({
+  icon,
+  label,
+  onPress,
+  size = 42,
+  text,
+}: {
+  icon?: IconName;
+  label: string;
+  onPress: () => void;
+  size?: number;
+  text?: string;
+}) {
+  const p = usePalette();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}>
+      <Glass radius={size / 2} interactive style={{ width: size, height: size }}>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+          {icon ? (
+            <Icon name={icon} size={size * 0.43} color={p.text} />
+          ) : (
+            <Text style={{ fontSize: 15, fontWeight: "600", color: p.text }}>{text}</Text>
+          )}
+        </View>
+      </Glass>
+    </Pressable>
+  );
+}
+
+/** A small label with a colored soft background (time, list, priority). */
+export function Pill({
+  label,
+  tone = "muted",
+}: {
+  label: string;
+  tone?: "accent" | "muted" | "warn" | "danger";
+}) {
+  const p = usePalette();
+  const bg = tone === "accent" ? p.accentSoft : tone === "danger" ? p.dangerSoft : p.fill;
+  const fg =
+    tone === "accent"
+      ? p.accent
+      : tone === "danger"
+        ? p.danger
+        : tone === "warn"
+          ? p.warn
+          : p.textMuted;
+  return (
+    <View
+      style={{ backgroundColor: bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}
+    >
+      <Text style={{ fontSize: 12, fontWeight: "600", color: fg }}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wash: { position: "absolute", left: 0, right: 0, top: 0 },
+});

@@ -1,182 +1,185 @@
-/** The note list of the current place (all notes, a folder, a tag), with search, ＋ and voice commands. */
-import { router, useNavigation } from "expo-router";
-import { useLayoutEffect } from "react";
-import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { NoteRow } from "../../src/components/note-row";
-import { SearchBar } from "../../src/components/search-bar";
-import { errorKey } from "../../src/errors";
-import { useStore, useStoreQuery, useT } from "../../src/store/provider";
-import { useUiState } from "../../src/ui-state";
-import { parseVoiceCommand } from "../../src/voice/commands";
-import { useVoice } from "../../src/voice/use-voice";
+/**
+ * Checklist (P14): the day's tasks and the ones coming up, from every note and from quick add.
+ * Today's list is grouped as overdue, anytime, morning, afternoon, evening and done; a thin bar
+ * shows how much of today is finished.
+ */
+import { router } from "expo-router";
+import { useMemo, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../src/ui/text";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSession } from "../../src/sync/provider";
+import { timeLabel } from "../../src/tasks/dates";
+import { longDate, relativeDay } from "../../src/tasks/format";
+import {
+  counts as countTasks,
+  type Filter,
+  type Group,
+  nextToday,
+  noDateGroups,
+  progress,
+  todayGroups,
+  upcomingGroups,
+} from "../../src/tasks/groups";
+import { useTasks } from "../../src/tasks/use-tasks";
+import { useT } from "../../src/store/provider";
+import {
+  Card,
+  Divider,
+  GlassButton,
+  Screen,
+  Segmented,
+  SectionLabel,
+  Title,
+} from "../../src/ui/kit";
+import { BAR_SPACE } from "../../src/ui/tab-bar";
+import { TaskRow } from "../../src/ui/task-row";
+import { usePalette } from "../../src/ui/theme";
 
-export default function NotesScreen() {
-  const { t } = useT();
-  const store = useStore();
-  const navigation = useNavigation();
-  const { place, query, setQuery } = useUiState();
-  const voice = useVoice();
-  const scopeOnly = useUiState((s) => s.scopeOnly);
-  const folderName = useStoreQuery((s) =>
-    place.kind === "folder" && place.id !== null ? s.getFolder(place.id)?.name : undefined,
-  );
-  const title =
-    place.kind === "tag"
-      ? `# ${place.tag}`
-      : (folderName ?? (place.kind === "all" ? t("allNotes") : t("topLevel")));
-  useLayoutEffect(() => navigation.setOptions({ title }), [navigation, title]);
+export default function ChecklistScreen() {
+  const p = usePalette();
+  const { t, lang } = useT();
+  const insets = useSafeAreaInsets();
+  const { tasks, today, nowMin } = useTasks();
+  const { state, email } = useSession();
+  const [filter, setFilter] = useState<Filter>("today");
 
-  const searching = query.trim() !== "";
-  // P11: notes opened lately on this device, above the list of all notes.
-  const recent = useStoreQuery((s) =>
-    place.kind === "all" && query.trim() === "" ? s.recentNotes(8) : [],
+  const groups: Group[] = useMemo(
+    () =>
+      filter === "today"
+        ? todayGroups(tasks, today)
+        : filter === "upcoming"
+          ? upcomingGroups(tasks, today)
+          : noDateGroups(tasks),
+    [tasks, today, filter],
   );
-  const notes = useStoreQuery((s) =>
-    searching
-      ? s.search(query, scopeOnly && place.kind !== "all" ? place : undefined).map((h) => h.note)
-      : s.listNotes(place),
-  );
+  const counts = useMemo(() => countTasks(tasks, today), [tasks, today]);
+  const prog = progress(tasks, today);
+  const next = nextToday(tasks, today, nowMin);
+  const fraction = prog.total === 0 ? 0 : prog.done / prog.total;
 
-  // A note made while a tag is shown carries that tag, so it shows up in the list.
-  const create = () => {
-    try {
-      const note = store.createNote({
-        folderId: place.kind === "folder" ? place.id : null,
-        tags: place.kind === "tag" ? [place.tag] : [],
-      });
-      router.push(`/note/${note.id}?new=1`);
-    } catch (e) {
-      Alert.alert(t(errorKey(e)));
-    }
+  const groupLabel = (g: Group): string => {
+    if (g.key.startsWith("day:")) return relativeDay(lang, g.key.slice(4), today);
+    const labels = {
+      overdue: t("groupOverdue"),
+      anytime: t("groupAnytime"),
+      morning: t("groupMorning"),
+      afternoon: t("groupAfternoon"),
+      evening: t("groupEvening"),
+      done: t("groupDone"),
+      nodate: t("groupNoDate"),
+    } as const;
+    return labels[g.key as keyof typeof labels];
   };
 
-  // P7 (R6.AC2): "new note …", "find …", "read note …" in Vietnamese or English.
-  const command = () =>
-    voice.listen((spoken) => {
-      const c = parseVoiceCommand(spoken);
-      if (!c) {
-        Alert.alert(t("voiceUnknownCommand"));
-        return;
-      }
-      if (c.kind === "find") {
-        setQuery(c.query);
-        return;
-      }
-      if (c.kind === "read") {
-        const hit = store.search(c.query)[0];
-        if (!hit) Alert.alert(t("voiceNoNote", { query: c.query }));
-        else router.push(`/note/${hit.note.id}?read=1`);
-        return;
-      }
-      try {
-        const note = store.createNote({
-          title: c.title,
-          folderId: place.kind === "folder" ? place.id : null,
-          tags: place.kind === "tag" ? [place.tag] : [],
-        });
-        router.push(`/note/${note.id}`);
-      } catch (e) {
-        Alert.alert(t(errorKey(e)));
-      }
-    });
+  const avatar = state !== "signed_out" && email ? email.charAt(0).toUpperCase() : "·";
 
   return (
-    <View style={styles.screen}>
-      <SearchBar />
-      {voice.listening && (
-        <Text style={styles.listening} accessibilityLiveRegion="polite">
-          {voice.heard || t("listening")}
-        </Text>
-      )}
-      <FlatList
-        data={notes}
-        keyExtractor={(n) => n.id}
-        renderItem={({ item }) => <NoteRow note={item} />}
-        ListHeaderComponent={
-          recent.length > 0 ? (
-            <View>
-              <Text style={styles.section}>{t("recent")}</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.recent}
-              >
-                {recent.map((n) => (
-                  <Pressable
-                    key={n.id}
-                    style={styles.chip}
-                    onPress={() => router.push(`/note/${n.id}`)}
-                    accessibilityRole="button"
-                  >
-                    <Text numberOfLines={1} style={styles.chipText}>
-                      {n.locked ? "🔒 " : ""}
-                      {n.title.trim() ||
-                        n.snippet.split("\n").find((l) => l.trim() !== "") ||
-                        t("emptyNote")}
-                    </Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </View>
-          ) : undefined
-        }
-        ListEmptyComponent={
-          <Text style={styles.empty}>{searching ? t("noResults") : t("noNotes")}</Text>
-        }
-        keyboardShouldPersistTaps="handled"
-      />
-      <Pressable
-        style={[styles.fab, styles.voiceFab, voice.listening && styles.live]}
-        onPress={() => (voice.listening ? voice.stop() : command())}
-        accessibilityLabel={t("voiceCommand")}
-        accessibilityState={{ busy: voice.listening }}
-      >
-        <Text style={styles.fabText}>🎤</Text>
-      </Pressable>
-      <Pressable
-        style={styles.fab}
-        onPress={create}
-        onLongPress={() => router.push("/templates")}
-        accessibilityLabel={t("newNote")}
-        accessibilityHint={t("newNoteHint")}
-        accessibilityActions={[{ name: "longpress", label: t("fromTemplate") }]}
-        onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === "longpress") router.push("/templates");
+    <Screen>
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: insets.top + 14,
+          paddingBottom: BAR_SPACE + 20,
+          paddingHorizontal: 20,
+          gap: 12,
         }}
+        showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.fabText}>＋</Text>
-      </Pressable>
-    </View>
+        <View style={styles.header}>
+          <View style={{ gap: 2 }}>
+            <Text style={{ fontSize: 13, fontWeight: "500", color: p.textMuted }}>
+              {longDate(lang, today)}
+            </Text>
+            <Title>{t("checklistTitle")}</Title>
+          </View>
+          <GlassButton
+            label={t("account")}
+            text={avatar}
+            onPress={() => router.push("/settings")}
+          />
+        </View>
+
+        {filter === "today" && (
+          <View style={{ gap: 8 }}>
+            <View style={styles.progressText}>
+              <Text style={{ fontSize: 13, color: p.textMuted }}>
+                {t("progressToday", { done: prog.done, total: prog.total })}
+              </Text>
+              {next?.startMin != null && (
+                <Text style={{ fontSize: 13, color: p.textMuted }}>
+                  {t("nextAt", { time: timeLabel(next.startMin, lang) })}
+                </Text>
+              )}
+            </View>
+            <View
+              accessibilityRole="progressbar"
+              accessibilityValue={{ min: 0, max: prog.total, now: prog.done }}
+              style={{ height: 4, borderRadius: 2, backgroundColor: p.fill }}
+            >
+              <View
+                style={{
+                  height: 4,
+                  borderRadius: 2,
+                  width: `${fraction * 100}%`,
+                  backgroundColor: p.accent,
+                }}
+              />
+            </View>
+          </View>
+        )}
+
+        <View style={{ marginTop: 4 }}>
+          <Segmented
+            label={t("filterLabel")}
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "today", label: `${t("filterToday")} · ${counts.today}` },
+              { value: "upcoming", label: `${t("filterUpcoming")} · ${counts.upcoming}` },
+              { value: "nodate", label: `${t("filterNoDate")} · ${counts.nodate}` },
+            ]}
+          />
+        </View>
+
+        {groups.length === 0 && (
+          <Text
+            style={{
+              textAlign: "center",
+              color: p.textMuted,
+              marginTop: 36,
+              paddingHorizontal: 24,
+              lineHeight: 21,
+            }}
+          >
+            {filter === "today"
+              ? t("emptyToday")
+              : filter === "upcoming"
+                ? t("emptyUpcoming")
+                : t("emptyNoDate")}
+          </Text>
+        )}
+
+        {groups.map((g) => (
+          <View key={g.key} style={{ gap: 8, marginTop: 6 }}>
+            <SectionLabel tone={g.key === "overdue" ? "danger" : undefined}>
+              {groupLabel(g)}
+            </SectionLabel>
+            <Card>
+              {g.tasks.map((task, i) => (
+                <View key={task.id}>
+                  {i > 0 && <Divider />}
+                  <TaskRow task={task} today={today} />
+                </View>
+              ))}
+            </Card>
+          </View>
+        ))}
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  empty: { textAlign: "center", marginTop: 48, opacity: 0.6, paddingHorizontal: 24 },
-  fab: {
-    position: "absolute",
-    right: 20,
-    bottom: 28,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#3b6cff",
-    alignItems: "center",
-    justifyContent: "center",
-    elevation: 4,
-  },
-  fabText: { color: "white", fontSize: 28, lineHeight: 32 },
-  voiceFab: { bottom: 96, backgroundColor: "#5c6bc0" },
-  live: { backgroundColor: "#c62828" },
-  section: { paddingHorizontal: 16, paddingTop: 8, fontSize: 13, opacity: 0.6 },
-  recent: { paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
-  chip: {
-    maxWidth: 180,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: "rgba(127,127,127,0.15)",
-  },
-  chipText: { fontSize: 14 },
-  listening: { paddingHorizontal: 16, paddingVertical: 6, fontStyle: "italic", opacity: 0.8 },
+  header: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
+  progressText: { flexDirection: "row", justifyContent: "space-between" },
 });

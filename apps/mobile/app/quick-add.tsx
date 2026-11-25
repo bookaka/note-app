@@ -1,0 +1,217 @@
+/**
+ * Quick add (P14): one line becomes a task. "gọi khách mai 9h-10h #công-việc !" is read as it is
+ * typed (Vietnamese or English) and the parts it understood are highlighted and summarised below;
+ * the details can be edited by hand. A reminder is set before the start, by default.
+ */
+import { router, useLocalSearchParams } from "expo-router";
+import * as Haptics from "expo-haptics";
+import { useMemo, useState } from "react";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../src/ui/text";
+import { errorKey } from "../src/errors";
+import { ensureNotificationPermission } from "../src/expo-reminders";
+import { useStore, useStoreQuery, useT } from "../src/store/provider";
+import { rangeLabel } from "../src/tasks/dates";
+import { defaultRemind, type TimeValue } from "../src/tasks/edit";
+import { relativeDay } from "../src/tasks/format";
+import { parseQuickAdd } from "../src/tasks/parse";
+import { useClock } from "../src/tasks/use-tasks";
+import { useVoice } from "../src/voice/use-voice";
+import { Icon } from "../src/ui/icon";
+import { Sheet } from "../src/ui/sheet";
+import { TimeFields } from "../src/ui/time-fields";
+import { remindText } from "../src/ui/task-row";
+import { usePalette } from "../src/ui/theme";
+
+export default function QuickAddSheet() {
+  const p = usePalette();
+  const { t, lang } = useT();
+  const store = useStore();
+  const voice = useVoice();
+  const { today } = useClock();
+  const remind = defaultRemind(useStoreQuery((s) => s.getSetting("defaultRemind")));
+  const { day: presetDay } = useLocalSearchParams<{ day?: string }>();
+  const [text, setText] = useState("");
+  const [manual, setManual] = useState<TimeValue | null>(null);
+  const [priority, setPriority] = useState<boolean | null>(null);
+  const [details, setDetails] = useState(false);
+  const parsed = useMemo(() => parseQuickAdd(text, today), [text, today]);
+
+  const value: TimeValue = manual ?? {
+    day: parsed.day ?? presetDay ?? null,
+    startMin: parsed.startMin,
+    endMin: parsed.endMin,
+    remindMin: parsed.startMin !== null ? remind : null,
+    repeat: parsed.repeat,
+  };
+  const important = priority ?? parsed.priority;
+  const canAdd = parsed.title !== "";
+
+  const submit = () => {
+    if (!canAdd) return;
+    try {
+      const task = store.createTask({
+        title: parsed.title,
+        ...value,
+        list: parsed.list,
+        priority: important,
+      });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => undefined,
+      );
+      if (task.remindMin !== null) {
+        void ensureNotificationPermission(t("remindersChannel")).then((ok) => {
+          if (!ok) Alert.alert(t("notificationsOffTask"));
+        });
+      }
+      router.back();
+    } catch (e) {
+      Alert.alert(t(errorKey(e)));
+    }
+  };
+
+  // The input shows what was understood in color; the text itself is unchanged.
+  const pieces: { key: string; text: string; tint?: string }[] = [];
+  let at = 0;
+  for (const s of parsed.spans) {
+    if (s.start > at) pieces.push({ key: `t${at}`, text: parsed.text.slice(at, s.start) });
+    pieces.push({
+      key: `s${s.start}`,
+      text: parsed.text.slice(s.start, s.end),
+      tint: s.kind === "priority" ? p.warn : p.accent,
+    });
+    at = s.end;
+  }
+  if (at < parsed.text.length) pieces.push({ key: `t${at}`, text: parsed.text.slice(at) });
+
+  const when = [
+    value.day !== null ? relativeDay(lang, value.day, today) : "",
+    rangeLabel(value, lang),
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <Sheet onClose={() => router.back()} scroll>
+      <View style={styles.inputRow}>
+        <View style={[styles.circle, { borderColor: p.textFaint }]} />
+        <TextInput
+          autoFocus
+          style={[styles.input, { color: p.text }]}
+          placeholder={t("taskTitlePlaceholder")}
+          placeholderTextColor={p.textFaint}
+          returnKeyType="done"
+          autoCorrect={false}
+          spellCheck={false}
+          autoComplete="off"
+          autoCapitalize="none"
+          onSubmitEditing={submit}
+          onChangeText={setText}
+          accessibilityLabel={t("quickAddTitle")}
+        >
+          {pieces.map((s) => (
+            <Text key={s.key} style={s.tint ? { color: s.tint, fontWeight: "600" } : undefined}>
+              {s.text}
+            </Text>
+          ))}
+        </TextInput>
+        <Pressable
+          onPress={() => voice.listen((spoken) => setText((old) => `${old} ${spoken}`.trim()))}
+          accessibilityRole="button"
+          accessibilityLabel={t("dictate")}
+          hitSlop={8}
+        >
+          <Icon name="mic" size={20} color={voice.listening ? p.danger : p.textMuted} />
+        </Pressable>
+      </View>
+
+      {text.trim() === "" && (
+        <Text style={{ fontSize: 13, color: p.textFaint }}>{t("quickAddHint")}</Text>
+      )}
+
+      <View style={styles.chips}>
+        <Pressable
+          onPress={() => {
+            if (!details && manual === null) setManual(value);
+            setDetails(!details);
+          }}
+          accessibilityRole="button"
+          style={[styles.chip, { backgroundColor: when !== "" ? p.accentSoft : p.fill }]}
+        >
+          <Icon name="calendar" size={14} color={when !== "" ? p.accent : p.textMuted} />
+          <Text
+            style={{ fontSize: 13, fontWeight: "600", color: when !== "" ? p.accent : p.textMuted }}
+          >
+            {when !== "" ? when : t("pickDay")}
+          </Text>
+        </Pressable>
+        {value.remindMin !== null && (
+          <View style={[styles.chip, { backgroundColor: p.fill }]}>
+            <Icon name="bell" size={14} color={p.textMuted} />
+            <Text style={{ fontSize: 13, color: p.textMuted }}>
+              {remindText(t, value.remindMin)}
+            </Text>
+          </View>
+        )}
+        {value.repeat !== "none" && (
+          <View style={[styles.chip, { backgroundColor: p.fill }]}>
+            <Icon name="repeat" size={14} color={p.textMuted} />
+            <Text style={{ fontSize: 13, color: p.textMuted }}>
+              {value.repeat === "daily" ? t("repeatDaily") : t("repeatWeekly")}
+            </Text>
+          </View>
+        )}
+        {parsed.list !== "" && (
+          <View style={[styles.chip, { backgroundColor: p.fill }]}>
+            <Text style={{ fontSize: 13, color: p.textMuted }}>{parsed.list}</Text>
+          </View>
+        )}
+        <Pressable
+          onPress={() => setPriority(!important)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: important }}
+          accessibilityLabel={t("priorityLabel")}
+          style={[styles.chip, { backgroundColor: important ? p.accentSoft : p.fill }]}
+        >
+          <Icon name="flag" size={14} color={important ? p.warn : p.textMuted} />
+        </Pressable>
+      </View>
+
+      {details && manual !== null && (
+        <TimeFields value={manual} onChange={setManual} today={today} />
+      )}
+
+      <View style={styles.bottom}>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ padding: 10 }}>
+          <Text style={{ fontSize: 15, color: p.textMuted }}>{t("cancel")}</Text>
+        </Pressable>
+        <Pressable
+          onPress={submit}
+          disabled={!canAdd}
+          accessibilityRole="button"
+          accessibilityLabel={t("addTaskAction")}
+          style={[styles.send, { backgroundColor: p.accent, opacity: canAdd ? 1 : 0.35 }]}
+        >
+          <Icon name="arrow-up" size={20} color={p.onAccent} />
+        </Pressable>
+      </View>
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  inputRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  circle: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.6 },
+  input: { flex: 1, fontSize: 18, fontWeight: "500", paddingVertical: 6 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 32,
+    paddingHorizontal: 11,
+    borderRadius: 16,
+  },
+  bottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  send: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+});

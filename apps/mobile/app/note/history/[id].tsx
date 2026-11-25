@@ -12,9 +12,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "../../../src/ui/text";
 import { LockGate } from "../../../src/components/lock-gate";
 import { errorKey } from "../../../src/errors";
 import type { MessageKey } from "../../../src/i18n";

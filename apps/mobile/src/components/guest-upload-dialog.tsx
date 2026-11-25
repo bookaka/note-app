@@ -3,12 +3,14 @@
  * (they move into the account's space in one transaction and are sent by the normal sync) or keep
  * them on the device, hidden while signed in.
  */
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../ui/text";
 import { useStore, useT } from "../store/provider";
-import { dialogStyles } from "./name-dialog";
+import { dialogStyles, useDialogBox } from "./name-dialog";
 
 export function GuestUploadDialog(p: { visible: boolean; onClose: () => void }) {
   const { t } = useT();
+  const box = useDialogBox();
   const store = useStore();
   const count = p.visible ? store.spaceCounts("guest").notes : 0;
   const upload = () => {
@@ -18,7 +20,7 @@ export function GuestUploadDialog(p: { visible: boolean; onClose: () => void }) 
   return (
     <Modal visible={p.visible} transparent animationType="fade" onRequestClose={p.onClose}>
       <View style={styles.backdrop}>
-        <View style={styles.box}>
+        <View style={[styles.box, box]}>
           <Text style={styles.title}>{t("uploadGuestTitle", { count })}</Text>
           <Text>{t("uploadGuestBody")}</Text>
           <View style={styles.buttons}>

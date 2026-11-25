@@ -1,17 +1,19 @@
-import { Drawer } from "expo-router/drawer";
-import { FolderDrawer } from "../../src/components/folder-drawer";
-import { useT } from "../../src/store/provider";
+/**
+ * The main tabs (P14): Checklist, Calendar, Notes, Search. The screens are plain routes under a
+ * Slot (the native tab container crashed the Android renderer), and the tab bar and the quick-add
+ * bar float above them as glass.
+ */
+import { Slot } from "expo-router";
+import { View } from "react-native";
+import { FloatingBars } from "../../src/ui/tab-bar";
+import { usePalette } from "../../src/ui/theme";
 
 export default function MainLayout() {
-  const { t } = useT();
+  const p = usePalette();
   return (
-    <Drawer drawerContent={(props) => <FolderDrawer {...props} />}>
-      <Drawer.Screen name="index" options={{ title: t("appName") }} />
-      <Drawer.Screen name="teams" options={{ title: t("teams") }} />
-      <Drawer.Screen name="ask" options={{ title: t("askAi") }} />
-      <Drawer.Screen name="trash" options={{ title: t("trash") }} />
-      <Drawer.Screen name="settings" options={{ title: t("settings") }} />
-      <Drawer.Screen name="notices" options={{ title: t("notices") }} />
-    </Drawer>
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
+      <Slot />
+      <FloatingBars />
+    </View>
   );
 }

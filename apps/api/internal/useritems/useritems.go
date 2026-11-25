@@ -28,6 +28,7 @@ const (
 	KindReminder = "reminder"
 	KindPin      = "pin"
 	KindTemplate = "template"
+	KindTask     = "task"
 )
 
 // Limits.
@@ -78,6 +79,69 @@ type pinData struct {
 	At int64 `json:"at"`
 }
 
+// taskData is a task (P14). Days are "YYYY-MM-DD" and times are minutes since local midnight, so a
+// task keeps its time when a phone changes time zone.
+type taskData struct {
+	Title     string  `json:"title"`
+	Day       *string `json:"day"`
+	Start     *int    `json:"start"`
+	End       *int    `json:"end"`
+	Remind    *int    `json:"remind"`
+	Repeat    string  `json:"repeat"`
+	List      string  `json:"list"`
+	Priority  bool    `json:"priority"`
+	DoneDay   *string `json:"done_day"`
+	NoteID    *string `json:"note_id"`
+	ItemKey   *string `json:"item_key"`
+	CreatedAt int64   `json:"created_at"`
+}
+
+var itemKeyShape = regexp.MustCompile(`^\d{1,12}:\d{1,12}$`)
+
+func validDay(s *string) bool {
+	if s == nil {
+		return true
+	}
+	t, err := time.Parse("2006-01-02", *s)
+	return err == nil && t.Format("2006-01-02") == *s
+}
+
+func minuteOK(m *int) bool { return m == nil || (*m >= 0 && *m <= 1439) }
+
+// check validates a task the way the app does: a time needs a day, an end needs a start and comes
+// after it, a reminder needs a start, and a checklist item link needs its note (a task may point at a note alone).
+func (d taskData) check() bool {
+	title := strings.TrimSpace(d.Title)
+	if title == "" || utf8.RuneCountInString(title) > 300 || utf8.RuneCountInString(d.List) > 60 || d.CreatedAt <= 0 {
+		return false
+	}
+	if d.Repeat != "none" && d.Repeat != "daily" && d.Repeat != "weekly" {
+		return false
+	}
+	if !validDay(d.Day) || !validDay(d.DoneDay) || !minuteOK(d.Start) || !minuteOK(d.End) {
+		return false
+	}
+	if d.End != nil && (d.Start == nil || *d.End <= *d.Start) {
+		return false
+	}
+	if d.Start != nil && d.Day == nil {
+		return false
+	}
+	if d.Remind != nil && (d.Start == nil || *d.Remind < 0 || *d.Remind > 10080) {
+		return false
+	}
+	if d.NoteID == nil && d.ItemKey != nil {
+		return false
+	}
+	if d.NoteID != nil && !uuidShape.MatchString(strings.ToLower(*d.NoteID)) {
+		return false
+	}
+	if d.ItemKey != nil && !itemKeyShape.MatchString(*d.ItemKey) {
+		return false
+	}
+	return true
+}
+
 type templateData struct {
 	Name string `json:"name"`
 	Body string `json:"body"`
@@ -109,6 +173,17 @@ func check(kind, id string, raw json.RawMessage) (string, []byte, error) {
 		var d pinData
 		if !strict(raw, &d) || d.At <= 0 {
 			return "", nil, ErrInvalid
+		}
+		v = d
+	case KindTask:
+		var d taskData
+		if !strict(raw, &d) || !d.check() {
+			return "", nil, ErrInvalid
+		}
+		d.Title = strings.TrimSpace(d.Title)
+		if d.NoteID != nil {
+			lower := strings.ToLower(*d.NoteID)
+			d.NoteID = &lower
 		}
 		v = d
 	case KindTemplate:
@@ -168,7 +243,7 @@ func (s *Service) Delete(ctx context.Context, scope permission.Scope, kind, id s
 		return permission.ErrForbiddenOrMissing
 	}
 	id = strings.ToLower(id)
-	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate) {
+	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate && kind != KindTask) {
 		return ErrInvalid
 	}
 	return db.InTx(ctx, s.pool, func(tx pgx.Tx) error {

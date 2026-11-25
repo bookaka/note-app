@@ -5,7 +5,8 @@
  */
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../src/ui/text";
 import { GuestUploadDialog, hasGuestRows } from "../src/components/guest-upload-dialog";
 import { errorKey } from "../src/errors";
 import type { MessageKey } from "../src/i18n";

@@ -27,8 +27,14 @@ export interface Scheduler {
   list(): Promise<Scheduled[]>;
 }
 
+/** What to schedule: a note reminder, or (P14) a task's reminder with its own text. */
+export type ReminderEntry = Pick<Reminder, "id" | "noteId" | "at" | "repeat"> & {
+  title: string;
+  body?: string;
+};
+
 export async function reconcileReminders(
-  reminders: (Reminder & { title: string })[],
+  reminders: ReminderEntry[],
   scheduler: Scheduler,
   texts: { untitled: string; body: string },
 ): Promise<{ scheduled: number; cancelled: number }> {
@@ -51,7 +57,7 @@ export async function reconcileReminders(
       reminderId: r.id,
       noteId: r.noteId,
       title: r.title.trim() || texts.untitled,
-      body: texts.body,
+      body: r.body ?? texts.body,
       at: r.at,
       repeat: r.repeat,
     });

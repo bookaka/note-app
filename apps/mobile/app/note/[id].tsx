@@ -6,7 +6,8 @@
  */
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Alert, Share, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Share, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../../src/ui/text";
 import { WebView } from "react-native-webview";
 import * as Y from "yjs";
 import { FolderPicker } from "../../src/components/folder-picker";
@@ -44,6 +45,12 @@ import { canLock, confirmOwner } from "../../src/biometrics";
 import { NameDialog } from "../../src/components/name-dialog";
 import { exportFileName, toHtml, toMarkdown } from "../../src/export";
 import { stateOf } from "../../src/templates";
+import { usePalette } from "../../src/ui/theme";
+import { Icon } from "../../src/ui/icon";
+import { useClock } from "../../src/tasks/use-tasks";
+import { effectiveTasks } from "../../src/tasks/link";
+import { relativeDay } from "../../src/tasks/format";
+import { rangeLabel, isDoneOn } from "../../src/tasks/dates";
 
 const TITLE_DEBOUNCE_MS = 400;
 
@@ -214,13 +221,17 @@ function NoteEditorScreen() {
     if (store.getNote(id)?.deletedAt === null) store.markOpened(id);
   }, [id, store]);
 
-  // P12: a to-do checked on the home-screen widget while this note is open shows at once.
+  // P12: a to-do checked on the home-screen widget while this note is open shows at once, and is
+  // sent over the live socket: the sync loop leaves the open note's edits to the socket, and this
+  // edit did not come through the editor, so nothing else would send it.
   useEffect(
     () =>
       onWidgetEdit((noteId, update) => {
-        if (noteId === id) host.applyStored(update);
+        if (noteId !== id) return;
+        host.applyStored(update);
+        sendBodies(id);
       }),
-    [id, host],
+    [id, host, sendBodies],
   );
 
   // P10: a version picked in the history screen replaces the text here, as one local edit.
@@ -236,6 +247,14 @@ function NoteEditorScreen() {
             .then((a) => (a.localUri ? imageDataUri(a.localUri) : ""))
             .catch(() => "")
             .then((uri) => bridge.send({ type: "asset", id: m.id, uri }));
+        } else if (m.type === "scheduleItem") {
+          const task = store.taskForItem(id, m.key);
+          if (task) router.push(`/task/${task.id}`);
+          else
+            router.push({
+              pathname: "/task/new",
+              params: { noteId: id, key: m.key, text: m.text },
+            });
         } else if (m.type === "openAsset") {
           void attachments
             .localFile(id, m.id, { kind: "file", name: "" })
@@ -243,8 +262,58 @@ function NoteEditorScreen() {
             .catch(() => Alert.alert(t("attachmentUnavailable")));
         }
       }),
-    [bridge, attachments, id, t],
+    [bridge, attachments, id, t, store],
   );
+
+  // P14: the page follows the app's theme, and shows the time of checklist items that have a task.
+  const p = usePalette();
+  useEffect(() => {
+    const send = () =>
+      bridge.send({
+        type: "theme",
+        theme: {
+          dark: p.dark,
+          bg: p.bg,
+          text: p.text,
+          muted: p.textMuted,
+          accent: p.accent,
+          accentSoft: p.accentSoft,
+          hairline: p.hairline,
+          fill: p.fill,
+          surface: p.surface,
+          glass: p.glassTint,
+        },
+      });
+    send();
+    return bridge.onMessage((m) => m.type === "ready" && send());
+  }, [bridge, p]);
+  const { today, lang: taskLang } = useClock();
+  const noteTasks = useStoreQuery((s) => effectiveTasks(s, s.tasksOfNote(id), today));
+  useEffect(() => {
+    const badges = noteTasks.flatMap((task) => {
+      if (!task.itemKey) return [];
+      const done = isDoneOn(task, today);
+      const overdue = !done && task.repeat === "none" && task.day !== null && task.day < today;
+      const when = [
+        task.day !== null && task.day !== today ? relativeDay(taskLang, task.day, today) : "",
+        rangeLabel(task, taskLang),
+      ]
+        .filter(Boolean)
+        .join(", ");
+      return when === ""
+        ? []
+        : [
+            {
+              key: task.itemKey,
+              label: when,
+              tone: done ? ("done" as const) : overdue ? ("danger" as const) : ("accent" as const),
+            },
+          ];
+    });
+    const send = () => bridge.send({ type: "taskBadges", badges });
+    send();
+    return bridge.onMessage((m) => m.type === "ready" && send());
+  }, [bridge, noteTasks, today, taskLang]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -257,10 +326,15 @@ function NoteEditorScreen() {
             accessibilityLabel={t("dictate")}
             accessibilityState={{ busy: voice.listening }}
           >
-            <Text style={[styles.more, voice.listening && styles.live]}>🎤</Text>
+            <Icon name="mic" size={22} color={voice.listening ? p.danger : p.text} />
           </Pressable>
-          <Pressable onPress={() => setPanel("menu")} hitSlop={10} accessibilityLabel="⋯">
-            <Text style={styles.more}>⋯</Text>
+          <Pressable
+            onPress={() => setPanel("menu")}
+            hitSlop={10}
+            accessibilityLabel={t("more")}
+            style={{ paddingLeft: 14 }}
+          >
+            <Icon name="more-horizontal" size={24} color={p.text} />
           </Pressable>
         </View>
       ),
@@ -393,7 +467,11 @@ function NoteEditorScreen() {
       onPress: () => void toggleLock(),
     },
     { label: t("saveAsTemplate"), onPress: () => setPanel("template") },
-    { label: t("remindMe"), onPress: () => router.push(`/note/remind/${id}`) },
+    {
+      label: t("taskForNote"),
+      onPress: () =>
+        router.push({ pathname: "/task/new", params: { noteId: id, text: note?.title ?? "" } }),
+    },
     {
       label: pinned ? t("hideFromWidget") : t("showOnWidget"),
       onPress: () => store.pinToWidget(id, !pinned),
@@ -503,19 +581,20 @@ function NoteEditorScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   title: {
-    fontSize: 22,
-    fontWeight: "600",
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
+    fontSize: 28,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+    paddingHorizontal: 22,
+    paddingTop: 8,
+    paddingBottom: 2,
   },
-  tags: { paddingHorizontal: 16, paddingBottom: 4, opacity: 0.6 },
-  presence: { paddingHorizontal: 16, paddingBottom: 4, color: "#2e7d32", fontSize: 13 },
+  tags: { paddingHorizontal: 22, paddingBottom: 4, opacity: 0.6 },
+  presence: { paddingHorizontal: 22, paddingBottom: 4, color: "#2e7d32", fontSize: 13 },
   editor: { flex: 1 },
   more: { fontSize: 22, paddingHorizontal: 8 },
   header: { flexDirection: "row", alignItems: "center" },
   live: { color: "#c62828" },
-  listening: { paddingHorizontal: 16, paddingBottom: 4, fontStyle: "italic", opacity: 0.8 },
+  listening: { paddingHorizontal: 22, paddingBottom: 4, fontStyle: "italic", opacity: 0.8 },
 });
 
 /** The names of the other people present (not this account), by email. */
