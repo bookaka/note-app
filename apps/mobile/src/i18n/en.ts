@@ -364,6 +364,13 @@ export const en: Record<MessageKey, string> = {
   webFocusNow: "Working on",
   webFocusSkip: "Skip",
   webFocusNext: "Next: {title}",
+  webBackup: "Back up and import",
+  webExportAll: "Download everything (zip)",
+  webImportFiles: "Import Markdown files or a zip",
+  webBackupDone: "Backed up {n} notes",
+  webImported: "Imported {n} notes",
+  webBackupHint:
+    "The zip holds each note as a Markdown file in its folders, and data.json with folders, tags and tasks. You can import Markdown files, a zip from this app, or a Notion export.",
   webReadingView: "Reading view",
   webPrint: "Print or save as PDF",
   webPopupBlocked: "Allow pop-ups for this site to print.",

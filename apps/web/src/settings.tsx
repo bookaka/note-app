@@ -4,9 +4,11 @@ import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { ConnectionsClient, SCOPE_KEYS, type Connection } from "../../mobile/src/sync/connections";
 import { defaultRemind } from "../../mobile/src/tasks/edit";
 import { askNotifications, notificationsState } from "./notify";
+import { buildBackup, importFiles } from "./backup";
 import { ocrEnabled, setOcrEnabled } from "./ocr-web";
+import { showToast } from "./toast";
 import { useSession } from "./sync";
-import { Icon, go } from "./ui";
+import { Icon, download, go } from "./ui";
 import { ask } from "./confirm";
 
 export function SettingsPage() {
@@ -28,6 +30,7 @@ export function SettingsPage() {
   }, [client, state]);
   const [notif, setNotif] = useState(notificationsState());
   const [ocr, setOcr] = useState(ocrEnabled());
+  const [progress, setProgress] = useState<string | null>(null);
   const when = (iso: string) => new Date(iso).toLocaleString();
   return (
     <div className="page">
@@ -127,6 +130,42 @@ export function SettingsPage() {
           }}
         />
       </label>
+
+      <div className="label">{t("webBackup")}</div>
+      <div className="card">
+        <button
+          className="row menu-row"
+          onClick={() => {
+            const b = buildBackup(store);
+            download(b.name, new Blob([b.bytes as BlobPart], { type: "application/zip" }));
+            showToast(t("webBackupDone", { n: b.notes }));
+          }}
+        >
+          <Icon name="download" size={18} /> {t("webExportAll")}
+        </button>
+        <label className="row menu-row" style={{ cursor: "pointer" }}>
+          <Icon name="upload" size={18} />
+          <span className="grow">{progress ?? t("webImportFiles")}</span>
+          <input
+            type="file"
+            hidden
+            multiple
+            accept=".md,.markdown,.txt,.zip,text/markdown,text/plain,application/zip"
+            disabled={progress !== null}
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])];
+              e.target.value = "";
+              if (files.length === 0) return;
+              setProgress("…");
+              importFiles(store, files, (d, n) => setProgress(`${d}/${n}`))
+                .then((r) => showToast(t("webImported", { n: r.notes })))
+                .catch(() => showToast(t("somethingWentWrong")))
+                .finally(() => setProgress(null));
+            }}
+          />
+        </label>
+      </div>
+      <div className="sub">{t("webBackupHint")}</div>
 
       <div className="label">{t("webShortcuts")}</div>
       <div className="sub">{t("webShortcutsText")}</div>

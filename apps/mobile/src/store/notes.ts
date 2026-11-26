@@ -304,6 +304,16 @@ export function discardIfEmpty(ctx: StoreContext, id: string): boolean {
   });
 }
 
+/** Every live note of this account (sub-pages too), oldest first: for a backup. */
+export function listAllNotes(ctx: StoreContext): Note[] {
+  return ctx.db
+    .all<NoteDbRow>(
+      "SELECT * FROM notes WHERE space = ? AND deleted_at IS NULL ORDER BY created_at, id",
+      ctx.space,
+    )
+    .map(toNote);
+}
+
 /** The live notes nested directly under a note, newest change first. */
 export function listChildNotes(ctx: StoreContext, parentId: string): NoteRow[] {
   return ctx.db

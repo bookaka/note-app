@@ -143,6 +143,7 @@ export class LocalStore {
     this.write(() => styles.setStyle(this.ctx, id, style));
   listStyles = () => styles.listStyles(this.ctx);
   noteLinks = (noteId: string) => noteLinks(this.ctx, noteId);
+  listAllNotes = () => notes.listAllNotes(this.ctx);
   listChildNotes = (parentId: string) => notes.listChildNotes(this.ctx, parentId);
   ancestorsOf = (noteId: string) => pages.ancestorsOf(this.ctx, noteId);
   parentOf = (noteId: string) => pages.parentOf(this.ctx, noteId);

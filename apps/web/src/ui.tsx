@@ -114,8 +114,10 @@ export function go(hash: string): void {
 }
 
 /** Downloads text as a file. */
-export function download(name: string, text: string, type = "text/markdown"): void {
-  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+export function download(name: string, content: string | Blob, type = "text/markdown"): void {
+  const url = URL.createObjectURL(
+    typeof content === "string" ? new Blob([content], { type: `${type};charset=utf-8` }) : content,
+  );
   const a = document.createElement("a");
   a.href = url;
   a.download = name;

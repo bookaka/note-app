@@ -363,6 +363,13 @@ export const vi = {
   webFocusNow: "Đang làm",
   webFocusSkip: "Bỏ qua",
   webFocusNext: "Tiếp theo: {title}",
+  webBackup: "Sao lưu và nhập dữ liệu",
+  webExportAll: "Tải về tất cả (zip)",
+  webImportFiles: "Nhập tệp Markdown hoặc zip",
+  webBackupDone: "Đã sao lưu {n} ghi chú",
+  webImported: "Đã nhập {n} ghi chú",
+  webBackupHint:
+    "Tệp zip chứa từng ghi chú dạng Markdown trong đúng thư mục, và data.json có thư mục, thẻ, việc cần làm. Bạn có thể nhập các tệp Markdown, tệp zip từ app này, hoặc bản xuất của Notion.",
   webReadingView: "Chế độ đọc",
   webPrint: "In hoặc lưu thành PDF",
   webPopupBlocked: "Hãy cho phép cửa sổ bật lên của trang này để in.",
