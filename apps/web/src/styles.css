@@ -1384,3 +1384,20 @@ iframe.editor {
   font-size: 13px;
   font-weight: 600;
 }
+
+.row.drop-over {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.row[draggable="true"] {
+  cursor: grab;
+}
+.row.picked {
+  background: var(--accent-soft);
+}
+.select-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  box-shadow: var(--shadow);
+  flex-wrap: wrap;
+}

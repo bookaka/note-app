@@ -57,9 +57,15 @@ not run against the live server from the browser. Not committed.
   returns to what opened a sheet, a splash while the saved session is checked, ideas to start from
   on an empty day (also in the app).
 
+- Images and files in notes: pick (an image is shrunk to 2048 px, JPEG 0.8), keep in IndexedDB,
+  upload and download with the app's AttachmentSync, shown in the editor, a file opens as a
+  download. Checked against the server: an image went up and showed in the note.
+- Selecting several tasks (a button, or right-click a task): done, move to tomorrow, delete (with
+  Undo), and the arrows for one task; dragging a task without a time to a new place.
+
 ## Not done
-- Attachments and images, Google sign-in, teams and invitations, live cursors, drag to reorder
-  tasks, selecting several tasks, a background push for reminders when the page is closed.
+- Google sign-in, teams and invitations, live cursors, text recognition in images (search), a
+  background push for reminders when the page is closed.
 
 ## How to run
 ```

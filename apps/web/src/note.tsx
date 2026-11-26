@@ -11,7 +11,9 @@ import { MAX_MARKDOWN_CHARS } from "@note/shared";
 import { transcriptToMessage } from "../../mobile/src/dictation";
 import { plainText } from "../../mobile/src/note-text";
 import { stateOf } from "../../mobile/src/templates";
+import { AttachmentTooLargeError } from "../../mobile/src/store/attachments";
 import { editorHtml } from "./editor-html";
+import { FileTooLargeError, imageDataUri, keepFile, keepImage, openFile } from "./files";
 import { AiPanel, CommentsPanel, HistoryPanel, SharePanel } from "./panels";
 import { canDictate, canRead, dictate, readAloud } from "./speech";
 import { FrameBridge } from "./frame-bridge";
@@ -29,7 +31,7 @@ function flatten(nodes: FolderNode[], depth = 0): { id: string; label: string }[
 export function NotePage({ id }: { id: string }) {
   const { t, lang } = useT();
   const store = useStore();
-  const { state, followNote, sendBodies } = useSession();
+  const { state, followNote, sendBodies, attachments, syncNow } = useSession();
   const note = useStoreQuery((s) => s.getNote(id));
   const prefs = useStoreQuery((s) => s.notePrefs(id));
   const trail = useStoreQuery((s) => s.ancestorsOf(id));
@@ -43,6 +45,8 @@ export function NotePage({ id }: { id: string }) {
   const [reading, setReading] = useState<(() => void) | null>(null);
   const [listening, setListening] = useState<(() => void) | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const anyInput = useRef<HTMLInputElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const bridge = useMemo(() => new FrameBridge(), []);
   const host = useMemo(
@@ -97,6 +101,25 @@ export function NotePage({ id }: { id: string }) {
     send();
     return off;
   }, [bridge, lang, themeSetting]);
+  // The editor asks for the images it shows and for files to open (att:<id>).
+  useEffect(
+    () =>
+      bridge.onMessage((m) => {
+        if (m.type === "needAsset") {
+          void attachments
+            .localFile(id, m.id, { kind: "image", name: "" })
+            .then((a) => (a.localUri ? imageDataUri(a.localUri) : ""))
+            .catch(() => "")
+            .then((uri) => bridge.send({ type: "asset", id: m.id, uri }));
+        } else if (m.type === "openAsset") {
+          void attachments
+            .localFile(id, m.id, { kind: "file", name: "" })
+            .then((a) => (a.localUri ? openFile(a.localUri, a.name) : undefined))
+            .catch(() => showToast(t("attachmentUnavailable")));
+        }
+      }),
+    [bridge, attachments, id, t],
+  );
   // While signed in the open note follows the live socket.
   useEffect(() => {
     if (state !== "signed_in") return;
@@ -135,6 +158,35 @@ export function NotePage({ id }: { id: string }) {
     } catch (e) {
       fail(e);
     }
+  };
+  const attach = (kind: "image" | "file", file: File | undefined) => {
+    if (!file) return;
+    const attachmentId = crypto.randomUUID();
+    void (kind === "image" ? keepImage(attachmentId, file) : keepFile(attachmentId, file))
+      .then((picked) => {
+        store.addAttachment({ ...picked, id: attachmentId, noteId: id });
+        bridge.send({
+          type: "command",
+          command:
+            picked.kind === "image"
+              ? { name: "insertImage", uri: `att:${attachmentId}` }
+              : {
+                  name: "insertFile",
+                  id: attachmentId,
+                  label: `${picked.name} (${Math.max(1, Math.round(picked.size / 1024))} KB)`,
+                },
+        });
+        void syncNow().catch(() => undefined);
+      })
+      .catch((e: unknown) =>
+        showToast(
+          t(
+            e instanceof FileTooLargeError || e instanceof AttachmentTooLargeError
+              ? "attachmentTooLarge"
+              : errorKey(e),
+          ),
+        ),
+      );
   };
   const startReading = () => {
     const text = [note.title, plainText(host.doc)].filter((x) => x.trim()).join(". ");
@@ -278,6 +330,8 @@ export function NotePage({ id }: { id: string }) {
                 toMarkdown(host.doc, note.title),
               ),
             )}
+            {!note.shared && action("image", t("addImage"), () => imageInput.current?.click())}
+            {!note.shared && action("paperclip", t("attachFile"), () => anyInput.current?.click())}
             {action("upload", t("importMarkdown"), () => fileInput.current?.click())}
             <div className="label">{t("menuGroupAi")}</div>
             {canRead() &&
@@ -310,6 +364,25 @@ export function NotePage({ id }: { id: string }) {
       {panel === "ai" && (
         <AiPanel noteId={id} version={note.version} onClose={() => setPanel(null)} />
       )}
+      <input
+        ref={imageInput}
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        hidden
+        onChange={(e) => {
+          attach("image", e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={anyInput}
+        type="file"
+        hidden
+        onChange={(e) => {
+          attach("file", e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
       <input
         ref={fileInput}
         type="file"

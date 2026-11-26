@@ -5,11 +5,13 @@
  */
 import { createContext, useContext, useEffect, useReducer, useState, type ReactNode } from "react";
 import { ApiClient, type FetchLike } from "../../mobile/src/sync/api";
+import { AttachmentSync } from "../../mobile/src/sync/attachments";
 import { ItemSync } from "../../mobile/src/sync/items";
 import { LiveClient, liveUrl, type PresentUser, type SocketLike } from "../../mobile/src/sync/live";
 import { SyncLoop, type SyncStatus } from "../../mobile/src/sync/loop";
 import { SessionManager, type SessionState } from "../../mobile/src/sync/session";
 import { useStore } from "../../mobile/src/store/provider";
+import { CACHE_DIR, webTransfer } from "./files";
 import { localSecureStorage } from "./storage";
 
 const CLIENT_VERSION = "0.0.0";
@@ -26,6 +28,8 @@ interface SyncContextValue {
     more?: { onPresence?: (users: PresentUser[]) => void; stateVector?: () => Uint8Array },
   ) => () => void;
   sendBodies: (noteId: string) => void;
+  /** Attachment uploads and downloads. */
+  attachments: AttachmentSync;
 }
 
 const SyncContext = createContext<SyncContextValue | null>(null);
@@ -61,6 +65,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const session = new SessionManager({ api, storage: localSecureStorage(), store });
     ref.session = session;
     const items = new ItemSync(store, api);
+    const attachments = new AttachmentSync({
+      store,
+      api,
+      accessToken: () => session.accessToken(),
+      refresh: () => session.refresh().catch(() => false),
+      transfer: webTransfer,
+      cacheDir: CACHE_DIR,
+    });
     const loop = new SyncLoop({
       store,
       api,
@@ -69,6 +81,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setTimer: (fn, ms) => setTimeout(fn, ms),
       clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
       afterPass: async () => {
+        await attachments.uploadPending().catch(() => 0);
         await items.run().catch(() => undefined);
       },
     });
@@ -103,6 +116,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       api,
       session,
       loop,
+      attachments,
       syncNow: () => loop.runNow(),
       followNote: (noteId, stateVector, onUpdate, more) => {
         listeners.set(noteId, onUpdate);

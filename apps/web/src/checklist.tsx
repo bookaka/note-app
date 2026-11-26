@@ -55,15 +55,25 @@ export function Ring({ done, total }: { done: number; total: number }) {
   );
 }
 
+export interface LineExtras {
+  /** Selecting several: the tick becomes a checkbox that picks the task. */
+  select?: { active: boolean; picked: boolean; toggle: () => void };
+  /** Dragging to a new place among the tasks without a time. */
+  drag?: { onDrop: (draggedId: string) => void };
+}
+
 export function TaskLine({
   task,
   today,
   onOpen,
+  select,
+  drag,
 }: {
   task: Task;
   today: string;
   onOpen: (t: Task) => void;
-}) {
+} & LineExtras) {
+  const [over, setOver] = useState(false);
   const store = useStore();
   const { t, lang } = useT();
   const done = isDoneOn(task, today);
@@ -72,17 +82,49 @@ export function TaskLine({
   const stepsDone = steps.filter((s) => s.doneDay !== null).length;
   const time = rangeLabel(task, lang);
   const day = task.day !== null && overdue ? relativeDay(lang, task.day, today) : "";
+  const picking = select?.active === true;
+  const shown = picking ? select.picked : done;
   return (
-    <div className="row">
+    <div
+      className={`row${over ? " drop-over" : ""}${picking && select.picked ? " picked" : ""}`}
+      draggable={drag !== undefined && !picking}
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", task.id);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      onDragOver={(e) => {
+        if (!drag) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        setOver(false);
+        const id = e.dataTransfer.getData("text/plain");
+        if (drag && id && id !== task.id) {
+          e.preventDefault();
+          drag.onDrop(id);
+        }
+      }}
+    >
       <button
-        className={`tick${done ? " done" : ""}${overdue ? " late" : ""}`}
+        className={`tick${shown ? " done" : ""}${overdue && !picking ? " late" : ""}`}
         aria-label={task.title}
-        aria-pressed={done}
-        onClick={() => completeTask(store, task, !done, today)}
+        aria-pressed={shown}
+        onClick={() => (picking ? select.toggle() : completeTask(store, task, !done, today))}
       >
-        {done ? <Icon name="check" size={14} /> : null}
+        {shown ? <Icon name="check" size={14} /> : null}
       </button>
-      <button className="row-open grow" onClick={() => onOpen(task)}>
+      <button
+        className="row-open grow"
+        onClick={() => (picking ? select.toggle() : onOpen(task))}
+        onContextMenu={(e) => {
+          if (select && !picking) {
+            e.preventDefault();
+            select.toggle();
+          }
+        }}
+      >
         <div className={`name${done ? " done-text" : ""}`}>{task.title}</div>
         <div className="meta-line">
           {(day || time) && (
@@ -122,6 +164,19 @@ export function ChecklistPage() {
   const [list, setList] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [open, setOpen] = useState<Task | "new" | null>(null);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [mode, setMode] = useState(false);
+  const selecting = mode || picked.size > 0;
+  const clearSelection = () => {
+    setPicked(new Set());
+    setMode(false);
+  };
+  const toggle = (id: string) =>
+    setPicked((cur) => {
+      const next = new Set(cur);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const lists = useMemo(() => [...new Set(all.map((x) => x.list).filter(Boolean))].sort(), [all]);
   const activeList = list !== null && lists.includes(list) ? list : null;
   const tasks = useMemo(
@@ -148,6 +203,64 @@ export function ChecklistPage() {
         .filter((x) => x.repeat === "none"),
     [tasks, today],
   );
+  // Selecting several (right-click or the tick while selecting): done, tomorrow, delete, order.
+  const pickedTasks = () => all.filter((x) => picked.has(x.id));
+  const doneAll = () => {
+    for (const x of pickedTasks()) completeTask(store, x, true, today);
+    clearSelection();
+  };
+  const tomorrowAll = () => {
+    const before = pickedTasks().map((x) => ({ id: x.id, day: x.day }));
+    for (const b of before) store.updateTask(b.id, { day: addDays(today, 1) });
+    clearSelection();
+    showToast(t("movedToTomorrow", { n: before.length }), {
+      label: t("undo"),
+      run: () => {
+        for (const b of before) store.updateTask(b.id, { day: b.day });
+      },
+    });
+  };
+  const deleteAll = () => {
+    const gone = pickedTasks().map((x) => ({ task: x, steps: store.subtasksOf(x.id) }));
+    for (const g of gone) store.deleteTask(g.task.id);
+    clearSelection();
+    showToast(t("tasksDeleted", { n: gone.length }), {
+      label: t("undo"),
+      run: () => {
+        for (const g of gone) {
+          store.restoreTask(g.task);
+          for (const st of g.steps) store.restoreTask(st);
+        }
+      },
+    });
+  };
+  // Tasks without a time can be put in any order: by dragging, or with the arrows for one picked task.
+  const untimed = (g: Group) => g.tasks.filter((x) => x.startMin === null);
+  const dropOn = (g: Group, draggedId: string, targetId: string) => {
+    const ids = untimed(g).map((x) => x.id);
+    const from = ids.indexOf(draggedId);
+    const to = ids.indexOf(targetId);
+    if (from < 0 || to < 0) return;
+    ids.splice(to, 0, ids.splice(from, 1)[0]!);
+    store.reorderTasks(ids);
+  };
+  const lone = picked.size === 1 ? all.find((x) => picked.has(x.id)) : undefined;
+  const neighbours =
+    lone && lone.startMin === null
+      ? untimed(
+          groups.find((g) => g.tasks.some((x) => x.id === lone.id)) ??
+            ({ key: "", tasks: [] } as never),
+        )
+      : [];
+  const shift = (by: -1 | 1) => {
+    if (!lone) return;
+    const ids = neighbours.map((x) => x.id);
+    const i = ids.indexOf(lone.id);
+    const j = i + by;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    store.reorderTasks(ids);
+  };
   const labels: Record<string, string> = {
     overdue: t("groupOverdue"),
     anytime: t("groupAnytime"),
@@ -200,10 +313,45 @@ export function ChecklistPage() {
                 : ""}
           </div>
         </div>
+        <button
+          className="btn ghost"
+          aria-pressed={selecting}
+          onClick={() => (selecting ? clearSelection() : setMode(true))}
+        >
+          <Icon name="check" size={16} /> {t("selecting")}
+        </button>
         <button className="btn" onClick={() => setOpen("new")}>
           <Icon name="plus" size={16} /> {t("quickAddTitle")}
         </button>
       </div>
+
+      {selecting && (
+        <div className="card banner select-bar" role="toolbar" aria-label={t("selecting")}>
+          <b className="grow">{t("selectedCount", { n: picked.size })}</b>
+          {lone && neighbours.length > 1 && (
+            <>
+              <button className="icon-btn" aria-label={t("moveUp")} onClick={() => shift(-1)}>
+                <Icon name="arrowUp" size={18} />
+              </button>
+              <button className="icon-btn" aria-label={t("moveDown")} onClick={() => shift(1)}>
+                <Icon name="arrowDown" size={18} />
+              </button>
+            </>
+          )}
+          <button className="btn ghost small" onClick={doneAll}>
+            {t("actionDone")}
+          </button>
+          <button className="btn ghost small" onClick={tomorrowAll}>
+            {t("moveToTomorrow")}
+          </button>
+          <button className="btn danger small" onClick={deleteAll}>
+            {t("deleteTask")}
+          </button>
+          <button className="icon-btn" aria-label={t("cancel")} onClick={clearSelection}>
+            <Icon name="x" size={18} />
+          </button>
+        </div>
+      )}
 
       {filter === "today" && next?.startMin != null && (
         <button className="card next" onClick={() => setOpen(next)}>
@@ -344,7 +492,22 @@ export function ChecklistPage() {
           </div>
           <div className="card">
             {g.tasks.map((task) => (
-              <TaskLine key={task.id} task={task} today={today} onOpen={setOpen} />
+              <TaskLine
+                key={task.id}
+                task={task}
+                today={today}
+                onOpen={setOpen}
+                select={{
+                  active: selecting,
+                  picked: picked.has(task.id),
+                  toggle: () => toggle(task.id),
+                }}
+                drag={
+                  task.startMin === null && g.key !== "done"
+                    ? { onDrop: (id) => dropOn(g, id, task.id) }
+                    : undefined
+                }
+              />
             ))}
           </div>
         </section>
