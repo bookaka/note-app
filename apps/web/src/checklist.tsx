@@ -60,6 +60,8 @@ export interface LineExtras {
   select?: { active: boolean; picked: boolean; toggle: () => void };
   /** Dragging to a new place among the tasks without a time. */
   drag?: { onDrop: (draggedId: string) => void };
+  /** The row can be picked up and dropped somewhere else (a day in the calendar). */
+  source?: boolean;
 }
 
 export function TaskLine({
@@ -68,6 +70,7 @@ export function TaskLine({
   onOpen,
   select,
   drag,
+  source,
 }: {
   task: Task;
   today: string;
@@ -87,7 +90,7 @@ export function TaskLine({
   return (
     <div
       className={`row${over ? " drop-over" : ""}${picking && select.picked ? " picked" : ""}`}
-      draggable={drag !== undefined && !picking}
+      draggable={(drag !== undefined || source === true) && !picking}
       onDragStart={(e) => {
         e.dataTransfer.setData("text/plain", task.id);
         e.dataTransfer.effectAllowed = "move";

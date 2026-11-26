@@ -1,6 +1,6 @@
 /** Calendar: a week or a month, and the tasks of the chosen day. */
 import { useMemo, useState } from "react";
-import { useT } from "../../mobile/src/store/provider";
+import { useStore, useT } from "../../mobile/src/store/provider";
 import {
   addDays,
   addMonths,
@@ -15,6 +15,7 @@ import type { Task } from "../../mobile/src/tasks/model";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
 import { TaskLine } from "./checklist";
 import { TaskSheet } from "./task-sheet";
+import { showToast } from "./toast";
 import { Icon } from "./ui";
 
 function tasksOn(tasks: Task[], day: string, today: string): Task[] {
@@ -26,7 +27,20 @@ function tasksOn(tasks: Task[], day: string, today: string): Task[] {
 
 export function CalendarPage() {
   const { t, lang } = useT();
+  const store = useStore();
   const { tasks, today } = useTasks();
+  const [dropDay, setDropDay] = useState<string | null>(null);
+  // Dropping a task on a day moves it there (a repeating task keeps its repeat in its own sheet).
+  const moveTo = (taskId: string, day: string) => {
+    const task = tasks.find((x) => x.id === taskId);
+    if (!task || task.repeat !== "none" || task.day === day) return;
+    const before = task.day;
+    store.updateTask(taskId, { day });
+    showToast(`${task.title} → ${longDate(lang, day)}`, {
+      label: t("undo"),
+      run: () => store.updateTask(taskId, { day: before }),
+    });
+  };
   const [selected, setSelected] = useState(today);
   const [mode, setMode] = useState<"week" | "month">("week");
   const [open, setOpen] = useState<Task | "new" | null>(null);
@@ -80,7 +94,18 @@ export function CalendarPage() {
               return (
                 <button
                   key={d}
-                  className={`cal-day${on ? " on" : ""}${d === today ? " today" : ""}${dim ? " dim" : ""}`}
+                  className={`cal-day${on ? " on" : ""}${d === today ? " today" : ""}${dim ? " dim" : ""}${dropDay === d ? " drop" : ""}`}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDropDay(d);
+                  }}
+                  onDragLeave={() => setDropDay((cur) => (cur === d ? null : cur))}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDropDay(null);
+                    const id = e.dataTransfer.getData("text/plain");
+                    if (id) moveTo(id, d);
+                  }}
                   aria-label={longDate(lang, d)}
                   aria-pressed={on}
                   onClick={() => setSelected(d)}
@@ -109,7 +134,7 @@ export function CalendarPage() {
       ) : (
         <div className="card">
           {dayTasks.map((task) => (
-            <TaskLine key={task.id} task={task} today={selected} onOpen={setOpen} />
+            <TaskLine key={task.id} task={task} today={selected} onOpen={setOpen} source />
           ))}
         </div>
       )}
