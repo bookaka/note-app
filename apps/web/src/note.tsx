@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
 import { DocHost } from "../../mobile/src/doc-host";
 import { errorKey } from "../../mobile/src/errors";
-import { exportFileName, toMarkdown } from "../../mobile/src/export";
+import { exportFileName, toHtml, toMarkdown } from "../../mobile/src/export";
 import { translate } from "../../mobile/src/i18n";
 import type { FolderNode } from "../../mobile/src/store";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
@@ -54,6 +54,7 @@ export function NotePage({ id }: { id: string }) {
     | "ai"
     | "template"
     | "link"
+    | "read"
     | null
   >(null);
   const [reading, setReading] = useState<(() => void) | null>(null);
@@ -221,6 +222,17 @@ export function NotePage({ id }: { id: string }) {
           ),
         ),
       );
+  };
+  // Print or save as PDF: the note as a clean page in a new tab, with the print dialog opened.
+  const printNote = () => {
+    const html = toHtml(host.doc, note.title).replace(
+      "</body>",
+      '<script>addEventListener("load",function(){setTimeout(function(){print()},300)})</script></body>',
+    );
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    const w = window.open(url, "_blank");
+    if (!w) showToast(t("webPopupBlocked"));
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
   const startReading = () => {
     const text = [note.title, plainText(host.doc)].filter((x) => x.trim()).join(". ");
@@ -407,6 +419,8 @@ export function NotePage({ id }: { id: string }) {
             {state === "signed_in" &&
               !note.shared &&
               action("users", t("share"), () => setPanel("share"))}
+            {action("book", t("webReadingView"), () => setPanel("read"))}
+            {action("printer", t("webPrint"), printNote)}
             {action("download", t("webDownloadMd"), () =>
               download(
                 `${exportFileName(note.title, "note")}.md`,
@@ -432,6 +446,22 @@ export function NotePage({ id }: { id: string }) {
             )}
             <div className="label">{t("menuGroupDanger")}</div>
             {action("trash", t("delete"), remove, true)}
+          </div>
+        </Sheet>
+      )}
+      {panel === "read" && (
+        <Sheet title={note.title.trim() || t("emptyNote")} onClose={() => setPanel(null)} wide>
+          <iframe
+            className="reader"
+            title={t("webReadingView")}
+            sandbox=""
+            srcDoc={toHtml(host.doc, note.title)}
+          />
+          <div className="actions">
+            <span className="grow" />
+            <button className="btn ghost" onClick={printNote}>
+              <Icon name="printer" size={16} /> {t("webPrint")}
+            </button>
           </div>
         </Sheet>
       )}

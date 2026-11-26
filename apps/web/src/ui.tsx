@@ -38,6 +38,8 @@ const PATHS: Record<string, string> = {
   hash: "M5 9h14M5 15h14M10 4L8 20M16 4l-2 16",
   pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v8",
   copy: "M9 9h10v11H9zM5 15V4h10",
+  printer: "M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z",
+  book: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 1 2-2h13",
   arrowUp: "M12 19V5M6 11l6-6 6 6",
   arrowDown: "M12 5v14M6 13l6 6 6-6",
   image: "M4 5h16v14H4zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM4 17l5-5 4 4 3-3 4 4",
