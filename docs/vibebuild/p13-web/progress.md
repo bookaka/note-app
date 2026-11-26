@@ -87,3 +87,8 @@ not run against the live server from the browser. Not committed.
 - The notification itself was not seen on screen (the browser ran without a window); the push was
   accepted by the push service.
 - Google sign-in with a real Google client, live cursors with a second person.
+
+## End-to-end tests
+
+- `pnpm e2e:web`: Playwright in a real browser. The `local` project (25 tests) needs no server; the `live` project (10 tests) starts a throwaway PostgreSQL database (docker compose) and the real Go server and drives two browsers. `--project=local|live` picks one; `E2E_CHANNEL=msedge` uses an installed Edge instead of Playwright's Chromium. CI runs it in the `web-e2e` job.
+- `pnpm e2e:android`: adb and uiautomator against a running emulator or phone with the development build open on the Checklist tab and Metro running (`ADB=/path/to/adb`, `ANDROID_SERIAL` when several devices). Seven scenarios (tasks, swipe, views, calendar, notes with sub-page/pin/colour, search, settings); what a run makes is named `E2E …` and swept away at the end. `pnpm e2e:android notes` runs the scenarios whose name contains "notes".

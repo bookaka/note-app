@@ -23,7 +23,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     // Node scripts and config files.
-    files: ["scripts/**", "*.config.*", "apps/mobile/src/test-support/**"],
+    files: ["scripts/**", "*.config.*", "apps/mobile/src/test-support/**", "apps/mobile/e2e/**"],
     languageOptions: { globals: globals.node },
   },
   {

@@ -5,7 +5,7 @@
  * sent again. Items from the server are applied unless a local change is still waiting (it is
  * newer, and goes to the server next).
  */
-import { isStyle } from "./styles";
+import { isStyle } from "./style-rules";
 import { base64ToBytes, bytesToBase64 } from "@note/shared";
 import { type Repeat, validTask } from "../tasks/model";
 import type { StoreContext } from "./context";

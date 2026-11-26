@@ -1,0 +1,270 @@
+#!/usr/bin/env node
+/**
+ * End-to-end tests of the app on a running Android emulator or phone (adb), driven through what is on
+ * the screen (apps/mobile/e2e/android-ui.mjs). It needs:
+ *   - the development build installed and open on the Checklist tab, with Metro running
+ *     (`expo start --dev-client`) so the app is loaded;
+ *   - adb on the PATH, or ADB=/path/to/adb (and ANDROID_SERIAL when several devices are connected).
+ * Everything the tests make has a name with a run id and is deleted at the end, so a phone with real
+ * data can be used; the app's own data is never cleared.
+ *
+ *   pnpm e2e:android            all scenarios
+ *   pnpm e2e:android notes      the scenarios whose name contains "notes"
+ */
+import { Device, findWidest } from "./android-ui.mjs";
+
+const d = new Device();
+const run = Date.now().toString(36).slice(-5);
+const only = process.argv.slice(2);
+/** @type {{ name: string, ms: number, error?: string }[]} */
+const results = [];
+const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
+
+/** @param {string} name @param {() => Promise<void>} body */
+async function scenario(name, body) {
+  if (only.length > 0 && !only.some((o) => name.includes(o))) return;
+  const t0 = Date.now();
+  process.stdout.write(`  ${name} ... `);
+  try {
+    await body();
+    results.push({ name, ms: Date.now() - t0 });
+    console.log(`ok (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    let screen = "";
+    try {
+      screen = await d.describe();
+      await d.screenshot(`e2e-android-${name.replace(/\W+/g, "-")}.png`);
+    } catch {
+      // the screen could not be read either
+    }
+    results.push({ name, ms: Date.now() - t0, error });
+    console.log(`FAILED\n      ${error}\n      on screen: ${screen}`);
+    await recover();
+  }
+}
+
+/** Gets back to a known place: the Checklist tab with nothing open. */
+async function recover() {
+  if (await d.see("Fast Refresh")) await d.back(); // the developer menu opened
+  for (let i = 0; i < 4; i++) {
+    if (await d.see("Add a task")) {
+      if (await d.see({ desc: "New task" }))
+        await d.back(); // the quick-add sheet is open
+      else break;
+    } else {
+      await d.back();
+    }
+  }
+  if (await d.see({ desc: "Checklist" })) await d.tap({ desc: "Checklist" });
+}
+
+/** The checkbox of a task. @param {string} title @param {boolean} [checked] */
+const box = (title, checked) => ({ desc: title, ...(checked === undefined ? {} : { checked }) });
+
+/** Adds a task on the Checklist with the quick-add sheet. @param {string} text */
+async function addTask(text, bar = "Add a task") {
+  await d.tap(bar);
+  await d.waitFor({ desc: "New task" });
+  await d.type(text);
+  await d.tap({ desc: "Add" });
+  await d.waitFor({ desc: "New task" }, { gone: true });
+}
+
+/**
+ * Deletes a task by swiping its row to the left and pressing the bin; with undo, presses "Undo" on the
+ * message that follows (it is on screen only a few seconds) and waits for the task to be back.
+ * @param {string} title @param {boolean} [undo]
+ */
+async function deleteTask(title, undo = false) {
+  if (!(await d.see({ desc: title }))) return;
+  await sleep(1000); // a row that has just changed is still settling
+  await d.swipeOn({ desc: title }, "left");
+  await d.tap({ desc: "Delete task" });
+  if (undo) {
+    await d.tap({ desc: "Undo" }, 4000);
+    await d.waitFor({ desc: title });
+    return;
+  }
+  await d.waitFor({ desc: title }, { gone: true });
+}
+
+/** Scrolls the open note menu until an entry is on screen, then taps it. @param {string} label */
+async function tapInMenu(label) {
+  for (let i = 0; i < 4 && !(await d.see({ starts: label })); i++)
+    await d.swipe(540, 2000, 540, 700);
+  await d.tap({ starts: label });
+}
+
+/** "1 of 3 done today" -> 1 */
+async function doneToday() {
+  const n = await d.find({ contains: "done today" });
+  const m = /^(\d+) of (\d+) done today/.exec(n?.desc ?? "");
+  if (!m) throw new Error("the progress ring says nothing");
+  return Number(m[1]);
+}
+
+/** Deletes a note from the Notes tab by a part of its title (the menu's Delete). @param {string} part */
+async function deleteNote(part) {
+  await d.tap({ contains: part });
+  await d.tap({ desc: "More" });
+  await tapInMenu("Delete");
+  await d.tap({ desc: "Delete" }, 3000).catch(() => undefined); // the confirmation, when there is one
+  await sleep(800);
+  await d.tap({ desc: "Notes" });
+}
+
+/** Deletes what an earlier run left behind (a run that stopped halfway). */
+async function sweep() {
+  await d.tap({ desc: "Notes" });
+  for (let i = 0; i < 10 && (await d.see({ contains: "E2E " })); i++) await deleteNote("E2E ");
+  await d.tap({ desc: "Checklist" });
+  for (let i = 0; i < 10; i++) {
+    const nodes = await d.dump();
+    const left = findWidest(nodes, { starts: "E2E " });
+    if (!left || !left.desc) return;
+    await deleteTask(left.desc);
+  }
+}
+
+console.log("Android end-to-end run", run);
+if (!(await d.see({ desc: "Checklist" })) && !(await d.see("Add a task"))) {
+  console.error("Open the app on the Checklist tab first (with Metro running).");
+  process.exit(2);
+}
+await recover();
+await sweep();
+
+await scenario("checklist: a task is added, ticked, deleted and brought back", async () => {
+  const name = `E2E task ${run}`;
+  await addTask(`${name} today`);
+  await d.waitFor(box(name, false));
+  const before = await doneToday();
+  await d.tap(box(name, false));
+  await sleep(800);
+  if ((await doneToday()) !== before + 1) throw new Error("the ring did not count the task");
+  await d.tap(box(name, true)); // untick
+  await d.waitFor(box(name, false));
+
+  await deleteTask(name, true); // deleted, then brought back with Undo
+  await deleteTask(name);
+});
+
+await scenario("checklist: swiping right completes a task", async () => {
+  const name = `E2E swipe ${run}`;
+  await addTask(`${name} today`);
+  await d.waitFor(box(name, false));
+  const before = await doneToday();
+  await d.swipeOn({ desc: name }, "right");
+  await sleep(800);
+  if ((await doneToday()) !== before + 1)
+    throw new Error("swiping right did not complete the task");
+  await deleteTask(name);
+});
+
+await scenario("checklist: the three views", async () => {
+  await d.tap({ starts: "Upcoming" });
+  await d.waitFor({ desc: "Upcoming", contains: undefined, checked: true }).catch(() => undefined);
+  await d.tap({ starts: "No date" });
+  await sleep(500);
+  await d.tap({ starts: "Today" });
+  await d.waitFor({ contains: "left today" }).catch(async () => d.waitFor("All done today"));
+});
+
+await scenario("calendar: a task is added on the chosen day from the + button", async () => {
+  const name = `E2E cal ${run}`;
+  await d.tap({ desc: "Calendar" });
+  await d.waitFor("Week");
+  await d.tap("Month");
+  await d.waitFor("Mon");
+  await d.tap("Week");
+  await addTask(name, "Add a task");
+  await d.waitFor(box(name));
+  await deleteTask(name);
+  await d.tap({ desc: "Checklist" });
+});
+
+await scenario(
+  "notes: a note is made, pinned, coloured, given a sub-page and deleted",
+  async () => {
+    const title = `E2E note ${run}`;
+    const child = `E2E child ${run}`;
+    await d.tap({ desc: "Notes" });
+    await d.tap({ desc: "New note" });
+    await d.tap("Title");
+    await d.type(title);
+    await sleep(900); // the title is saved shortly after typing
+    await d.tap({ desc: "Add a sub-page" });
+    await d.waitFor("Title");
+    await d.tap("Title");
+    await d.type(child);
+    await sleep(900);
+    await d.back(); // to the parent
+    await d.waitFor({ desc: "Navigate up" });
+    await d.waitFor({ contains: child }); // the sub-page chip
+
+    await d.tap({ desc: "More" });
+    await d.tap({ contains: "Pin to top" });
+    await sleep(600);
+    await d.tap({ desc: "More" });
+    await d.tap({ contains: "Colour and icon" });
+    await d.tap({ desc: "teal" });
+    await d.tap("Save");
+    await sleep(600);
+
+    await d.back();
+    await d.waitFor("Pinned");
+    await d.waitFor({ contains: title });
+    // the sub-page is not on the top level, the parent says it has one
+    if (await d.see({ contains: `, ${child}` }))
+      throw new Error("the sub-page shows on the top level");
+
+    await d.tap({ contains: title });
+    await d.tap({ desc: "More" });
+    await tapInMenu("Delete");
+    await d.tap({ desc: "Delete" }, 3000).catch(() => undefined); // the confirmation, when there is one
+    await sleep(800);
+    await d.waitFor({ contains: title }, { gone: true });
+  },
+);
+
+await scenario("search: finds a note by its title", async () => {
+  const title = `E2E find ${run}`;
+  await d.tap({ desc: "Notes" });
+  await d.tap({ desc: "New note" });
+  await d.tap("Title");
+  await d.type(title);
+  await sleep(900);
+  await d.back();
+  await d.tap({ desc: "Search" });
+  await d.waitFor({ contains: "Search" });
+  await d
+    .tap({ desc: "Search notes, tasks, text in images" })
+    .catch(() => d.tap({ contains: "Search notes" }));
+  await d.type(`find ${run}`);
+  await d.waitFor({ contains: title });
+  // clean up
+  await d.tap({ contains: title });
+  await d.tap({ desc: "More" });
+  await tapInMenu("Delete");
+  await d.tap({ desc: "Delete" }, 3000).catch(() => undefined);
+  await sleep(800);
+  await recover();
+});
+
+await scenario("settings: the appearance changes at once and is put back", async () => {
+  await d.tap({ desc: "Checklist" });
+  await d.tap({ desc: "Account" });
+  await d.waitFor({ contains: "Appearance" });
+  await d.tap({ desc: "Light" }).catch(() => d.tap("Light"));
+  await sleep(600);
+  await d.tap({ desc: "Dark" }).catch(() => d.tap("Dark"));
+  await d.back();
+  await d.waitFor("Add a task");
+});
+
+await sweep(); // nothing of the run stays on the phone
+
+const failed = results.filter((r) => r.error);
+console.log(`\n${results.length - failed.length} passed, ${failed.length} failed`);
+process.exit(failed.length > 0 ? 1 : 0);
