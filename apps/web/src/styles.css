@@ -1495,3 +1495,51 @@ kbd {
 .links-box .chips {
   align-items: center;
 }
+
+.cal-day.drop .num {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: scale(1.12);
+}
+
+/* ---- focus ---- */
+.focus {
+  align-items: center;
+  text-align: center;
+}
+.focus .title {
+  align-self: flex-start;
+}
+.focus-ring {
+  position: relative;
+  width: 280px;
+  height: 280px;
+  margin: 8px 0;
+}
+.focus-ring svg circle:last-child {
+  transition: stroke-dashoffset 0.4s linear;
+}
+.focus-time {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.focus-time b {
+  font-size: 56px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.focus-controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.focus-task {
+  width: 100%;
+  text-align: left;
+  margin-top: 8px;
+}

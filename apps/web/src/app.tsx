@@ -13,6 +13,7 @@ import { useSession, useSyncStatus } from "./sync";
 import { watchOcr } from "./ocr-web";
 import { useReminders } from "./notify";
 import { ConfirmHost } from "./confirm";
+import { FocusPage } from "./focus";
 import { Palette } from "./palette";
 import { takeGoogleReturn } from "./google-web";
 import { showToast } from "./toast";
@@ -48,6 +49,7 @@ const TABS = [
   { key: "", icon: "task", label: "tabChecklist" },
   { key: "calendar", icon: "calendar", label: "tabCalendar" },
   { key: "notes", icon: "note", label: "tabNotes" },
+  { key: "focus", icon: "clock", label: "webFocusTitle" },
   { key: "search", icon: "search", label: "tabSearch" },
 ] as const;
 
@@ -103,10 +105,18 @@ function useShortcuts(openPalette: () => void): void {
 
 const TITLES: Record<
   string,
-  "tabChecklist" | "tabCalendar" | "tabNotes" | "tabSearch" | "settings" | "trash" | "teams"
+  | "tabChecklist"
+  | "tabCalendar"
+  | "tabNotes"
+  | "tabSearch"
+  | "settings"
+  | "trash"
+  | "teams"
+  | "webFocusTitle"
 > = {
   "": "tabChecklist",
   calendar: "tabCalendar",
+  focus: "webFocusTitle",
   notes: "tabNotes",
   note: "tabNotes",
   tag: "tabNotes",
@@ -192,6 +202,7 @@ function Shell({ route }: { route: string[] }) {
         )}
         {page === "" && <ChecklistPage />}
         {page === "calendar" && <CalendarPage />}
+        {page === "focus" && <FocusPage />}
         {page === "notes" && <NotesPage folderId={route[1] ?? null} />}
         {page === "tag" && route[1] && <NotesPage folderId={null} tag={route[1]} />}
         {page === "note" && route[1] && <NotePage key={route[1]} id={route[1]} />}
