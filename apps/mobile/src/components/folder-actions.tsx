@@ -9,6 +9,7 @@ import { useUiState } from "../ui-state";
 import { FolderPicker } from "./folder-picker";
 import { MenuSheet } from "./menu-sheet";
 import { NameDialog } from "./name-dialog";
+import { StylePicker } from "./style-picker";
 
 export function NewFolderButton({ parentId }: { parentId: string | null }) {
   const { t } = useT();
@@ -39,7 +40,7 @@ export function FolderActionsButton({ folder }: { folder: FolderNode }) {
   const { t } = useT();
   const store = useStore();
   const { place, setPlace, toggleExpanded, expanded } = useUiState();
-  const [mode, setMode] = useState<"menu" | "subfolder" | "rename" | "move" | null>(null);
+  const [mode, setMode] = useState<"menu" | "subfolder" | "rename" | "move" | "style" | null>(null);
   const fail = (e: unknown) => Alert.alert(t(errorKey(e)));
   const remove = () =>
     Alert.alert(
@@ -76,9 +77,18 @@ export function FolderActionsButton({ folder }: { folder: FolderNode }) {
           { label: t("newSubfolder"), onPress: () => setMode("subfolder") },
           { label: t("rename"), onPress: () => setMode("rename") },
           { label: t("move"), onPress: () => setMode("move") },
+          { label: t("styleMenu"), onPress: () => setMode("style") },
           { label: t("delete"), onPress: remove, destructive: true },
         ]}
       />
+      {mode === "style" && (
+        <StylePicker
+          title={folder.name}
+          initial={store.listStyles()[folder.id]}
+          onSave={(st) => store.setStyle(folder.id, st)}
+          onClose={() => setMode(null)}
+        />
+      )}
       {mode === "subfolder" && (
         <NameDialog
           visible

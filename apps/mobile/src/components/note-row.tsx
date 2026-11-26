@@ -3,9 +3,10 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../ui/text";
 import type { NoteRow as Row } from "../store";
-import { useT } from "../store/provider";
+import { useStoreQuery, useT } from "../store/provider";
 import { Icon } from "../ui/icon";
 import { pressable } from "../ui/motion";
+import { tintOf } from "../ui/style-colors";
 import { usePalette } from "../ui/theme";
 
 export function noteTitle(note: Row, empty: string): string {
@@ -16,6 +17,8 @@ export function noteTitle(note: Row, empty: string): string {
 export function NoteRow({ note }: { note: Row }) {
   const { t, date } = useT();
   const p = usePalette();
+  const style = useStoreQuery((s) => s.listStyles()[note.id]);
+  const tint = tintOf(style?.color ?? "");
   const body = note.snippet
     .split("\n")
     .filter((l) => l.trim() !== "")
@@ -27,8 +30,12 @@ export function NoteRow({ note }: { note: Row }) {
       onPress={() => router.push(`/note/${note.id}`)}
       accessibilityRole="button"
     >
-      <View style={[styles.tile, { backgroundColor: p.accentSoft }]}>
-        <Icon name={note.locked ? "lock" : "file-text"} size={17} color={p.accent} />
+      <View style={[styles.tile, { backgroundColor: tint ? `${tint}33` : p.accentSoft }]}>
+        {style?.icon ? (
+          <Text style={{ fontSize: 19 }}>{style.icon}</Text>
+        ) : (
+          <Icon name={note.locked ? "lock" : "file-text"} size={17} color={tint ?? p.accent} />
+        )}
       </View>
       <View style={styles.main}>
         <View style={styles.top}>
@@ -64,6 +71,8 @@ export function NoteRow({ note }: { note: Row }) {
 export function NoteCard({ note }: { note: Row }) {
   const { t, date } = useT();
   const p = usePalette();
+  const style = useStoreQuery((s) => s.listStyles()[note.id]);
+  const tint = tintOf(style?.color ?? "");
   const body = note.snippet
     .split("\n")
     .filter((l) => l.trim() !== "")
@@ -76,8 +85,12 @@ export function NoteCard({ note }: { note: Row }) {
       style={pressable([styles.card, { backgroundColor: p.surface, borderColor: p.hairline }])}
     >
       <View style={styles.top}>
-        <View style={[styles.pin, { backgroundColor: p.accentSoft }]}>
-          <Icon name="bookmark" size={13} color={p.accent} />
+        <View style={[styles.pin, { backgroundColor: tint ? `${tint}33` : p.accentSoft }]}>
+          {style?.icon ? (
+            <Text style={{ fontSize: 13 }}>{style.icon}</Text>
+          ) : (
+            <Icon name="bookmark" size={13} color={tint ?? p.accent} />
+          )}
         </View>
         <Text style={{ fontSize: 12.5, color: p.textMuted }}>{date(note.updatedAt)}</Text>
       </View>

@@ -4,6 +4,8 @@ import { errorKey } from "../../mobile/src/errors";
 import { translate } from "../../mobile/src/i18n";
 import type { FolderNode, NoteRow } from "../../mobile/src/store";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
+import { tintOf } from "../../mobile/src/ui/style-colors";
+import { StylePicker } from "./style-picker";
 import { TemplateSheet } from "./templates";
 import { Icon, NameSheet, go } from "./ui";
 import { showToast } from "./toast";
@@ -22,12 +24,26 @@ const countNotes = (n: FolderNode): number =>
   n.noteCount + n.children.reduce((a, c) => a + countNotes(c), 0);
 const TINTS = ["#E0B15C", "#6CC9A0", "#F08A7E", "#97A1F5", "#C79BF2", "#6CB8E0"];
 
+/** The colour and icon of a note or folder as a tile style: a tint behind, the icon or a default. */
+export function tileStyle(
+  color: string | undefined,
+  fallback?: string,
+): { background: string; color: string } | undefined {
+  const tint = tintOf(color ?? "") ?? fallback;
+  return tint ? { background: `${tint}33`, color: tint } : undefined;
+}
+
 export function NoteLine({ n }: { n: NoteRow }) {
   const { t, date } = useT();
+  const style = useStoreQuery((s) => s.listStyles()[n.id]);
   return (
     <a className="row link-row" href={`#/note/${n.id}`}>
-      <span className="tile">
-        <Icon name={n.locked ? "pin" : "note"} size={18} />
+      <span className="tile" style={tileStyle(style?.color)}>
+        {style?.icon ? (
+          <span style={{ fontSize: 19 }}>{style.icon}</span>
+        ) : (
+          <Icon name={n.locked ? "pin" : "note"} size={18} />
+        )}
       </span>
       <span className="grow">
         <span className="name">{n.title.trim() || n.snippet.split("\n")[0] || t("emptyNote")}</span>
@@ -62,7 +78,8 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
       ? s.listNotes({ kind: "tag", tag })
       : s.listNotes(folderId ? { kind: "folder", id: folderId } : { kind: "all" }),
   );
-  const [sheet, setSheet] = useState<"folder" | "rename" | "template" | null>(null);
+  const [sheet, setSheet] = useState<"folder" | "rename" | "template" | "style" | null>(null);
+  const itemStyles = useStoreQuery((s) => s.listStyles());
   const path = folderId ? findPath(roots, folderId) : null;
   const current = path?.[path.length - 1];
   const folders = tag ? [] : current ? current.children : roots;
@@ -100,6 +117,9 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
           <>
             <button className="btn ghost small" onClick={() => setSheet("rename")}>
               {t("rename")}
+            </button>
+            <button className="btn ghost small" onClick={() => setSheet("style")}>
+              {t("styleMenu")}
             </button>
             <button
               className="btn danger small"
@@ -149,12 +169,13 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
             <a key={f.id} className="row link-row" href={`#/notes/${f.id}`}>
               <span
                 className="tile"
-                style={{
-                  background: `${TINTS[i % TINTS.length]}33`,
-                  color: TINTS[i % TINTS.length],
-                }}
+                style={tileStyle(itemStyles[f.id]?.color, TINTS[i % TINTS.length])}
               >
-                <Icon name="folder" size={18} />
+                {itemStyles[f.id]?.icon ? (
+                  <span style={{ fontSize: 19 }}>{itemStyles[f.id]?.icon}</span>
+                ) : (
+                  <Icon name="folder" size={18} />
+                )}
               </span>
               <span className="grow">
                 <span className="name">{f.name}</span>
@@ -171,9 +192,22 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
           <div className="label">{t("pinned")}</div>
           <div className="cards">
             {pinned.map((n) => (
-              <a key={n.id} className="card pin-card" href={`#/note/${n.id}`}>
+              <a
+                key={n.id}
+                className="card pin-card"
+                href={`#/note/${n.id}`}
+                style={
+                  itemStyles[n.id]?.color
+                    ? { borderColor: tintOf(itemStyles[n.id]!.color) ?? undefined }
+                    : undefined
+                }
+              >
                 <span className="meta">
-                  <Icon name="bookmark" size={14} />
+                  {itemStyles[n.id]?.icon ? (
+                    <span style={{ fontSize: 16 }}>{itemStyles[n.id]?.icon}</span>
+                  ) : (
+                    <Icon name="bookmark" size={14} />
+                  )}
                 </span>
                 <b>{n.title.trim() || n.snippet.split("\n")[0] || t("emptyNote")}</b>
                 <span className="meta soft">{n.snippet.slice(0, 140)}</span>
@@ -214,6 +248,14 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
               fail(e);
             }
           }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === "style" && current && (
+        <StylePicker
+          title={current.name}
+          initial={itemStyles[current.id]}
+          onSave={(st) => store.setStyle(current.id, st)}
           onClose={() => setSheet(null)}
         />
       )}

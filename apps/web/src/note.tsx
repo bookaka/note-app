@@ -15,11 +15,13 @@ import { plainText } from "../../mobile/src/note-text";
 import { stateOf } from "../../mobile/src/templates";
 import { AttachmentTooLargeError } from "../../mobile/src/store/attachments";
 import { editorHtml } from "./editor-html";
+import { tileStyle } from "./notes";
 import { FileTooLargeError, imageDataUri, keepFile, keepImage, openFile } from "./files";
 import { AiPanel, CommentsPanel, HistoryPanel, SharePanel } from "./panels";
 import { canDictate, canRead, dictate, readAloud } from "./speech";
 import { FrameBridge } from "./frame-bridge";
 import { useSession } from "./sync";
+import { StylePicker } from "./style-picker";
 import { download, Icon, NameSheet, Sheet, go } from "./ui";
 import { showToast } from "./toast";
 
@@ -42,6 +44,7 @@ export function NotePage({ id }: { id: string }) {
   const folderTree = useStoreQuery((s) => s.folderTree());
   const nestTargets = useStoreQuery((s) => s.recentNotes(30)).filter((n) => n.id !== id);
   const links = useStoreQuery((s) => s.noteLinks(id));
+  const noteStyle = useStoreQuery((s) => s.listStyles()[id]);
   const [title, setTitle] = useState(note?.title ?? "");
   const [panel, setPanel] = useState<
     | "menu"
@@ -55,6 +58,7 @@ export function NotePage({ id }: { id: string }) {
     | "template"
     | "link"
     | "read"
+    | "style"
     | null
   >(null);
   const [reading, setReading] = useState<(() => void) | null>(null);
@@ -318,6 +322,11 @@ export function NotePage({ id }: { id: string }) {
         </div>
       )}
       <div className="hero">
+        {noteStyle?.icon && (
+          <span className="title-icon" style={tileStyle(noteStyle.color)}>
+            {noteStyle.icon}
+          </span>
+        )}
         <input
           className="titleinput grow"
           value={title}
@@ -423,6 +432,7 @@ export function NotePage({ id }: { id: string }) {
             {!note.shared && action("note", t("addSubPage"), addSubPage)}
             {!note.shared && action("layers", t("nestUnder"), () => setPanel("nest"))}
             {!note.shared && action("link", t("linkToNote"), () => setPanel("link"))}
+            {!note.shared && action("droplet", t("styleMenu"), () => setPanel("style"))}
             {trail.length > 0 &&
               action("chevronLeft", t("makeTopLevel"), () => {
                 try {
@@ -478,6 +488,14 @@ export function NotePage({ id }: { id: string }) {
             <Icon name="x" />
           </button>
         </div>
+      )}
+      {panel === "style" && (
+        <StylePicker
+          title={t("styleMenu")}
+          initial={noteStyle}
+          onSave={(st) => store.setStyle(id, st)}
+          onClose={() => setPanel(null)}
+        />
       )}
       {panel === "read" && (
         <Sheet title={note.title.trim() || t("emptyNote")} onClose={() => setPanel(null)} wide>

@@ -80,3 +80,26 @@ func TestPageKind(t *testing.T) {
 		}
 	}
 }
+
+func TestStyleKind(t *testing.T) {
+	id := "5f0a3c1e-1111-4222-8333-444455556666"
+	for name, raw := range map[string]string{
+		"colour and icon": `{"color":"teal","icon":"📚"}`,
+		"colour only":     `{"color":"red","icon":""}`,
+		"icon only":       `{"color":"","icon":"⭐"}`,
+	} {
+		if _, _, err := check(KindStyle, id, json.RawMessage(raw)); err != nil {
+			t.Errorf("%s refused: %v", name, err)
+		}
+	}
+	for name, raw := range map[string]string{
+		"nothing":       `{"color":"","icon":""}`,
+		"unknown color": `{"color":"chartreuse","icon":""}`,
+		"long icon":     `{"color":"","icon":"123456789"}`,
+		"extra field":   `{"color":"red","icon":"","x":1}`,
+	} {
+		if _, _, err := check(KindStyle, id, json.RawMessage(raw)); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}

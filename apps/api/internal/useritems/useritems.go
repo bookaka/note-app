@@ -30,6 +30,7 @@ const (
 	KindTemplate = "template"
 	KindTask     = "task"
 	KindPage     = "page"
+	KindStyle    = "style"
 )
 
 // Limits.
@@ -74,6 +75,18 @@ type reminderData struct {
 	NoteID string `json:"note_id"`
 	At     int64  `json:"at"`
 	Repeat string `json:"repeat"`
+}
+
+// styleData is the colour and the icon of a note or a folder (item id = its id). Either may be
+// empty, but not both (a style that says nothing is a removed item).
+type styleData struct {
+	Color string `json:"color"`
+	Icon  string `json:"icon"`
+}
+
+var styleColors = map[string]bool{
+	"": true, "red": true, "orange": true, "yellow": true, "green": true,
+	"teal": true, "blue": true, "purple": true, "pink": true, "gray": true,
 }
 
 // pageData nests a note (the item id) under another note.
@@ -212,6 +225,13 @@ func check(kind, id string, raw json.RawMessage) (string, []byte, error) {
 			return "", nil, ErrInvalid
 		}
 		v = d
+	case KindStyle:
+		var d styleData
+		if !strict(raw, &d) || !styleColors[d.Color] || utf8.RuneCountInString(d.Icon) > 8 ||
+			len(d.Icon) > 64 || (d.Color == "" && d.Icon == "") {
+			return "", nil, ErrInvalid
+		}
+		v = d
 	case KindTemplate:
 		var d templateData
 		if !strict(raw, &d) {
@@ -269,7 +289,7 @@ func (s *Service) Delete(ctx context.Context, scope permission.Scope, kind, id s
 		return permission.ErrForbiddenOrMissing
 	}
 	id = strings.ToLower(id)
-	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate && kind != KindTask && kind != KindPage) {
+	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate && kind != KindTask && kind != KindPage && kind != KindStyle) {
 		return ErrInvalid
 	}
 	return db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
@@ -291,7 +311,7 @@ func (s *Service) Get(ctx context.Context, scope permission.Scope, kind, id stri
 		return Item{}, permission.ErrForbiddenOrMissing
 	}
 	id = strings.ToLower(id)
-	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate && kind != KindTask && kind != KindPage) {
+	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate && kind != KindTask && kind != KindPage && kind != KindStyle) {
 		return Item{}, ErrInvalid
 	}
 	var it Item

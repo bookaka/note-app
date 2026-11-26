@@ -1,5 +1,5 @@
 Dòng một  
-dòng hai sau ngắt cứng, có emoji 😀 và *nghiêng 😀 nữa*.
+dòng hai sau ngắt cứng, có emoji 😀 và _nghiêng 😀 nữa_.
 
 ![ảnh](https://example.test/a.png)
 

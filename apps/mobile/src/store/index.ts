@@ -17,6 +17,7 @@ import * as widget from "./widget";
 import { noteLinks } from "./links";
 import * as notes from "./notes";
 import * as pages from "./pages";
+import * as styles from "./styles";
 import { pendingOutbox } from "./outbox";
 import { mergeOutbox } from "./outbox-merge";
 import * as remote from "./remote";
@@ -40,6 +41,8 @@ export { GUEST_SPACE } from "./spaces";
 export { FolderCycleError, FolderInTrashError, FolderNotFoundError } from "./folders";
 export { NoteNotFoundError } from "./notes";
 export { PageCycleError } from "./pages";
+export type { Style, StyleColor } from "./styles";
+export { STYLE_COLORS, STYLE_ICONS } from "./styles";
 export { InvalidNameError, InvalidTagError, InvalidTitleError } from "./text";
 
 export type SettingKey =
@@ -136,6 +139,9 @@ export class LocalStore {
     );
   getNote = (id: string) => notes.getNote(this.ctx, id);
   listNotes = (place: notes.Place) => notes.listNotes(this.ctx, place);
+  setStyle = (id: string, style: styles.Style | null) =>
+    this.write(() => styles.setStyle(this.ctx, id, style));
+  listStyles = () => styles.listStyles(this.ctx);
   noteLinks = (noteId: string) => noteLinks(this.ctx, noteId);
   listChildNotes = (parentId: string) => notes.listChildNotes(this.ctx, parentId);
   ancestorsOf = (noteId: string) => pages.ancestorsOf(this.ctx, noteId);

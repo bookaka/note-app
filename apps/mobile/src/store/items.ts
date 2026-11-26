@@ -5,11 +5,12 @@
  * sent again. Items from the server are applied unless a local change is still waiting (it is
  * newer, and goes to the server next).
  */
+import { isStyle } from "./styles";
 import { base64ToBytes, bytesToBase64 } from "@note/shared";
 import { type Repeat, validTask } from "../tasks/model";
 import type { StoreContext } from "./context";
 
-export type ItemKind = "reminder" | "pin" | "template" | "task" | "page";
+export type ItemKind = "reminder" | "pin" | "template" | "task" | "page" | "style";
 
 export interface QueuedItem {
   kind: ItemKind;
@@ -52,6 +53,14 @@ function dataOf(ctx: StoreContext, kind: ItemKind, id: string): Record<string, u
       ctx.space,
     );
     return p ? { at: p.pinned_at } : null;
+  }
+  if (kind === "style") {
+    const r = ctx.db.get<{ color: string; icon: string }>(
+      "SELECT color, icon FROM item_styles WHERE id = ? AND space = ?",
+      id,
+      ctx.space,
+    );
+    return r ? { color: r.color, icon: r.icon } : null;
   }
   if (kind === "page") {
     const r = ctx.db.get<{ parent_id: string }>(
@@ -183,6 +192,22 @@ export function applyRemoteItems(ctx: StoreContext, items: RemoteItem[]): number
             ctx.space,
             it.id,
             d.at,
+          );
+        }
+      } else if (it.kind === "style") {
+        ctx.db.run("DELETE FROM item_styles WHERE id = ? AND space = ?", it.id, ctx.space);
+        if (
+          d &&
+          typeof d.color === "string" &&
+          typeof d.icon === "string" &&
+          isStyle(d.color, d.icon)
+        ) {
+          ctx.db.run(
+            "INSERT INTO item_styles (space, id, color, icon) VALUES (?, ?, ?, ?)",
+            ctx.space,
+            it.id,
+            d.color,
+            d.icon,
           );
         }
       } else if (it.kind === "page") {

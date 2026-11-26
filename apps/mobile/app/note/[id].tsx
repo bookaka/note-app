@@ -13,6 +13,7 @@ import * as Y from "yjs";
 import { MAX_MARKDOWN_CHARS } from "@note/shared";
 import { FolderPicker } from "../../src/components/folder-picker";
 import { MenuSheet } from "../../src/components/menu-sheet";
+import { StylePicker } from "../../src/components/style-picker";
 import { TagEditor } from "../../src/components/tag-editor";
 import { DocHost } from "../../src/doc-host";
 import { EditorBridge } from "../../src/editor-bridge";
@@ -87,7 +88,7 @@ function NoteEditorScreen() {
   );
   const [title, setTitle] = useState(note?.title ?? "");
   const [panel, setPanel] = useState<
-    "menu" | "move" | "tags" | "template" | "nest" | "link" | null
+    "menu" | "move" | "tags" | "template" | "nest" | "link" | "style" | null
   >(null);
   const prefs = useStoreQuery((s) => s.notePrefs(id));
   // Sub-pages: the notes above this one and the ones nested under it.
@@ -95,6 +96,7 @@ function NoteEditorScreen() {
   const subPages = useStoreQuery((s) => s.listChildNotes(id));
   const nestTargets = useStoreQuery((s) => s.recentNotes(15)).filter((n) => n.id !== id);
   const links = useStoreQuery((s) => s.noteLinks(id));
+  const noteStyle = useStoreQuery((s) => s.listStyles()[id]);
   // P5: the other people who have this note open right now.
   const [present, setPresent] = useState<PresentUser[]>([]);
 
@@ -593,6 +595,7 @@ function NoteEditorScreen() {
               icon: "corner-down-right" as const,
               onPress: () => setPanel("nest"),
             },
+            { label: t("styleMenu"), icon: "droplet" as const, onPress: () => setPanel("style") },
             {
               label: t("linkToNote"),
               icon: "link" as const,
@@ -817,6 +820,14 @@ function NoteEditorScreen() {
           onPress: () => nestUnder(n.id),
         }))}
       />
+      {panel === "style" && (
+        <StylePicker
+          title={t("styleMenu")}
+          initial={noteStyle}
+          onSave={(st) => store.setStyle(id, st)}
+          onClose={() => setPanel(null)}
+        />
+      )}
       {panel === "tags" && <TagEditor visible noteId={id} onClose={() => setPanel(null)} />}
       {panel === "template" && (
         <NameDialog

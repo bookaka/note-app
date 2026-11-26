@@ -1587,3 +1587,51 @@ kbd {
   top: 18px;
   right: 18px;
 }
+
+/* ---- colour and icon ---- */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+}
+.swatch.on {
+  border-color: var(--text);
+  transform: scale(1.1);
+}
+.swatch.none {
+  background: none;
+  border: 2px dashed var(--faint);
+}
+.swatch.none.on {
+  border-style: solid;
+  border-color: var(--accent);
+}
+.emoji {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: 1.5px solid var(--hair);
+  background: none;
+  font-size: 20px;
+}
+.emoji.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.title-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  background: var(--accent-soft);
+  flex: none;
+}

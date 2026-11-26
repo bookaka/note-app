@@ -8,6 +8,7 @@ import { NoteCard, NoteRow } from "../../src/components/note-row";
 import type { FolderNode } from "../../src/store";
 import { Icon } from "../../src/ui/icon";
 import { Appear, pressable } from "../../src/ui/motion";
+import { tintOf } from "../../src/ui/style-colors";
 import { useStoreQuery, useT } from "../../src/store/provider";
 import { useUiState } from "../../src/ui-state";
 import { Card, Divider, GlassButton, Screen, SectionLabel, Title } from "../../src/ui/kit";
@@ -50,6 +51,7 @@ export default function NotesScreen() {
   const path = place.kind === "folder" && place.id !== null ? findPath(roots, place.id) : null;
   const current = path ? path[path.length - 1] : undefined;
   const folders = place.kind === "tag" ? [] : current ? current.children : roots;
+  const itemStyles = useStoreQuery((s) => s.listStyles());
   const pinned = notes.filter((n) => n.pinned);
   const rest = notes.filter((n) => !n.pinned);
 
@@ -111,38 +113,38 @@ export default function NotesScreen() {
 
           {folders.length > 0 && (
             <Card>
-              {folders.map((f, i) => (
-                <Appear key={f.id} index={i}>
-                  {i > 0 && <Divider inset={64} />}
-                  <Pressable
-                    onPress={() => setPlace({ kind: "folder", id: f.id })}
-                    accessibilityRole="button"
-                    style={pressable(styles.folderRow)}
-                  >
-                    <View
-                      style={[
-                        styles.folderIcon,
-                        { backgroundColor: `${FOLDER_TINTS[i % FOLDER_TINTS.length]}33` },
-                      ]}
+              {folders.map((f, i) => {
+                const tint =
+                  tintOf(itemStyles[f.id]?.color ?? "") ?? FOLDER_TINTS[i % FOLDER_TINTS.length]!;
+                const emoji = itemStyles[f.id]?.icon;
+                return (
+                  <Appear key={f.id} index={i}>
+                    {i > 0 && <Divider inset={64} />}
+                    <Pressable
+                      onPress={() => setPlace({ kind: "folder", id: f.id })}
+                      accessibilityRole="button"
+                      style={pressable(styles.folderRow)}
                     >
-                      <Icon
-                        name="folder"
-                        size={19}
-                        color={FOLDER_TINTS[i % FOLDER_TINTS.length]!}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 15.5, fontWeight: "600" }} numberOfLines={1}>
-                        {f.name}
-                      </Text>
-                      <Text style={{ fontSize: 12.5, color: p.textMuted }}>
-                        {t("noteCount", { count: countNotes(f) })}
-                      </Text>
-                    </View>
-                    <Icon name="chevron-right" size={18} color={p.textFaint} />
-                  </Pressable>
-                </Appear>
-              ))}
+                      <View style={[styles.folderIcon, { backgroundColor: `${tint}33` }]}>
+                        {emoji ? (
+                          <Text style={{ fontSize: 19 }}>{emoji}</Text>
+                        ) : (
+                          <Icon name="folder" size={19} color={tint} />
+                        )}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 15.5, fontWeight: "600" }} numberOfLines={1}>
+                          {f.name}
+                        </Text>
+                        <Text style={{ fontSize: 12.5, color: p.textMuted }}>
+                          {t("noteCount", { count: countNotes(f) })}
+                        </Text>
+                      </View>
+                      <Icon name="chevron-right" size={18} color={p.textFaint} />
+                    </Pressable>
+                  </Appear>
+                );
+              })}
             </Card>
           )}
         </View>

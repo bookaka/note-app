@@ -2234,7 +2234,7 @@ paths:
         required: true
         schema:
           type: string
-          enum: [reminder, pin, template, task, page]
+          enum: [reminder, pin, template, task, page, style]
       - name: item_id
         in: path
         required: true
@@ -2248,7 +2248,7 @@ paths:
       summary: Create or replace one of the signed-in person's items
       description: |
         `data` by kind. reminder: `note_id` (uuid), `at` (ms since 1970), `repeat` (`none`, `daily`,
-        `weekly`). pin (the item id is the note id): `at`. page (the item id is the note id of a sub-page): `parent` (the uuid of the note it sits under, not the note itself). template: `name` (1-200 characters),
+        `weekly`). pin (the item id is the note id): `at`. page (the item id is the note id of a sub-page): `parent` (the uuid of the note it sits under, not the note itself). style (the item id is the id of a note or a folder): `color` (`red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `gray` or empty) and `icon` (at most 8 characters, one emoji; not both empty). template: `name` (1-200 characters),
         `body` (base64 Yjs state, at most 64 KiB). task: `title`, `day` (YYYY-MM-DD or null), `start`
         and `end` (minutes since local midnight or null; a time needs a day, an end needs a start and
         is later), `remind` (minutes before the start, or null), `repeat` (`none`, `daily`, `weekdays`,
@@ -3720,7 +3720,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [reminder, pin, template, task, page]
+          enum: [reminder, pin, template, task, page, style]
         id:
           type: string
           format: uuid

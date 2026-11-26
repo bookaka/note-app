@@ -9,7 +9,7 @@
  */
 import type { Db } from "./db";
 
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 const V1 = `
 CREATE TABLE folders (
@@ -280,6 +280,34 @@ ALTER TABLE item_outbox_v9 RENAME TO item_outbox;
  * P14: tasks may repeat on weekdays and monthly. SQLite cannot change a CHECK, so the table is
  * rebuilt (rows are kept).
  */
+const V14 = `
+CREATE TABLE item_styles (
+  space TEXT NOT NULL,
+  id TEXT NOT NULL,
+  color TEXT NOT NULL DEFAULT '',
+  icon TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (space, id)
+);
+CREATE TABLE item_outbox_v14 (
+  space TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('reminder', 'pin', 'template', 'task', 'page', 'style')),
+  id TEXT NOT NULL,
+  rev INTEGER NOT NULL,
+  PRIMARY KEY (space, kind, id)
+);
+INSERT INTO item_outbox_v14 SELECT space, kind, id, rev FROM item_outbox;
+DROP TABLE item_outbox;
+ALTER TABLE item_outbox_v14 RENAME TO item_outbox;
+DROP TRIGGER personal_items_note_gone;
+CREATE TRIGGER personal_items_note_gone AFTER DELETE ON notes BEGIN
+  DELETE FROM reminders WHERE note_id = OLD.id;
+  DELETE FROM pins WHERE note_id = OLD.id;
+  DELETE FROM note_parents WHERE note_id = OLD.id;
+  DELETE FROM item_styles WHERE id = OLD.id;
+END;
+`;
+
+/** V13: sub-pages. */
 const V13 = `
 CREATE TABLE note_parents (
   space TEXT NOT NULL,
@@ -438,6 +466,12 @@ export function migrateTo(db: Db, target: number): { fts: boolean } {
     db.tx(() => {
       db.exec(V13);
       db.exec("PRAGMA user_version = 13");
+    });
+  }
+  if (version < 14 && target >= 14) {
+    db.tx(() => {
+      db.exec(V14);
+      db.exec("PRAGMA user_version = 14");
     });
   }
   const search = db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'search'");

@@ -1,6 +1,6 @@
 # Kế hoạch tuần
 
-Một đoạn có **đậm**, *nghiêng*, `mã`, ~~gạch~~ và [liên kết](https://example.test/a?b=1).
+Một đoạn có **đậm**, _nghiêng_, `mã`, ~~gạch~~ và [liên kết](https://example.test/a?b=1).
 
 ## Danh sách
 
