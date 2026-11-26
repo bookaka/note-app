@@ -25,9 +25,15 @@ interface SyncContextValue {
     noteId: string,
     stateVector: Uint8Array,
     onUpdate: (update: Uint8Array) => void,
-    more?: { onPresence?: (users: PresentUser[]) => void; stateVector?: () => Uint8Array },
+    more?: {
+      onPresence?: (users: PresentUser[]) => void;
+      onCursor?: (c: { from: string; userId: string; email: string; cursor: string }) => void;
+      stateVector?: () => Uint8Array;
+    },
   ) => () => void;
   sendBodies: (noteId: string) => void;
+  /** Shares this browser's cursor in the open note. */
+  sendCursor: (noteId: string, cursor: string | null) => void;
   /** Attachment uploads and downloads. */
   attachments: AttachmentSync;
 }
@@ -88,7 +94,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const listeners = new Map<string, (update: Uint8Array) => void>();
     const follows = new Map<
       string,
-      { onPresence?: (u: PresentUser[]) => void; stateVector?: () => Uint8Array }
+      {
+        onPresence?: (u: PresentUser[]) => void;
+        onCursor?: (c: { from: string; userId: string; email: string; cursor: string }) => void;
+        stateVector?: () => Uint8Array;
+      }
     >();
     let live: LiveClient | null = null;
     const liveClient = () =>
@@ -103,7 +113,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         onSessionEnded: () => void session.refresh().catch(() => undefined),
         onUpgradeRequired: () => void loop.runNow(),
         onPresence: (noteId, users) => follows.get(noteId)?.onPresence?.(users),
-        onCursor: () => undefined,
+        onCursor: (noteId, c) => follows.get(noteId)?.onCursor?.(c),
         stateVectorOf: (noteId) => follows.get(noteId)?.stateVector?.(),
       }));
     session.subscribe(() => {
@@ -117,6 +127,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       session,
       loop,
       attachments,
+      sendCursor: (noteId, cursor) => live?.sendCursor(noteId, cursor),
       syncNow: () => loop.runNow(),
       followNote: (noteId, stateVector, onUpdate, more) => {
         listeners.set(noteId, onUpdate);

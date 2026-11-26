@@ -3,6 +3,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { errorKey } from "../../mobile/src/errors";
 import { translate, type MessageKey } from "../../mobile/src/i18n";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
+import { ApiError } from "../../mobile/src/sync/api";
+import { newPkce, rememberVerifier, webRedirect } from "./google-web";
 import { useSession } from "./sync";
 import { Icon, go } from "./ui";
 
@@ -222,6 +224,24 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Google: go to the page the server names; the way back is handled when the app starts.
+  const google = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const pkce = await newPkce();
+      rememberVerifier(pkce.verifier);
+      location.assign(await session.googleStart(webRedirect(), pkce.challenge));
+    } catch (err) {
+      setError(
+        translate(
+          lang,
+          err instanceof ApiError && err.status === 404 ? "googleUnavailable" : errorKey(err),
+        ),
+      );
+      setBusy(false);
+    }
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -274,6 +294,14 @@ export function Login() {
         )}
         <button className="btn big" disabled={busy || !email || !password}>
           {t("signIn")}
+        </button>
+        <button
+          type="button"
+          className="btn ghost big"
+          disabled={busy}
+          onClick={() => void google()}
+        >
+          <Icon name="globe" size={18} /> {t("signInWithGoogle")}
         </button>
         <div className="sub" style={{ textAlign: "center" }}>
           {t("webFooterNote")}

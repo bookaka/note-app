@@ -63,9 +63,17 @@ not run against the live server from the browser. Not committed.
 - Selecting several tasks (a button, or right-click a task): done, move to tomorrow, delete (with
   Undo), and the arrows for one task; dragging a task without a time to a new place.
 
+- Teams and invitations (create, join with a code, members and roles, invite, revoke, rename,
+  leave, delete). Checked against the server: create, invite, delete.
+- Live cursors and who is in the note (the same CursorBoard as the app).
+- Google sign-in: the server's own flow with PKCE, back to the site's address; the site's address
+  must be in OAUTH_ALLOWED_REDIRECTS (docs/runbook.md). Checked: with Google off on the server the
+  page says so; the round trip with Google itself needs a Google client and was not run.
+- Unit tests for the browser database and the reminder timing.
+
 ## Not done
-- Google sign-in, teams and invitations, live cursors, text recognition in images (search), a
-  background push for reminders when the page is closed.
+- Text recognition in images for search (it would need a recognition library in the page), and a
+  background push for reminders when the page is closed (it needs a push server).
 
 ## How to run
 ```

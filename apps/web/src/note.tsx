@@ -8,6 +8,8 @@ import { translate } from "../../mobile/src/i18n";
 import type { FolderNode } from "../../mobile/src/store";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { MAX_MARKDOWN_CHARS } from "@note/shared";
+import { CursorBoard } from "../../mobile/src/cursors";
+import type { PresentUser } from "../../mobile/src/sync/live";
 import { transcriptToMessage } from "../../mobile/src/dictation";
 import { plainText } from "../../mobile/src/note-text";
 import { stateOf } from "../../mobile/src/templates";
@@ -31,7 +33,8 @@ function flatten(nodes: FolderNode[], depth = 0): { id: string; label: string }[
 export function NotePage({ id }: { id: string }) {
   const { t, lang } = useT();
   const store = useStore();
-  const { state, followNote, sendBodies, attachments, syncNow } = useSession();
+  const { state, followNote, sendBodies, sendCursor, attachments, syncNow, session } = useSession();
+  const [present, setPresent] = useState<PresentUser[]>([]);
   const note = useStoreQuery((s) => s.getNote(id));
   const prefs = useStoreQuery((s) => s.notePrefs(id));
   const trail = useStoreQuery((s) => s.ancestorsOf(id));
@@ -120,23 +123,43 @@ export function NotePage({ id }: { id: string }) {
       }),
     [bridge, attachments, id, t],
   );
-  // While signed in the open note follows the live socket.
+  // While signed in the open note follows the live socket: other people's edits show at once, and
+  // so do their cursors and who is here.
   useEffect(() => {
     if (state !== "signed_in") return;
     let stop: (() => void) | null = null;
     let cancelled = false;
+    const board = new CursorBoard();
+    const showCursors = () => bridge.send({ type: "cursors", cursors: board.list() });
+    const offCursor = bridge.onMessage((m) => {
+      if (m.type === "cursor") sendCursor(id, m.cursor);
+    });
+    const expiry = setInterval(() => {
+      if (board.expire(Date.now())) showCursors();
+    }, 15_000);
     void Promise.resolve().then(() => {
       if (cancelled) return;
       stop = followNote(id, Y.encodeStateVector(host.doc), (u) => host.applyRemote(u), {
+        onPresence: (users) => {
+          setPresent(users);
+          if (board.keepPresent(new Set(users.map((u) => u.userId)))) showCursors();
+        },
+        onCursor: (c) => {
+          if (board.put(c, Date.now())) showCursors();
+        },
         stateVector: () => Y.encodeStateVector(host.doc),
       });
       sendBodies(id);
     });
     return () => {
       cancelled = true;
+      offCursor();
+      clearInterval(expiry);
+      sendCursor(id, null);
       stop?.();
+      setPresent([]);
     };
-  }, [state, id, host, followNote, sendBodies]);
+  }, [state, id, host, bridge, followNote, sendBodies, sendCursor]);
   useEffect(() => {
     if (!note || title === note.title) return;
     const timer = setTimeout(() => store.updateNote(id, { title }), 500);
@@ -273,6 +296,16 @@ export function NotePage({ id }: { id: string }) {
           <Icon name="more" />
         </button>
       </div>
+      {present.filter((u) => u.userId !== session.userId).length > 0 && (
+        <div className="sub" role="status" aria-live="polite">
+          {t("alsoHere", {
+            names: present
+              .filter((u) => u.userId !== session.userId)
+              .map((u) => u.email || u.userId.slice(0, 8))
+              .join(", "),
+          })}
+        </div>
+      )}
       {note.tags.length > 0 && (
         <div className="chips">
           {note.tags.map((x) => (

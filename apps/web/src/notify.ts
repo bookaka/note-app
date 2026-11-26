@@ -5,7 +5,8 @@
  */
 import { useEffect } from "react";
 import { useStore } from "../../mobile/src/store/provider";
-import { atMinute, isDoneOn, isOnDay, toDay } from "../../mobile/src/tasks/dates";
+import { toDay } from "../../mobile/src/tasks/dates";
+import { dueReminders } from "./reminders-due";
 
 const FIRED = "note.fired";
 
@@ -42,23 +43,13 @@ export function useReminders(): void {
   useEffect(() => {
     const check = () => {
       if (notificationsState() !== "granted") return;
-      const now = new Date();
-      const today = toDay(now);
       const fired = firedToday();
-      let changed = false;
-      for (const task of store.listTasks()) {
-        if (task.startMin === null || task.remindMin === null || task.parentId !== null) continue;
-        if (!isOnDay(task, today) || isDoneOn(task, today)) continue;
-        const due = atMinute(today, task.startMin - task.remindMin).getTime();
-        const key = `${task.id}:${today}`;
-        // within the last 5 minutes only, so opening the page late does not replay the morning
-        if (now.getTime() >= due && now.getTime() - due < 5 * 60_000 && !fired.has(key)) {
-          fired.add(key);
-          changed = true;
-          new Notification(task.title, { tag: key });
-        }
+      const due = dueReminders(store.listTasks(), new Date(), fired);
+      for (const d of due) {
+        fired.add(d.key);
+        new Notification(d.task.title, { tag: d.key });
       }
-      if (changed) remember(fired);
+      if (due.length > 0) remember(fired);
     };
     check();
     const id = setInterval(check, 20_000);

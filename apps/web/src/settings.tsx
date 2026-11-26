@@ -140,6 +140,17 @@ export function SettingsPage() {
         </button>
       </div>
 
+      <div className="label">{t("teams")}</div>
+      <a className="card row link-row" href="#/teams">
+        <span className="tile">
+          <Icon name="users" size={18} />
+        </span>
+        <span className="grow">
+          <span className="name">{t("teams")}</span>
+        </span>
+        <Icon name="chevron" size={16} />
+      </a>
+
       <div className="label">{t("trash")}</div>
       <a className="card row link-row" href="#/trash">
         <span className="tile">

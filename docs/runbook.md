@@ -79,3 +79,18 @@ The app uses the server's Google flow. To offer it, set the server's Google clie
 the app's redirect to `OAUTH_ALLOWED_REDIRECTS` (comma-separated): `notespike://auth/google` (change
 it with the app's scheme when the final app name is chosen in P9). Without them the app's
 "Sign in with Google" button answers that the server does not offer it.
+
+## The web version (P13)
+
+The web app is static files in `apps/web/dist` (`node scripts/build-web.mjs`, with `WEB_API_URL`
+set to the API's address). Serve them over HTTPS from any static host.
+
+- The API must allow the site's origin: put it in `CORS_ALLOWED_ORIGINS` (for example
+  `https://notes.example.com`). Without it the browser blocks every call.
+- For Google sign-in on the web, add the site's address with a trailing slash (for example
+  `https://notes.example.com/`) to `OAUTH_ALLOWED_REDIRECTS` and to the Google client's redirect
+  addresses, as for the app. Without it the sign-in page says the server does not offer Google.
+- The browser keeps the notes in its own database (IndexedDB) and the refresh token in
+  localStorage; signing out removes the account's notes from that browser.
+- Reminders show as browser notifications only while the page is open; a push server would be
+  needed for closed pages.

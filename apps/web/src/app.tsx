@@ -8,9 +8,12 @@ import { NotePage } from "./note";
 import { NotesPage } from "./notes";
 import { SearchPage } from "./search";
 import { SettingsPage, TrashPage } from "./settings";
+import { TeamPage, TeamsPage } from "./teams";
 import { useSession, useSyncStatus } from "./sync";
 import { useReminders } from "./notify";
 import { ConfirmHost } from "./confirm";
+import { takeGoogleReturn } from "./google-web";
+import { showToast } from "./toast";
 import { statusKey } from "../../mobile/src/sync/status-text";
 import { Toasts } from "./toast";
 import { Icon } from "./ui";
@@ -93,7 +96,7 @@ function useShortcuts(): void {
 
 const TITLES: Record<
   string,
-  "tabChecklist" | "tabCalendar" | "tabNotes" | "tabSearch" | "settings" | "trash"
+  "tabChecklist" | "tabCalendar" | "tabNotes" | "tabSearch" | "settings" | "trash" | "teams"
 > = {
   "": "tabChecklist",
   calendar: "tabCalendar",
@@ -103,6 +106,8 @@ const TITLES: Record<
   search: "tabSearch",
   settings: "settings",
   trash: "trash",
+  teams: "teams",
+  team: "teams",
 };
 
 /** The tab's title says where you are. */
@@ -121,7 +126,12 @@ function Shell({ route }: { route: string[] }) {
   const { email } = useSession();
   const status = useSyncStatus();
   const page = route[0] ?? "";
-  const active = page === "note" || page === "tag" ? "notes" : page === "trash" ? "settings" : page;
+  const active =
+    page === "note" || page === "tag"
+      ? "notes"
+      : page === "trash" || page === "teams" || page === "team"
+        ? "settings"
+        : page;
   return (
     <div className="shell">
       <nav className="nav" aria-label="Main">
@@ -171,21 +181,55 @@ function Shell({ route }: { route: string[] }) {
         {page === "search" && <SearchPage />}
         {page === "settings" && <SettingsPage />}
         {page === "trash" && <TrashPage />}
+        {page === "teams" && <TeamsPage />}
+        {page === "team" && route[1] && <TeamPage key={route[1]} id={route[1]} />}
       </main>
     </div>
   );
 }
 
+/** Coming back from Google: trade the one-time code for a session. */
+function useGoogleReturn(): void {
+  const { session, ready } = useSession();
+  const { t } = useT();
+  useEffect(() => {
+    if (!ready) return;
+    const got = takeGoogleReturn();
+    if (!got) return;
+    const { back, verifier } = got;
+    if (back.kind === "code") {
+      session
+        .signInWithGoogle(back.code, verifier)
+        .then(() => {
+          location.hash = "#/";
+        })
+        .catch(() => showToast(t("googleFailed")));
+    } else if (back.kind === "error") {
+      showToast(back.error === "sign_in_refused" ? t("googleNotLinked") : t("googleFailed"));
+      location.hash = "#/login";
+    }
+  }, [ready]);
+}
+
 export function App() {
   const route = useRoute();
   useDocumentTitle(route);
+  useGoogleReturn();
   const { ready, state } = useSession();
   useTheme();
   if (!ready) return <div className="splash" aria-busy="true" />;
-  if (state !== "signed_in" && !__PREVIEW__) return route[0] === "login" ? <Login /> : <Landing />;
+  const visitor = state !== "signed_in" && !__PREVIEW__;
   return (
     <>
-      <Shell route={route[0] === "login" ? [] : route} />
+      {visitor ? (
+        route[0] === "login" ? (
+          <Login />
+        ) : (
+          <Landing />
+        )
+      ) : (
+        <Shell route={route[0] === "login" ? [] : route} />
+      )}
       <Toasts />
       <ConfirmHost />
     </>
