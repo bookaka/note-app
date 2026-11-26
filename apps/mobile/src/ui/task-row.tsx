@@ -67,6 +67,35 @@ export function TaskRow({
     transform: [{ translateX: -DONE_WIDTH + Math.max(0, open.value) }],
   }));
   const toggleDone = () => completeTask(store, task, !done, today);
+  const postpone = () => {
+    const before = task.day;
+    store.updateTask(task.id, { day: addDays(today, 1) });
+    open.value = withTiming(0, { duration: 160 });
+    toast({
+      message: t("movedToTomorrow", { n: 1 }),
+      actionLabel: t("undo"),
+      onAction: () => store.updateTask(task.id, { day: before }),
+    });
+  };
+  const remove = () => {
+    const steps = store.subtasksOf(task.id);
+    store.deleteTask(task.id);
+    toast({
+      message: t("taskDeleted"),
+      actionLabel: t("undo"),
+      onAction: () => {
+        store.restoreTask(task);
+        for (const s of steps) store.restoreTask(s);
+      },
+    });
+  };
+  // The swipe buttons are out of the way for a screen reader and the keyboard; the same three
+  // things are the row's own actions (TalkBack's actions menu, Switch Access).
+  const actions = [
+    { name: "complete", label: done ? t("actionUndone") : t("actionDone") },
+    ...(canPostpone ? [{ name: "tomorrow", label: t("moveToTomorrow") }] : []),
+    { name: "delete", label: t("deleteTask") },
+  ];
   const pan = Gesture.Pan()
     .activeOffsetX([-12, 12])
     .failOffsetY([-14, 14])
@@ -104,6 +133,13 @@ export function TaskRow({
           }}
           accessibilityRole="button"
           accessibilityLabel={task.title}
+          accessibilityActions={actions}
+          onAccessibilityAction={(e) => {
+            const name = e.nativeEvent.actionName;
+            if (name === "complete") toggleDone();
+            else if (name === "tomorrow") postpone();
+            else if (name === "delete") remove();
+          }}
           style={styles.row}
         >
           <Check
@@ -183,19 +219,15 @@ export function TaskRow({
         >
           <Icon name={done ? "rotate-ccw" : "check"} size={22} color={p.onAccent} />
         </Animated.View>
-        <Animated.View style={[styles.action, { width: leftWidth, flexDirection: "row" }, slide]}>
+        <Animated.View
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          style={[styles.action, { width: leftWidth, flexDirection: "row" }, slide]}
+        >
           {canPostpone && (
             <Pressable
-              onPress={() => {
-                const before = task.day;
-                store.updateTask(task.id, { day: addDays(today, 1) });
-                open.value = withTiming(0, { duration: 160 });
-                toast({
-                  message: t("movedToTomorrow", { n: 1 }),
-                  actionLabel: t("undo"),
-                  onAction: () => store.updateTask(task.id, { day: before }),
-                });
-              }}
+              onPress={postpone}
+              focusable={false}
               accessibilityRole="button"
               accessibilityLabel={t("moveToTomorrow")}
               style={[styles.actionPress, { backgroundColor: p.accent }]}
@@ -204,18 +236,8 @@ export function TaskRow({
             </Pressable>
           )}
           <Pressable
-            onPress={() => {
-              const steps = store.subtasksOf(task.id);
-              store.deleteTask(task.id);
-              toast({
-                message: t("taskDeleted"),
-                actionLabel: t("undo"),
-                onAction: () => {
-                  store.restoreTask(task);
-                  for (const s of steps) store.restoreTask(s);
-                },
-              });
-            }}
+            onPress={remove}
+            focusable={false}
             accessibilityRole="button"
             accessibilityLabel={t("deleteTask")}
             style={[styles.actionPress, { backgroundColor: p.danger }]}

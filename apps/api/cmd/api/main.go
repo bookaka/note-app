@@ -28,9 +28,11 @@ import (
 	"note/api/internal/comments"
 	"note/api/internal/config"
 	"note/api/internal/db"
+	"note/api/internal/diagnostics"
 	"note/api/internal/folders"
 	"note/api/internal/httpapi"
 	"note/api/internal/lifecycle"
+	"note/api/internal/links"
 	"note/api/internal/live"
 	"note/api/internal/logx"
 	"note/api/internal/mcp"
@@ -204,6 +206,8 @@ func run(cfg config.Config, log *slog.Logger) error {
 		pushSvc = svc
 		go svc.Run(ctx, 30*time.Second)
 	}
+	linkSvc := links.New(links.NewPGStore(pool), noteSvc, bodySvc)
+	linkSvc.SetWebURL(cfg.WebURL)
 	apiHandler := httpapi.NewHandler(httpapi.Deps{
 		DB: pool, Tokens: tokens, Sessions: alive, Logger: log, ServerVersion: version,
 		MinAppVersion: cfg.MinAppVersion, CORSAllowedOrigins: cfg.CORSAllowedOrigins,
@@ -228,6 +232,8 @@ func run(cfg config.Config, log *slog.Logger) error {
 		UserItems:   userItems,
 		Agents:      agentGrants,
 		Push:        pushSvc,
+		Links:       linkSvc,
+		Diagnostics: diagnostics.New(pool),
 	})
 	handler := apiHandler
 	if cfg.MCPEnabled {

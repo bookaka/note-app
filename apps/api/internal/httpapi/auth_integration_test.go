@@ -33,9 +33,11 @@ import (
 	"note/api/internal/bodysync"
 	"note/api/internal/comments"
 	"note/api/internal/db"
+	"note/api/internal/diagnostics"
 	"note/api/internal/folders"
 	"note/api/internal/httpapi"
 	"note/api/internal/lifecycle"
+	"note/api/internal/links"
 	"note/api/internal/live"
 	"note/api/internal/logx"
 	"note/api/internal/notes"
@@ -135,11 +137,12 @@ func newAuthEnvOn(t *testing.T, pool *pgxpool.Pool, aliveTTL time.Duration) auth
 	attachSvc := attachments.New(pool, permission.New(), blobs, 30<<20)
 	aiProvider := &recordingProvider{}
 	aiSvc := ai.New(pool, permission.New(), yjs.New(), aiProvider, ai.Caps{Requests: 3, Tokens: 1_000_000})
+	noteSvc := notes.New(pool, permission.New())
 	router := httpapi.NewRouter(httpapi.Deps{
 		DB: pool, Tokens: tokens, Sessions: alive, Logger: log, ServerVersion: "test",
 		Auth: &httpapi.AuthDeps{Accounts: auth.NewPGAccounts(pool), Store: sessions, Throttle: throttle, Boss: handler,
 			Pool: pool, Audit: audit.New(auditOut), RefreshLimiter: auth.NewLimiter(time.Now, 1000, time.Minute)},
-		Notes:       notes.New(pool, permission.New()),
+		Notes:       noteSvc,
 		Folders:     folderSvc,
 		Body:        body,
 		Lifecycle:   life,
@@ -150,6 +153,8 @@ func newAuthEnvOn(t *testing.T, pool *pgxpool.Pool, aliveTTL time.Duration) auth
 		AI:          aiSvc,
 		Comments:    comments.New(pool, permission.New()),
 		UserItems:   useritems.New(pool),
+		Links:       links.New(links.NewPGStore(pool), noteSvc, body),
+		Diagnostics: diagnostics.New(pool),
 		TeamLimits: httpapi.TeamLimiters{
 			Invite: auth.NewLimiter(time.Now, 1000, time.Hour), Public: auth.NewLimiter(time.Now, 1000, time.Minute),
 		},

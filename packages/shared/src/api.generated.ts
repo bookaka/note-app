@@ -1360,6 +1360,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an error report the person chose to send
+         * @description The text the app wrote in Settings > Diagnostics (versions, counts, the last errors with emails
+         *     and tokens taken out). Nothing is sent without the person pressing the button. The server keeps
+         *     the last 10 reports of each person and the operator reads them (`api admin diagnostics`). Ten
+         *     reports an hour per person.
+         */
+        post: operations["sendDiagnostics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{id}/link": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        /** The note's link, when it has one (owner) */
+        get: operations["getNoteLink"];
+        put?: never;
+        /**
+         * Turn the note's link on (owner)
+         * @description Anyone who has the link's address can read the note's title and text (not change them) until the
+         *     link is turned off. Asking again while it is on answers the same link. The address is
+         *     `/#/s/{token}` on the web version.
+         */
+        post: operations["createNoteLink"];
+        /**
+         * Turn the note's link off (owner)
+         * @description The address stops working at once; turning it on again makes a new one.
+         */
+        delete: operations["deleteNoteLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/notes/{token}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a note through its link
+         * @description No sign-in. Answers the note's title and its text as Markdown. An address that never existed, one
+         *     that was turned off and one whose note was deleted all answer the same 404. Not cached, not
+         *     indexed, and 60 calls a minute per address.
+         */
+        get: operations["openNoteLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/push": {
         parameters: {
             query?: never;
@@ -2011,6 +2099,27 @@ export interface components {
         AddCommentRequest: {
             body: string;
             mentions?: string[];
+        };
+        DiagnosticsReport: {
+            /** @description The app's version */
+            app: string;
+            /** @enum {string} */
+            platform: "android" | "ios" | "web";
+            report: string;
+        };
+        NoteLink: {
+            /** @description The secret part of the link's address (43 URL-safe characters). */
+            token: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description The address to give out, present when the server knows where the web version is (WEB_URL). */
+            url?: string;
+        };
+        PublicNote: {
+            title: string;
+            markdown: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         Version: {
             /** Format: int64 */
@@ -4490,6 +4599,163 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    sendDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiagnosticsReport"];
+            };
+        };
+        responses: {
+            /** @description Kept */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    getNoteLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteLink"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    createNoteLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteLink"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    deleteNoteLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Turned off */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    openNoteLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The note */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicNote"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
         };
     };

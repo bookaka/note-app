@@ -14,6 +14,7 @@ import {
   type NoteComment,
   type Person,
 } from "../../mobile/src/sync/comments";
+import { LinksClient, linkAddress, type NoteLink } from "../../mobile/src/sync/links";
 import { SharesClient, type Share } from "../../mobile/src/sync/shares";
 import { TeamsClient, type Team, type TeamDetail } from "../../mobile/src/sync/teams";
 import {
@@ -26,6 +27,7 @@ import {
 import { useSession } from "./sync";
 import { Icon, Sheet } from "./ui";
 import { ask } from "./confirm";
+import { showToast } from "./toast";
 
 function useFail() {
   const { lang } = useT();
@@ -35,6 +37,82 @@ function useFail() {
 const when = (iso: string) => new Date(iso).toLocaleString();
 
 // ---- sharing (the owner) --------------------------------------------------------------------
+/** The note's link: on or off, its address to copy, and the button to turn it off. */
+function LinkSection({ noteId, onError }: { noteId: string; onError: (m: string | null) => void }) {
+  const { t } = useT();
+  const { api } = useSession();
+  const fail = useFail();
+  const links = useMemo(() => new LinksClient(api), [api]);
+  const [link, setLink] = useState<NoteLink | null | undefined>(undefined);
+  useEffect(() => {
+    links
+      .get(noteId)
+      .then(setLink)
+      .catch((e: unknown) => onError(fail(e)));
+  }, []);
+  if (link === undefined) return null;
+  const address = link ? linkAddress(link, location.origin + location.pathname) : null;
+  return (
+    <div className="card link-box">
+      <div className="row">
+        <span className="grow">
+          <span className="name">{t("linkTitle")}</span>
+          <span className="meta">{t("linkHint")}</span>
+        </span>
+        {!link && (
+          <button
+            className="btn small"
+            onClick={() =>
+              links
+                .create(noteId)
+                .then(setLink)
+                .catch((e: unknown) => onError(fail(e)))
+            }
+          >
+            {t("linkCreate")}
+          </button>
+        )}
+      </div>
+      {link && address && (
+        <div className="row">
+          <input
+            className="field grow"
+            readOnly
+            value={address}
+            aria-label={t("linkTitle")}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+          <button
+            className="btn small"
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(address)
+                .then(() => showToast(t("linkCopied")))
+                .catch(() => undefined)
+            }
+          >
+            {t("linkCopy")}
+          </button>
+          <button
+            className="btn danger small"
+            onClick={() =>
+              links
+                .remove(noteId)
+                .then(() => {
+                  setLink(null);
+                  showToast(t("linkOffDone"));
+                })
+                .catch((e: unknown) => onError(fail(e)))
+            }
+          >
+            {t("linkOff")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SharePanel({ noteId, onClose }: { noteId: string; onClose: () => void }) {
   const { t } = useT();
   const { api } = useSession();
@@ -73,6 +151,7 @@ export function SharePanel({ noteId, onClose }: { noteId: string; onClose: () =>
             {error}
           </div>
         )}
+        <LinkSection noteId={noteId} onError={setError} />
         {list?.length === 0 && <div className="sub">{t("notSharedYet")}</div>}
         {list && list.length > 0 && (
           <div className="card">

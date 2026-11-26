@@ -5,12 +5,13 @@
  */
 import Constants from "expo-constants";
 import { router, type Href } from "expo-router";
-import { Platform, Pressable, Share, View } from "react-native";
+import { Alert, Platform, Pressable, Share, View } from "react-native";
 import { Text } from "../src/ui/text";
 import { AccountSection } from "../src/components/account-section";
 import { SyncStatusLine } from "../src/components/sync-status";
 import { SyncWarningsSection } from "../src/components/sync-warnings";
 import { createLargeTestNote } from "../src/dev-tools";
+import { sendReport } from "../src/sync/diagnostics-send";
 import { readLog, reportFor } from "../src/diagnostics";
 import type { LanguageSetting, ThemeSetting } from "../src/store";
 import { useStore, useStoreQuery, useT } from "../src/store/provider";
@@ -28,7 +29,7 @@ export default function SettingsSheet() {
   const { t, lang } = useT();
   const p = usePalette();
   const store = useStore();
-  const { state, email } = useSession();
+  const { state, email, api } = useSession();
   const notices = useNotices();
   const language = (useStoreQuery((s) => s.getSetting("language")) ?? "system") as LanguageSetting;
   const theme: ThemeSetting = useThemeSetting();
@@ -158,6 +159,26 @@ export default function SettingsSheet() {
               }),
             }),
           errorCount > 0 ? t("diagnosticsCount", { count: errorCount }) : t("diagnosticsNone"),
+        )}
+        {state === "signed_in" && (
+          <>
+            <Divider inset={14} />
+            {link("send", t("diagnosticsSend"), () =>
+              sendReport(api, {
+                app: Constants.expoConfig?.version ?? "0.0.0",
+                platform: Platform.OS === "ios" ? "ios" : "android",
+                report: reportFor(store, {
+                  app: Constants.expoConfig?.version ?? "0.0.0",
+                  platform: Platform.OS,
+                  language: lang,
+                  sync: syncStatus.kind,
+                }),
+              }).then(
+                () => Alert.alert(t("diagnosticsSent")),
+                () => Alert.alert(t("somethingWentWrong")),
+              ),
+            )}
+          </>
         )}
       </Card>
 

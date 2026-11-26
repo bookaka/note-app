@@ -107,3 +107,8 @@ TalkBack was turned on (`enabled_accessibility_services`) with the app open. Wha
 Found on the way, not fixed: with a hardware keyboard the **Tab** key cycles Folders and the first note card and never reaches the + button or the tab bar (the arrow keys do reach them). It is Android's sequential focus search with the floating bars drawn after the list; a fix would give those bars `nextFocus` links or a keyboard cluster.
 
 Leave TalkBack off again when you are done (`settings delete secure enabled_accessibility_services`, `settings put secure accessibility_enabled 0`): while it is on, `uiautomator` and the e2e driver do not behave.
+
+## Note links and error reports
+
+- **A note's link (read only).** More > Share > Link (web and app). `POST /v1/notes/{id}/link` makes it (the same one while it is on), `DELETE` turns it off (a new one is a new address), `GET /v1/public/notes/{token}` reads the title and the text as Markdown with no sign-in (not cached, not indexed, 60 a minute per address, one 404 for unknown / off / deleted). The web version draws it at `#/s/<token>` from a parsed tree (never as HTML). Set `WEB_URL` on the server (the address the web version is served from) so the app can give out a whole address; the web version builds it from its own address. Editing through a link is not built: it needs anonymous writes, which is a decision about trust, not code.
+- **Error reports.** Settings > Diagnostics > "Send report to the developer" (never automatic): `POST /v1/diagnostics`, the last 10 of each person are kept, ten an hour. Read them with `api admin diagnostics [--limit n]`.

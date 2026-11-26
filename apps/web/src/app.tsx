@@ -15,6 +15,7 @@ import { useReminders } from "./notify";
 import { ConfirmHost } from "./confirm";
 import { FocusPage } from "./focus";
 import { Palette } from "./palette";
+import { PublicNotePage } from "./public-note";
 import { ShortcutsSheet } from "./shortcuts";
 import { takeGoogleReturn } from "./google-web";
 import { showToast } from "./toast";
@@ -271,6 +272,15 @@ export function App() {
   const { ready, state } = useSession();
   useTheme();
   if (!ready) return <div className="splash" aria-busy="true" />;
+  // a note link opens for anyone, signed in or not
+  if (route[0] === "s" && route[1]) {
+    return (
+      <>
+        <PublicNotePage token={route[1]} />
+        <Toasts />
+      </>
+    );
+  }
   const visitor = state !== "signed_in" && !__PREVIEW__;
   return (
     <>

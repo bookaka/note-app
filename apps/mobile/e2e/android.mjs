@@ -84,13 +84,33 @@ async function deleteTask(title, undo = false) {
   if (!(await d.see({ desc: title }))) return;
   await sleep(1000); // a row that has just changed is still settling
   await d.swipeOn({ desc: title }, "left");
-  await d.tap({ desc: "Delete task" });
+  // the swipe buttons are hidden from the accessibility tree (a screen reader gets the row's actions
+  // instead), so the screen reader view cannot find the bin: it is the right-most 64dp of the row
+  const row = findWidest(await d.dump(), { desc: title });
+  if (!row) throw new Error(`no row for ${title}`);
+  const dp = d.density() / 160;
+  await d.tapAt(Math.round(row.x2 - 32 * dp), Math.round((row.y1 + row.y2) / 2));
   if (undo) {
     await d.tap({ desc: "Undo" }, 4000);
     await d.waitFor({ desc: title });
     return;
   }
   await d.waitFor({ desc: title }, { gone: true });
+}
+
+/** Leaves the open note with the header arrow (a press can be taken by a closing sheet or the keyboard). */
+async function leaveNote() {
+  for (let i = 0; i < 4; i++) {
+    await d.tap({ desc: "Navigate up" }).catch(() => undefined);
+    if (
+      await d.waitFor({ desc: "New note" }, { ms: 2500 }).then(
+        () => true,
+        () => false,
+      )
+    )
+      return;
+  }
+  throw new Error("could not leave the note");
 }
 
 /** Scrolls the open note menu until an entry is on screen, then taps it. @param {string} label */
@@ -124,14 +144,18 @@ async function sweep() {
   for (let i = 0; i < 10 && (await d.see({ contains: "E2E " })); i++) await deleteNote("E2E ");
   await d.tap({ desc: "Checklist" });
   for (let i = 0; i < 10; i++) {
-    const nodes = await d.dump();
-    const left = findWidest(nodes, { starts: "E2E " });
-    if (!left || !left.desc) return;
-    await deleteTask(left.desc);
+    // a task row is named by its label (its text lives in a child), so look at labels only
+    const rows = (await d.dump()).filter(
+      (n) => n.desc.startsWith("E2E ") && n.cls.endsWith("Button"),
+    );
+    const widest = rows.sort((x, y) => y.x2 - y.x1 - (x.x2 - x.x1))[0];
+    if (!widest) return;
+    await deleteTask(widest.desc);
   }
 }
 
 console.log("Android end-to-end run", run);
+await recover().catch(() => undefined); // closes the developer menu or a stray screen first
 if (!(await d.see({ desc: "Checklist" })) && !(await d.see("Add a task"))) {
   console.error("Open the app on the Checklist tab first (with Metro running).");
   process.exit(2);
@@ -218,9 +242,9 @@ await scenario(
     await d.tap({ contains: "Colour and icon" });
     await d.tap({ desc: "teal" });
     await d.tap("Save");
-    await sleep(600);
+    await d.waitFor({ desc: "teal" }, { gone: true, ms: 6000 }); // the picker has gone
 
-    await d.tap({ desc: "Navigate up" });
+    await leaveNote();
     await d.waitFor("Pinned");
     await d.waitFor({ contains: title });
     // the sub-page is not on the top level, the parent says it has one
@@ -265,7 +289,7 @@ await scenario(
     await d.waitFor({ contains: a });
     await d.waitFor({ contains: b });
     await sweep();
-    await d.tap({ desc: "Checklist" });
+    // (sweep leaves the app on the Checklist tab)
   },
 );
 
@@ -395,7 +419,9 @@ await scenario("settings: the appearance changes at once and is put back", async
   await d.waitFor("Add a task");
 });
 
-await sweep(); // nothing of the run stays on the phone
+await recover().catch(() => undefined);
+// nothing of the run stays on the phone (a failure here is a note, not a failed scenario)
+await sweep().catch((e) => console.log(`  cleanup skipped: ${e instanceof Error ? e.message : e}`));
 
 const failed = results.filter((r) => r.error);
 console.log(`\n${results.length - failed.length} passed, ${failed.length} failed`);

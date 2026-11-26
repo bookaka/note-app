@@ -17,6 +17,8 @@ var operations = []string{
 	"GET /health", "GET /version", "GET /openapi.yaml",
 	"GET /v1/me/connections", "DELETE /v1/me/connections/{id}",
 	"GET /v1/push", "PUT /v1/push/subscription", "POST /v1/push/unsubscribe",
+	"POST /v1/diagnostics",
+	"GET /v1/notes/{id}/link", "POST /v1/notes/{id}/link", "DELETE /v1/notes/{id}/link", "GET /v1/public/notes/{token}",
 	"POST /v1/auth/login", "POST /v1/auth/refresh", "POST /v1/auth/logout", "POST /v1/auth/logout-all", "POST /v1/auth/password", "GET /v1/me",
 	"POST /v1/auth/google/start", "GET /v1/auth/google/callback", "POST /v1/auth/exchange",
 	"POST /v1/auth/google/link/start", "POST /v1/auth/google/link/complete", "DELETE /v1/auth/google",
@@ -47,6 +49,7 @@ var public = map[string]bool{
 	"POST /v1/auth/login": true, "POST /v1/auth/refresh": true, "POST /v1/auth/google/start": true,
 	"GET /v1/auth/google/callback": true, "POST /v1/auth/exchange": true,
 	"POST /v1/invitations/preview": true, "POST /v1/invitations/accept": true,
+	"GET /v1/public/notes/{token}": true,
 }
 
 var errorCodes = []string{

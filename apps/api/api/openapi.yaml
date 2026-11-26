@@ -2302,6 +2302,157 @@ paths:
           $ref: "#/components/responses/UpgradeRequired"
         "500":
           $ref: "#/components/responses/Internal"
+  /v1/diagnostics:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: sendDiagnostics
+      summary: Send an error report the person chose to send
+      description: |
+        The text the app wrote in Settings > Diagnostics (versions, counts, the last errors with emails
+        and tokens taken out). Nothing is sent without the person pressing the button. The server keeps
+        the last 10 reports of each person and the operator reads them (`api admin diagnostics`). Ten
+        reports an hour per person.
+      tags:
+        - diagnostics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiagnosticsReport"
+      responses:
+        "204":
+          description: Kept
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/link:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: getNoteLink
+      summary: The note's link, when it has one (owner)
+      tags:
+        - links
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteLink"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    post:
+      operationId: createNoteLink
+      summary: Turn the note's link on (owner)
+      description: |
+        Anyone who has the link's address can read the note's title and text (not change them) until the
+        link is turned off. Asking again while it is on answers the same link. The address is
+        `/#/s/{token}` on the web version.
+      tags:
+        - links
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteLink"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    delete:
+      operationId: deleteNoteLink
+      summary: Turn the note's link off (owner)
+      description: The address stops working at once; turning it on again makes a new one.
+      tags:
+        - links
+      responses:
+        "204":
+          description: Turned off
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/public/notes/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 20
+          maxLength: 64
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: openNoteLink
+      summary: Read a note through its link
+      description: |
+        No sign-in. Answers the note's title and its text as Markdown. An address that never existed, one
+        that was turned off and one whose note was deleted all answer the same 404. Not cached, not
+        indexed, and 60 calls a minute per address.
+      tags:
+        - links
+      security: []
+      responses:
+        "200":
+          description: The note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicNote"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
   /v1/push:
     parameters:
       - $ref: "#/components/parameters/ClientVersion"
@@ -3947,6 +4098,59 @@ components:
           items:
             type: string
       additionalProperties: false
+    DiagnosticsReport:
+      type: object
+      additionalProperties: false
+      required:
+        - app
+        - platform
+        - report
+      properties:
+        app:
+          type: string
+          maxLength: 64
+          description: The app's version
+        platform:
+          type: string
+          enum:
+            - android
+            - ios
+            - web
+        report:
+          type: string
+          minLength: 1
+          maxLength: 20000
+    NoteLink:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - created_at
+      properties:
+        token:
+          type: string
+          description: The secret part of the link's address (43 URL-safe characters).
+        created_at:
+          type: string
+          format: date-time
+        url:
+          type: string
+          description: The address to give out, present when the server knows where the web version is (WEB_URL).
+    PublicNote:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - markdown
+        - updated_at
+      properties:
+        title:
+          type: string
+        markdown:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
     Version:
       type: object
       required:

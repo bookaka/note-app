@@ -238,6 +238,69 @@ test.describe("Without a connection", () => {
   });
 });
 
+test.describe("Note links", () => {
+  test("a note is read through its link by someone who is not signed in, until the link is turned off", async ({
+    browser,
+  }) => {
+    const a = await device(browser);
+    await a.goto("/#/notes");
+    await a.getByRole("button", { name: "New note", exact: true }).click();
+    await a.locator(".titleinput").fill("Shared by link");
+    await a.waitForTimeout(900);
+    await a.frameLocator("iframe.editor").locator(".ProseMirror").click();
+    await a.keyboard.type("Readable by anyone with the address");
+    await a.waitForTimeout(6000); // the note reaches the server
+
+    await a.getByRole("button", { name: "More" }).click();
+    await a.getByRole("button", { name: "Share", exact: true }).click();
+    await a.getByRole("button", { name: "Create a link" }).click();
+    const address = await a.getByRole("textbox", { name: "Link" }).inputValue();
+    expect(address).toContain("#/s/");
+
+    // a visitor with no account opens it
+    const visitor = await (await browser.newContext({ locale: "en-US" })).newPage();
+    await visitor.goto(address);
+    await expect(visitor.getByRole("heading", { name: "Shared by link" })).toBeVisible();
+    await expect(visitor.getByText("Readable by anyone with the address")).toBeVisible();
+    await expect(visitor.getByText("Read only")).toBeVisible();
+    await expect(visitor.locator("nav.nav")).toHaveCount(0); // nothing of the app around it
+    await expect(visitor.locator("iframe")).toHaveCount(0);
+    const axe = await new AxeBuilder({ page: visitor })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+
+    // the owner turns it off: the same address stops working
+    await a.getByRole("button", { name: "Turn off the link" }).click();
+    await expect(a.getByText("The link no longer works")).toBeVisible();
+    await visitor.reload();
+    await expect(visitor.getByText("This link does not work")).toBeVisible();
+    await visitor.context().close();
+    await a.context().close();
+  });
+
+  test("an address that never existed says so", async ({ page }) => {
+    await page.goto(`/#/s/${"A".repeat(43)}`);
+    await expect(page.getByText("This link does not work")).toBeVisible();
+  });
+});
+
+test.describe("Error reports", () => {
+  test("a signed-in person can send the report to the server", async ({ page }) => {
+    await signIn(page);
+    await expect(page.locator("nav.nav")).toBeVisible();
+    await page.evaluate(() => {
+      setTimeout(() => {
+        throw new Error("e2e error for the report");
+      }, 0);
+    });
+    await page.goto("/#/settings");
+    await expect(page.getByText("1 recent errors")).toBeVisible();
+    await page.getByRole("button", { name: "Send report to the developer" }).click();
+    await expect(page.getByText("Report sent")).toBeVisible();
+  });
+});
+
 test.describe("Teams and comments", () => {
   test("a team is created, an invitation made, and the team deleted", async ({ page }) => {
     await signIn(page);

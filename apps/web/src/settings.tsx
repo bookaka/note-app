@@ -9,6 +9,7 @@ import { disablePush, enablePush, pushState, type PushState } from "./push-web";
 import { ocrEnabled, setOcrEnabled } from "./ocr-web";
 import { showToast } from "./toast";
 import { useSession, useSyncStatus } from "./sync";
+import { sendReport } from "../../mobile/src/sync/diagnostics-send";
 import { clearLog, readLog, reportFor } from "../../mobile/src/diagnostics";
 import { Icon, download, go } from "./ui";
 import { ask } from "./confirm";
@@ -226,6 +227,28 @@ export function SettingsPage() {
         >
           {t("diagnosticsCopy")}
         </button>
+        {state === "signed_in" && (
+          <button
+            className="btn ghost small"
+            onClick={() =>
+              sendReport(api, {
+                app: "web",
+                platform: "web",
+                report: reportFor(store, {
+                  app: "web",
+                  platform: navigator.userAgent.slice(0, 80),
+                  language: lang,
+                  sync: status.kind,
+                }),
+              }).then(
+                () => showToast(t("diagnosticsSent")),
+                () => showToast(t("somethingWentWrong")),
+              )
+            }
+          >
+            {t("diagnosticsSend")}
+          </button>
+        )}
         {errors > 0 && (
           <button className="btn ghost small" onClick={() => clearLog(store)}>
             {t("clear")}

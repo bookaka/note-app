@@ -32,6 +32,8 @@ x-api: &api
     # agents reach the server at.
     MCP_ENABLED: ${MCP_ENABLED:-}
     PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+    # Where the web version is served: note links are built from it (https://notes.example.com)
+    WEB_URL: ${WEB_URL:-}
     JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-}
     # Web Push reminders for closed web pages: off without the keys (`api admin vapid` makes them).
     VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}

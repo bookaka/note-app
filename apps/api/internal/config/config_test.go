@@ -199,7 +199,15 @@ func TestLoadGoogleSettings(t *testing.T) {
 	if got := cfg.GoogleCallbackURL(); got != "https://notes.example.test/v1/auth/google/callback" {
 		t.Errorf("a trailing slash must not double: %q", got)
 	}
+	if cfg.WebURL != "" {
+		t.Errorf("WebURL default = %q", cfg.WebURL)
+	}
+	cfg, err = Load(env(map[string]string{"DATABASE_URL": "x", "WEB_URL": "https://notes.example.test/"}))
+	if err != nil || cfg.WebURL != "https://notes.example.test" {
+		t.Errorf("WebURL = %q, %v (a trailing slash is dropped)", cfg.WebURL, err)
+	}
 	for name, vars := range map[string]map[string]string{
+		"WEB_URL":         {"WEB_URL": "ftp://nope.example"},
 		"PUBLIC_BASE_URL": {"PUBLIC_BASE_URL": "ftp://nope.example"},
 		"GOOGLE_ISSUER":   {"GOOGLE_ISSUER": "not a url secret-value"},
 	} {

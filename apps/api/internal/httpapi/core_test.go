@@ -25,8 +25,10 @@ import (
 	"note/api/internal/auth"
 	"note/api/internal/bodysync"
 	"note/api/internal/comments"
+	"note/api/internal/diagnostics"
 	"note/api/internal/folders"
 	"note/api/internal/lifecycle"
+	"note/api/internal/links"
 	"note/api/internal/logx"
 	"note/api/internal/notes"
 	"note/api/internal/notices"
@@ -142,6 +144,8 @@ func newEnv(t *testing.T, mutate func(*Deps)) testEnv {
 	deps.UserItems = useritems.New(nil)
 	deps.Agents = noGrants{}
 	deps.Push = &fakePush{}
+	deps.Links = links.New(links.NewPGStore(nil), deps.Notes, deps.Body)
+	deps.Diagnostics = diagnostics.New(nil)
 	if mutate != nil {
 		mutate(&deps)
 	}

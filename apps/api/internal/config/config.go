@@ -30,6 +30,7 @@ type Config struct {
 	TrustedProxies        []string
 	GoogleIssuer          string // OpenID issuer; Google's own unless a test or proxy provider is used
 	PublicBaseURL         string // how clients reach this server; the Google callback URL is built from it
+	WebURL                string // where the web version is served (WEB_URL); note links are built from it. Empty = the answer carries no address
 	JWTSigningKey         []byte // secret; HMAC key for access tokens, decoded from base64
 	AuditLogPath          string // optional file the audit lines are also appended to (kept outside the database)
 	AttachmentsDir        string // where attachment bytes are stored
@@ -153,6 +154,13 @@ func Load(getenv func(string) string) (Config, error) {
 			bad("PUBLIC_BASE_URL", "must be an http or https URL")
 		} else {
 			cfg.PublicBaseURL = v
+		}
+	}
+	if v := getenv("WEB_URL"); v != "" {
+		if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			bad("WEB_URL", "must be an http or https URL")
+		} else {
+			cfg.WebURL = strings.TrimRight(v, "/")
 		}
 	}
 	if v := getenv("GOOGLE_ISSUER"); v != "" {

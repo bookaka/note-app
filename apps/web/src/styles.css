@@ -1873,3 +1873,79 @@ kbd {
     animation: none !important;
   }
 }
+
+/* the page a note link opens */
+.public-note {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 20px 80px;
+  line-height: 1.6;
+}
+.public-note > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.public-note h1 {
+  font-size: 34px;
+  letter-spacing: -0.02em;
+  margin: 0 0 16px;
+}
+.public-note h2,
+.public-note h3,
+.public-note h4 {
+  margin: 1.4em 0 0.4em;
+}
+.public-note pre {
+  background: var(--fill);
+  border-radius: 12px;
+  padding: 12px 14px;
+  overflow-x: auto;
+}
+.public-note code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.92em;
+}
+.public-note blockquote {
+  margin: 12px 0;
+  padding: 2px 14px;
+  border-left: 3px solid var(--accent);
+  color: var(--soft);
+}
+.public-note blockquote.callout {
+  background: var(--accent-soft);
+  border-radius: 0 12px 12px 0;
+}
+.public-note ul,
+.public-note ol {
+  padding-left: 1.4em;
+}
+.public-note li.task {
+  list-style: none;
+  display: flex;
+  gap: 8px;
+  margin-left: -1.4em;
+}
+.public-note li > div > p {
+  margin: 0.2em 0;
+}
+.public-note .table-wrap {
+  overflow-x: auto;
+}
+.public-note table {
+  border-collapse: collapse;
+}
+.public-note th,
+.public-note td {
+  border: 1px solid var(--hair);
+  padding: 6px 10px;
+  text-align: left;
+}
+.public-note a {
+  color: var(--accent-text);
+}
+.link-box .field {
+  min-width: 0;
+}

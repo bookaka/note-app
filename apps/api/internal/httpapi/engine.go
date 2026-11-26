@@ -17,8 +17,10 @@ import (
 	"note/api/internal/auth"
 	"note/api/internal/bodysync"
 	"note/api/internal/comments"
+	"note/api/internal/diagnostics"
 	"note/api/internal/folders"
 	"note/api/internal/lifecycle"
+	"note/api/internal/links"
 	"note/api/internal/notes"
 	"note/api/internal/notices"
 	"note/api/internal/shares"
@@ -69,6 +71,8 @@ type Deps struct {
 	UserItems          *useritems.Service   // nil = the personal item routes are not mounted (P12)
 	Agents             AgentGrants          // nil = the connected-apps routes are not mounted
 	Push               PushService          // nil = the Web Push routes are not mounted
+	Links              *links.Service       // nil = the note link routes are not mounted
+	Diagnostics        *diagnostics.Service // nil = the error report route is not mounted
 	TeamLimits         TeamLimiters         // rate limiters of the team routes; zero = the defaults
 }
 
@@ -79,7 +83,11 @@ type Router struct {
 	registered []Registered
 	// refreshLimiter limits POST /v1/auth/refresh per address (AuthDeps.RefreshLimiter or the default).
 	refreshLimiter *auth.Limiter
-	teamLimits     TeamLimiters
+	// linkLimiter limits how often one address opens note links.
+	linkLimiter *auth.Limiter
+	// reportLimiter limits how many error reports one person sends.
+	reportLimiter *auth.Limiter
+	teamLimits    TeamLimiters
 }
 
 // NewRouter builds the engine with the global middleware chain and the meta routes.
@@ -150,6 +158,12 @@ func NewRouter(deps Deps) *Router {
 	}
 	if deps.Push != nil {
 		r.registerPush()
+	}
+	if deps.Links != nil && deps.Notes != nil {
+		r.registerLinks()
+	}
+	if deps.Diagnostics != nil {
+		r.registerDiagnostics()
 	}
 	return r
 }

@@ -5,13 +5,14 @@
 import { type Palette, usePalette } from "../../../src/ui/theme";
 import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { Text } from "../../../src/ui/text";
 import { errorKey } from "../../../src/errors";
 import type { MessageKey } from "../../../src/i18n";
 import { useStoreQuery, useT } from "../../../src/store/provider";
 import { useSession } from "../../../src/sync/provider";
-import { SharesClient, type Share } from "../../../src/sync/shares";
+import { LinksClient, linkAddress, type NoteLink } from "../../../src/sync/links";
+import { SharesClient, type Share as NoteShare } from "../../../src/sync/shares";
 import { TeamsClient, type Team, type TeamDetail } from "../../../src/sync/teams";
 
 export default function ShareScreen() {
@@ -21,14 +22,17 @@ export default function ShareScreen() {
   const { api, session } = useSession();
   const shares = useMemo(() => new SharesClient(api), [api]);
   const teams = useMemo(() => new TeamsClient(api), [api]);
+  const links = useMemo(() => new LinksClient(api), [api]);
+  const [link, setLink] = useState<NoteLink | null | undefined>(undefined);
   const note = useStoreQuery((s) => s.getNote(id));
-  const [current, setCurrent] = useState<Share[]>([]);
+  const [current, setCurrent] = useState<NoteShare[]>([]);
   const [teamList, setTeamList] = useState<Team[]>([]);
   const [team, setTeam] = useState<TeamDetail | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
 
   const load = useCallback(() => {
     if (!note || note.version === 0) return;
+    links.get(id).then(setLink, () => setLink(undefined));
     Promise.all([shares.list(id), teams.list()]).then(
       ([s, list]) => {
         setCurrent(s);
@@ -37,7 +41,7 @@ export default function ShareScreen() {
       },
       (e: unknown) => setError(errorKey(e)),
     );
-  }, [shares, teams, id, note]);
+  }, [shares, teams, links, id, note]);
   useFocusEffect(load);
 
   if (!note) return null;
@@ -59,6 +63,51 @@ export default function ShareScreen() {
     <ScrollView contentContainerStyle={styles.screen}>
       <Stack.Screen options={{ title: t("shareNote") }} />
       {error !== null && <Text style={styles.error}>{t(error)}</Text>}
+
+      {link !== undefined && (
+        <View style={{ gap: 8 }}>
+          <Text style={styles.header}>{t("linkTitle")}</Text>
+          <Text style={styles.meta}>{t("linkHint")}</Text>
+          {link === null ? (
+            <Pressable
+              onPress={() => void links.create(id).then(setLink, fail)}
+              accessibilityRole="button"
+              style={styles.chip}
+            >
+              <Text>{t("linkCreate")}</Text>
+            </Pressable>
+          ) : (
+            <>
+              <Text selectable style={styles.meta}>
+                {linkAddress(link) ?? t("linkNoAddress")}
+              </Text>
+              <View style={styles.chips}>
+                {linkAddress(link) !== null && (
+                  <Pressable
+                    onPress={() => void Share.share({ message: linkAddress(link) ?? "" })}
+                    accessibilityRole="button"
+                    style={[styles.chip, styles.chipOn]}
+                  >
+                    <Text>{t("linkShare")}</Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={() =>
+                    void links.remove(id).then(() => {
+                      setLink(null);
+                      Alert.alert(t("linkOffDone"));
+                    }, fail)
+                  }
+                  accessibilityRole="button"
+                  style={styles.chip}
+                >
+                  <Text style={styles.danger}>{t("linkOff")}</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
+        </View>
+      )}
 
       <Text style={styles.header}>{t("sharedWith")}</Text>
       {current.length === 0 && <Text style={styles.meta}>{t("notSharedYet")}</Text>}

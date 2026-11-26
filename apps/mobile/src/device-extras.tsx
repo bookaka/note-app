@@ -55,6 +55,28 @@ export function DeviceExtras() {
     return () => utils.setGlobalHandler(previous);
   }, [store]);
 
+  // A promise that fails with nobody listening is an error too. In development React Native's own
+  // tracker shows these in the red box, so this one is for the release build only.
+  useEffect(() => {
+    if (__DEV__) return;
+    const hermes = (
+      globalThis as {
+        HermesInternal?: {
+          enablePromiseRejectionTracker?: (o: {
+            allRejections: boolean;
+            onUnhandled: (id: number, error: unknown) => void;
+            onHandled: (id: number) => void;
+          }) => void;
+        };
+      }
+    ).HermesInternal;
+    hermes?.enablePromiseRejectionTracker?.({
+      allRejections: true,
+      onUnhandled: (_id, error) => record(store, "error", error),
+      onHandled: () => undefined,
+    });
+  }, [store]);
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let running = false;

@@ -17,10 +17,11 @@ import (
 
 	"note/api/internal/auth"
 	"note/api/internal/db"
+	"note/api/internal/diagnostics"
 	"note/api/internal/teams"
 )
 
-const usage = "usage: api admin <bootstrap|reset-password|account-limit|remove-user|replay-audit|migrate|vapid> ..."
+const usage = "usage: api admin <bootstrap|reset-password|account-limit|remove-user|replay-audit|migrate|vapid|diagnostics> ..."
 
 // BootstrapArgs are the parsed flags of "api admin bootstrap".
 type BootstrapArgs struct{ Email string }
@@ -110,6 +111,23 @@ func Run(ctx context.Context, e *Env, args []string, stdin io.Reader, stdout, st
 		return 2
 	}
 	switch args[0] {
+	case "diagnostics":
+		// The error reports people chose to send from Settings, newest first.
+		limit, err := ParseDiagnosticsArgs(args[1:])
+		if err != nil {
+			return fail(err)
+		}
+		list, err := diagnostics.New(e.Pool).Recent(ctx, limit)
+		if err != nil {
+			return fail(errors.New("cannot read the reports (is the database migrated?)"))
+		}
+		if len(list) == 0 {
+			fmt.Fprintln(stdout, "no reports")
+		}
+		for _, r := range list {
+			fmt.Fprintf(stdout, "--- #%d %s %s %s (%s)\n%s\n", r.ID, r.CreatedAt.UTC().Format(time.RFC3339), r.Email, r.App, r.Platform, r.Text)
+		}
+		return 0
 	case "vapid":
 		// A new key pair for Web Push (the person who runs the server keeps the private one secret).
 		private, public, err := webpush.GenerateVAPIDKeys()
@@ -221,6 +239,16 @@ func Run(ctx context.Context, e *Env, args []string, stdin io.Reader, stdout, st
 }
 
 // ParseAccountLimitArgs reads an optional --set N (0 when absent: only print).
+// ParseDiagnosticsArgs reads --limit (default 10).
+func ParseDiagnosticsArgs(args []string) (int, error) {
+	fs, _ := newFlags("diagnostics")
+	limit := fs.Int("limit", 10, "how many reports to show")
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *limit < 1 || *limit > 200 {
+		return 0, errors.New("usage: api admin diagnostics [--limit <1-200>]")
+	}
+	return *limit, nil
+}
+
 func ParseAccountLimitArgs(args []string) (int, error) {
 	fs, _ := newFlags("account-limit")
 	var set string
