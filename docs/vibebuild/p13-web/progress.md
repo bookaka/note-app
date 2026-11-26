@@ -71,9 +71,15 @@ not run against the live server from the browser. Not committed.
   page says so; the round trip with Google itself needs a Google client and was not run.
 - Unit tests for the browser database and the reminder timing.
 
+- Text in images for search, read in the browser with tesseract.js (English and Vietnamese). It is
+  off until it is turned on in Settings, because it loads the library from a CDN and about 20 MB of
+  language data the first time; the images never leave the browser. Checked: a picture of
+  "INVOICE 48213" added to a note was found by searching "invoice".
+
 ## Not done
-- Text recognition in images for search (it would need a recognition library in the page), and a
-  background push for reminders when the page is closed (it needs a push server).
+- A background push for reminders when the page is closed: it needs a push service on the server
+  (VAPID keys, saved subscriptions, a scheduler that knows each person's time zone), which is a
+  phase of its own.
 
 ## How to run
 ```

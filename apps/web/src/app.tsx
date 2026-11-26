@@ -10,6 +10,7 @@ import { SearchPage } from "./search";
 import { SettingsPage, TrashPage } from "./settings";
 import { TeamPage, TeamsPage } from "./teams";
 import { useSession, useSyncStatus } from "./sync";
+import { watchOcr } from "./ocr-web";
 import { useReminders } from "./notify";
 import { ConfirmHost } from "./confirm";
 import { takeGoogleReturn } from "./google-web";
@@ -123,6 +124,8 @@ function Shell({ route }: { route: string[] }) {
   const { t } = useT();
   useShortcuts();
   useReminders();
+  const store = useStore();
+  useEffect(() => watchOcr(store), [store]);
   const { email } = useSession();
   const status = useSyncStatus();
   const page = route[0] ?? "";

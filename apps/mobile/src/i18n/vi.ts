@@ -348,6 +348,9 @@ export const vi = {
   webLoginHint: "Đăng nhập bằng tài khoản bạn dùng trên điện thoại.",
   webBack: "Quay lại",
   webAdded: "Đã thêm vào {where}",
+  webOcr: "Tìm chữ trong ảnh",
+  webOcrHint:
+    "Đọc chữ trong ảnh của ghi chú ngay trong trình duyệt này, để bạn tìm ảnh theo nội dung. Lần đầu sẽ tải khoảng 20 MB dữ liệu ngôn ngữ.",
   webNotifications: "Thông báo nhắc việc",
   webNotificationsHint: "Thông báo hiện khi trang này đang mở trong trình duyệt.",
   webAllow: "Cho phép",

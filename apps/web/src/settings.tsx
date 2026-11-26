@@ -4,6 +4,7 @@ import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { ConnectionsClient, SCOPE_KEYS, type Connection } from "../../mobile/src/sync/connections";
 import { defaultRemind } from "../../mobile/src/tasks/edit";
 import { askNotifications, notificationsState } from "./notify";
+import { ocrEnabled, setOcrEnabled } from "./ocr-web";
 import { useSession } from "./sync";
 import { Icon, go } from "./ui";
 import { ask } from "./confirm";
@@ -26,6 +27,7 @@ export function SettingsPage() {
         .catch(() => setItems([]));
   }, [client, state]);
   const [notif, setNotif] = useState(notificationsState());
+  const [ocr, setOcr] = useState(ocrEnabled());
   const when = (iso: string) => new Date(iso).toLocaleString();
   return (
     <div className="page">
@@ -107,6 +109,24 @@ export function SettingsPage() {
           </button>
         )}
       </div>
+
+      <div className="label">{t("webOcr")}</div>
+      <label className="card row">
+        <span className="grow">
+          <span className="meta soft" style={{ whiteSpace: "normal" }}>
+            {t("webOcrHint")}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          checked={ocr}
+          aria-label={t("webOcr")}
+          onChange={(e) => {
+            setOcrEnabled(e.target.checked);
+            setOcr(e.target.checked);
+          }}
+        />
+      </label>
 
       <div className="label">{t("webShortcuts")}</div>
       <div className="sub">{t("webShortcutsText")}</div>
