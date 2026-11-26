@@ -13,6 +13,7 @@ import { useSession, useSyncStatus } from "./sync";
 import { watchOcr } from "./ocr-web";
 import { useReminders } from "./notify";
 import { ConfirmHost } from "./confirm";
+import { Palette } from "./palette";
 import { takeGoogleReturn } from "./google-web";
 import { showToast } from "./toast";
 import { statusKey } from "../../mobile/src/sync/status-text";
@@ -51,12 +52,17 @@ const TABS = [
 ] as const;
 
 /** Keyboard shortcuts: N new note, T new task, / search, G then C, K or N to go somewhere. */
-function useShortcuts(): void {
+function useShortcuts(openPalette: () => void): void {
   const store = useStore();
   useEffect(() => {
     let goPending = 0;
     const on = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openPalette();
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (
         el &&
@@ -92,7 +98,7 @@ function useShortcuts(): void {
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
-  }, [store]);
+  }, [store, openPalette]);
 }
 
 const TITLES: Record<
@@ -122,7 +128,8 @@ function useDocumentTitle(route: string[]): void {
 
 function Shell({ route }: { route: string[] }) {
   const { t } = useT();
-  useShortcuts();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useShortcuts(() => setPaletteOpen(true));
   useReminders();
   const store = useStore();
   useEffect(() => watchOcr(store), [store]);
@@ -155,6 +162,13 @@ function Shell({ route }: { route: string[] }) {
           </a>
         ))}
         <div className="grow" />
+        <button
+          className="nav-search"
+          onClick={() => setPaletteOpen(true)}
+          aria-label={t("webPalette")}
+        >
+          <Icon name="search" size={18} /> <span>{t("tabSearch")}</span> <kbd>Ctrl K</kbd>
+        </button>
         <a
           href="#/settings"
           aria-label={t("settings")}
@@ -187,6 +201,7 @@ function Shell({ route }: { route: string[] }) {
         {page === "teams" && <TeamsPage />}
         {page === "team" && route[1] && <TeamPage key={route[1]} id={route[1]} />}
       </main>
+      {paletteOpen && <Palette onClose={() => setPaletteOpen(false)} />}
     </div>
   );
 }

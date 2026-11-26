@@ -349,6 +349,10 @@ export const en: Record<MessageKey, string> = {
   webLoginHint: "Sign in with the account you use on your phone.",
   webBack: "Back",
   webAdded: "Added to {where}",
+  webPalette: "Command palette",
+  webPalettePlaceholder: "Search notes, tasks, folders, or type a command…",
+  webCommands: "Commands",
+  webFocusTitle: "Focus",
   webOcr: "Search text in images",
   webOcrHint:
     "Reads the photos in your notes in this browser, so you can find them by what they say. The first time it downloads about 20 MB of language data.",
