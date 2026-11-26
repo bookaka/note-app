@@ -65,7 +65,7 @@ describe("sub-pages", () => {
     const b = store.createNote({ title: "b" });
     store.setParent(b.id, a.id);
     store.deleteNote(b.id); // first, on its own
-    now += 60_000; // a minute passes
+    now += 120_000; // two minutes pass
     store.deleteNote(a.id);
     store.restoreNote(a.id);
     expect(store.listChildNotes(a.id)).toEqual([]);

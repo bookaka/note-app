@@ -33,7 +33,7 @@ function trashRows(ctx: StoreContext): TrashRow[] {
         AND NOT EXISTS (
           SELECT 1 FROM note_parents p JOIN notes pn ON pn.id = p.parent_id
            WHERE p.note_id = notes.id AND p.space = notes.space AND pn.deleted_at IS NOT NULL
-             AND abs(pn.deleted_at - notes.deleted_at) <= 5000)
+             AND abs(pn.deleted_at - notes.deleted_at) <= 60000)
      UNION ALL
      SELECT 'folder' AS kind, f.id, f.name AS label, f.deleted_at, f.purge_after,
             (SELECT count(*) FROM notes n WHERE n.deleted_with = f.id) AS note_count

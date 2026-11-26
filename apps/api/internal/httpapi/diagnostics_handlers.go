@@ -19,7 +19,7 @@ func (r *Router) registerDiagnostics() {
 	if r.reportLimiter == nil {
 		r.reportLimiter = auth.NewLimiter(time.Now, reportsPerHour, time.Hour)
 	}
-	r.Register(Spec{Method: http.MethodPost, Path: "/v1/diagnostics", Permission: Authenticated, Handler: r.sendDiagnostics, BodyLimit: 48 << 10})
+	r.Register(Spec{Method: http.MethodPost, Path: "/v1/diagnostics", Permission: Authenticated, Handler: r.sendDiagnostics, BodyLimit: 96 << 10})
 }
 
 type diagnosticsRequest struct {

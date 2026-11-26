@@ -14,6 +14,7 @@ import {
   type NoteComment,
   type Person,
 } from "../../mobile/src/sync/comments";
+import { ApiError } from "../../mobile/src/sync/api";
 import { LinksClient, linkAddress, type NoteLink } from "../../mobile/src/sync/links";
 import { SharesClient, type Share } from "../../mobile/src/sync/shares";
 import { TeamsClient, type Team, type TeamDetail } from "../../mobile/src/sync/teams";
@@ -49,7 +50,7 @@ function LinkSection({ noteId, onError }: { noteId: string; onError: (m: string 
       .get(noteId)
       .then(setLink)
       .catch((e: unknown) => onError(fail(e)));
-  }, []);
+  }, [noteId, links]);
   if (link === undefined) return null;
   const address = link ? linkAddress(link, location.origin + location.pathname) : null;
   return (
@@ -66,7 +67,12 @@ function LinkSection({ noteId, onError }: { noteId: string; onError: (m: string 
               links
                 .create(noteId)
                 .then(setLink)
-                .catch((e: unknown) => onError(fail(e)))
+                // a note that has not reached the server yet has nothing to link to
+                .catch((e: unknown) =>
+                  onError(
+                    e instanceof ApiError && e.status === 404 ? t("shareNeedsSync") : fail(e),
+                  ),
+                )
             }
           >
             {t("linkCreate")}

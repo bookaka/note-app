@@ -238,7 +238,6 @@ func Run(ctx context.Context, e *Env, args []string, stdin io.Reader, stdout, st
 	}
 }
 
-// ParseAccountLimitArgs reads an optional --set N (0 when absent: only print).
 // ParseDiagnosticsArgs reads --limit (default 10).
 func ParseDiagnosticsArgs(args []string) (int, error) {
 	fs, _ := newFlags("diagnostics")
@@ -249,6 +248,7 @@ func ParseDiagnosticsArgs(args []string) (int, error) {
 	return *limit, nil
 }
 
+// ParseAccountLimitArgs reads an optional --set N (0 when absent: only print).
 func ParseAccountLimitArgs(args []string) (int, error) {
 	fs, _ := newFlags("account-limit")
 	var set string

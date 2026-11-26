@@ -96,18 +96,24 @@ export function Sheet({
   const modal = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y0: number; t0: number; dy: number } | null>(null);
+  const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // a close that was started by a flick must not run after the sheet is gone another way
+  useEffect(() => () => void (closing.current && clearTimeout(closing.current)), []);
   const settle = (dy: number, close: boolean) => {
     const el = sheet.current;
     if (!el) return;
     el.style.transition = "transform 0.18s ease-out";
     el.style.transform = close ? "translateY(105vh)" : "translateY(0)";
     if (modal.current) modal.current.style.opacity = close ? "0" : "1";
-    if (close) setTimeout(onClose, 170);
+    if (close) closing.current = setTimeout(onClose, 170);
     void dy;
   };
   const grab = {
     onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
       if (e.pointerType === "mouse") return; // a mouse has the close button and Escape
+      // a finger on the close button is a tap, not the start of a drag (capturing the pointer would
+      // send the click to the title bar instead of the button)
+      if ((e.target as HTMLElement).closest("button")) return;
       drag.current = { y0: e.clientY, t0: performance.now(), dy: 0 };
       try {
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);

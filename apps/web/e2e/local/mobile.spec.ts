@@ -55,6 +55,14 @@ test.describe("On a phone", () => {
     expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(t);
   });
 
+  test("a finger on the close button closes the sheet (it is not the start of a drag)", async ({
+    page,
+  }) => {
+    const box = await page.getByRole("button", { name: "Close" }).boundingBox();
+    await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
   test("the close button and Escape still work", async ({ page }) => {
     await page.getByRole("button", { name: "Close" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);

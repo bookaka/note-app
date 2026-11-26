@@ -48,7 +48,7 @@ function findClose(src: string, mark: string, from: number): number {
 }
 
 /** One construct that starts at i, and where it ends; null when the text at i is plain. */
-function construct(src: string, i: number): { node: Inline[]; next: number } | null {
+function construct(src: string, i: number, depth: number): { node: Inline[]; next: number } | null {
   const c = src[i]!;
   if (c === " " && src.startsWith("  \n", i)) return { node: [{ kind: "break" }], next: i + 3 };
   if (c === "`") {
@@ -73,7 +73,7 @@ function construct(src: string, i: number): { node: Inline[]; next: number } | n
   if (c === "[") {
     const m = /^\[((?:[^\]\\]|\\.)*)\]\(([^)\s]*)\)/.exec(src.slice(i));
     if (m) {
-      const children = parseInline(m[1]!);
+      const children = parseInline(m[1]!, depth + 1);
       return {
         node: safeHref(m[2]!) ? [{ kind: "link", href: m[2]!, children }] : children,
         next: i + m[0].length,
@@ -90,7 +90,7 @@ function construct(src: string, i: number): { node: Inline[]; next: number } | n
       const end = findClose(src, mark, i + mark.length);
       if (end !== -1) {
         return {
-          node: [{ kind, children: parseInline(src.slice(i + mark.length, end)) }],
+          node: [{ kind, children: parseInline(src.slice(i + mark.length, end), depth + 1) }],
           next: end + mark.length,
         };
       }
@@ -99,7 +99,11 @@ function construct(src: string, i: number): { node: Inline[]; next: number } | n
   return null;
 }
 
-export function parseInline(src: string): Inline[] {
+/** How deep marks and quotes may nest: a note is text from anyone, so a pile of `*` or `>` must not recurse. */
+const MAX_DEPTH = 16;
+
+export function parseInline(src: string, depth = 0): Inline[] {
+  if (depth > MAX_DEPTH) return src === "" ? [] : [{ kind: "text", text: src }];
   const out: Inline[] = [];
   let text = "";
   const flush = () => {
@@ -113,7 +117,7 @@ export function parseInline(src: string): Inline[] {
       i += 2;
       continue;
     }
-    const hit = construct(src, i);
+    const hit = construct(src, i, depth);
     if (hit) {
       flush();
       out.push(...hit.node);
@@ -139,10 +143,14 @@ function indentOf(line: string): number {
 }
 
 export function parseMarkdown(md: string): Block[] {
-  return parseLines(md.replace(/\r\n?/g, "\n").split("\n"));
+  return parseLines(md.replace(/\r\n?/g, "\n").split("\n"), 0);
 }
 
-function parseLines(lines: string[]): Block[] {
+function parseLines(lines: string[], depth: number): Block[] {
+  if (depth > MAX_DEPTH) {
+    const text = lines.join("\n").trim();
+    return text === "" ? [] : [{ kind: "paragraph", children: [{ kind: "text", text }] }];
+  }
   const out: Block[] = [];
   let i = 0;
   while (i < lines.length) {
@@ -187,7 +195,7 @@ function parseLines(lines: string[]): Block[] {
       out.push({
         kind: "quote",
         callout: callout ? callout[1]!.toLowerCase() : null,
-        children: parseLines(body),
+        children: parseLines(body, depth + 1),
       });
       continue;
     }
@@ -201,7 +209,7 @@ function parseLines(lines: string[]): Block[] {
       out.push({
         kind: "details",
         summary: parseInline(summary ? summary[1]! : ""),
-        children: parseLines(summary ? body.slice(1) : body),
+        children: parseLines(summary ? body.slice(1) : body, depth + 1),
       });
       continue;
     }
@@ -265,7 +273,7 @@ function parseLines(lines: string[]): Block[] {
           Infinity,
         );
         const inner = rest.map((l, k) => (k === 0 || pad === Infinity ? l : l.slice(pad)));
-        items.push({ checked, children: parseLines(inner) });
+        items.push({ checked, children: parseLines(inner, depth + 1) });
       }
       out.push({ kind: "list", ordered, start, items });
       continue;

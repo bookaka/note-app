@@ -225,8 +225,8 @@ export function listTags(ctx: StoreContext): { tag: string; count: number }[] {
     .sort((a, b) => compareNames(a.tag, b.tag));
 }
 
-/** Notes trashed together with their parent share its moment, give or take the clocks of two devices. */
-const TOGETHER_MS = 5_000;
+/** Notes trashed together with their parent share its moment, give or take the clocks of two devices and the time a long offline replay takes. */
+const TOGETHER_MS = 60_000;
 
 /** Every note below this one (to any depth), live or in the trash. */
 function descendants(ctx: StoreContext, id: string): NoteDbRow[] {

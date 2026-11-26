@@ -20,6 +20,7 @@ import {
   taskOfResponse,
 } from "./expo-reminders";
 import { record } from "./diagnostics";
+import { NetworkError, SessionEndedError, UpgradeRequiredError } from "./sync/api";
 import { systemRecognizer } from "./expo-ocr";
 import { runOcr } from "./ocr";
 import { reconcileReminders } from "./reminders";
@@ -72,7 +73,16 @@ export function DeviceExtras() {
     ).HermesInternal;
     hermes?.enablePromiseRejectionTracker?.({
       allRejections: true,
-      onUnhandled: (_id, error) => record(store, "error", error),
+      onUnhandled: (_id, error) => {
+        // being offline, a sign-in that ended or an old app are states, not crashes
+        if (
+          error instanceof NetworkError ||
+          error instanceof SessionEndedError ||
+          error instanceof UpgradeRequiredError
+        )
+          return;
+        record(store, "error", error);
+      },
       onHandled: () => undefined,
     });
   }, [store]);

@@ -115,6 +115,6 @@ Leave TalkBack off again when you are done (`settings delete secure enabled_acce
 
 ## Sub-pages and the trash
 
-- Deleting a note takes its sub-pages (to any depth) to the trash with it, as notes of their own at the same moment (the server hears each delete); the trash shows one item, the parent; restoring it brings back the sub-pages that went at the same moment (within 5 seconds, for two devices' clocks), and deleting it for good removes them too. A sub-page trashed earlier on its own stays in the trash.
+- Deleting a note takes its sub-pages (to any depth) to the trash with it, as notes of their own at the same moment (the server hears each delete); the trash shows one item, the parent; restoring it brings back the sub-pages that went at the same moment (within a minute, for two devices' clocks and a long offline replay), and deleting it for good removes them too. A sub-page trashed earlier on its own stays in the trash.
 - A press that is held (a note row's long press that starts choosing) must not lose its `onLongPress` while the finger is down: React Native then counts the release as a press, which unticks the row. The handler stays in place for as long as the row can be chosen.
 
