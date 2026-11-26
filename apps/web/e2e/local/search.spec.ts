@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { newNote, open, quickAdd, settle, typeInNote } from "./helpers";
+import { newNote, open, quickAdd, settle, tick, typeInNote } from "./helpers";
 
 test.describe("Finding things", () => {
   test("the Search screen finds a note by a word in its text and a task by its name", async ({
@@ -14,6 +14,35 @@ test.describe("Finding things", () => {
     await page.getByRole("textbox").fill("basil");
     await expect(page.getByRole("link", { name: /Groceries/ })).toBeVisible();
     await expect(page.getByText("Water the basil")).toBeVisible();
+  });
+
+  test("operators narrow the search: tasks that are open or done, only tasks, pinned notes", async ({
+    page,
+  }) => {
+    await open(page);
+    await quickAdd(page, "Alpha chore");
+    await quickAdd(page, "Beta chore");
+    await tick(page, "Beta chore").click();
+    await newNote(page, "Pinned thing");
+    await page.getByRole("button", { name: "Pin to top" }).click();
+    await settle(page);
+
+    await open(page, "search");
+    const box = page.getByRole("textbox");
+    await box.fill("chore is:open");
+    await expect(page.getByText("Alpha chore")).toBeVisible();
+    await expect(page.getByText("Beta chore")).toHaveCount(0);
+    await box.fill("chore is:done");
+    await expect(page.getByText("Beta chore")).toBeVisible();
+    await expect(page.getByText("Alpha chore")).toHaveCount(0);
+
+    // an operator alone lists what it matches, and leaves out the other kind
+    await box.fill("is:pinned");
+    await expect(page.getByRole("link", { name: /Pinned thing/ })).toBeVisible();
+    await expect(page.getByText("Alpha chore")).toHaveCount(0);
+    await box.fill("is:task");
+    await expect(page.getByText("Alpha chore")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Pinned thing/ })).toHaveCount(0);
   });
 
   test("search ignores diacritics", async ({ page }) => {

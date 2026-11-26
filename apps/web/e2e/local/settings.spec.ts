@@ -4,6 +4,18 @@ import { text, utf8, writeZip } from "../../src/zip";
 import { newNote, open, quickAdd, settle, tick, typeInNote } from "./helpers";
 
 test.describe("Settings", () => {
+  test("? lists the keyboard shortcuts, and one of them works", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("?");
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toContainText("Keyboard shortcuts");
+    await expect(sheet).toContainText("Command palette");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await page.keyboard.press("/");
+    await expect(page.getByRole("heading", { name: "Search" })).toBeVisible();
+  });
+
   test("appearance and language change the page at once and are remembered", async ({ page }) => {
     await open(page, "settings");
     await page.getByRole("button", { name: "Dark", exact: true }).click();

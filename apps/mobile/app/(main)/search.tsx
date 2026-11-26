@@ -9,24 +9,26 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NoteRow } from "../../src/components/note-row";
 import { errorKey } from "../../src/errors";
 import { useStore, useStoreQuery, useT } from "../../src/store/provider";
+import {
+  hasOperators,
+  noteMatches,
+  OPERATORS,
+  parseSearchQuery,
+  taskMatches,
+  wantsNotes,
+  wantsTasks,
+} from "../../src/search-query";
 import { useTasks } from "../../src/tasks/use-tasks";
 import { parseVoiceCommand } from "../../src/voice/commands";
 import { useVoice } from "../../src/voice/use-voice";
 import { Glass } from "../../src/ui/glass";
 import { Icon } from "../../src/ui/icon";
-import { Card, Divider, Screen, SectionLabel, Title } from "../../src/ui/kit";
+import { Card, Chip, Divider, Screen, SectionLabel, Title } from "../../src/ui/kit";
 import { BAR_SPACE } from "../../src/ui/tab-bar";
 import { TaskRow } from "../../src/ui/task-row";
 import { Text, TextInput } from "../../src/ui/text";
 import { usePullRefresh } from "../../src/ui/pull-refresh";
 import { usePalette } from "../../src/ui/theme";
-
-const fold = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase();
 
 export default function SearchScreen() {
   const { t } = useT();
@@ -43,13 +45,17 @@ export default function SearchScreen() {
     return () => clearTimeout(timer);
   }, [text]);
 
-  const notes = useStoreQuery((s) => (query === "" ? [] : s.search(query).map((h) => h.note)));
-  const found = useMemo(() => {
-    const q = fold(query);
-    return q === ""
-      ? []
-      : tasks.filter((x) => fold(x.title).includes(q) || fold(x.list).includes(q));
-  }, [tasks, query]);
+  const parsed = useMemo(() => parseSearchQuery(query), [query]);
+  const active = parsed.text !== "" || hasOperators(parsed);
+  const notes = useStoreQuery((s) => {
+    if (!active || !wantsNotes(parsed)) return [];
+    const base = parsed.text !== "" ? s.search(parsed.text).map((h) => h.note) : s.recentNotes(300);
+    return base.filter((n) => noteMatches(n, parsed));
+  });
+  const found = useMemo(
+    () => (active && wantsTasks(parsed) ? tasks.filter((x) => taskMatches(x, parsed)) : []),
+    [tasks, parsed, active],
+  );
 
   const command = () =>
     voice.listen((spoken) => {
@@ -123,11 +129,33 @@ export default function SearchScreen() {
         )}
 
         {query === "" && (
-          <Text style={{ color: p.textMuted, textAlign: "center", marginTop: 32 }}>
-            {t("searchHint")}
-          </Text>
+          <>
+            <Text style={{ color: p.textMuted, textAlign: "center", marginTop: 32 }}>
+              {t("searchHint")}
+            </Text>
+            <Text style={{ color: p.textMuted, textAlign: "center", fontSize: 12.5 }}>
+              {t("searchOperators")}
+            </Text>
+            <View
+              style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" }}
+            >
+              {OPERATORS.map((op) => (
+                <Chip
+                  key={op}
+                  label={op}
+                  selected={false}
+                  onPress={() =>
+                    setText(
+                      (cur) =>
+                        `${cur}${cur === "" || cur.endsWith(" ") ? "" : " "}${op}${op === "#" ? "" : " "}`,
+                    )
+                  }
+                />
+              ))}
+            </View>
+          </>
         )}
-        {query !== "" && found.length === 0 && notes.length === 0 && (
+        {active && found.length === 0 && notes.length === 0 && (
           <Text style={{ color: p.textMuted, textAlign: "center", marginTop: 32 }}>
             {t("noResults")}
           </Text>

@@ -15,6 +15,7 @@ import { useReminders } from "./notify";
 import { ConfirmHost } from "./confirm";
 import { FocusPage } from "./focus";
 import { Palette } from "./palette";
+import { ShortcutsSheet } from "./shortcuts";
 import { takeGoogleReturn } from "./google-web";
 import { showToast } from "./toast";
 import { bannerOf, PENDING_SHOWN_AFTER_MS } from "../../mobile/src/sync/banner";
@@ -55,7 +56,7 @@ const TABS = [
 ] as const;
 
 /** Keyboard shortcuts: N new note, T new task, / search, G then C, K or N to go somewhere. */
-function useShortcuts(openPalette: () => void): void {
+function useShortcuts(openPalette: () => void, openHelp: () => void): void {
   const store = useStore();
   useEffect(() => {
     let goPending = 0;
@@ -75,6 +76,11 @@ function useShortcuts(openPalette: () => void): void {
           el.isContentEditable)
       )
         return;
+      if (e.key === "?") {
+        e.preventDefault();
+        openHelp();
+        return;
+      }
       const k = e.key.toLowerCase();
       if (goPending > Date.now()) {
         goPending = 0;
@@ -140,7 +146,11 @@ function useDocumentTitle(route: string[]): void {
 function Shell({ route }: { route: string[] }) {
   const { t } = useT();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  useShortcuts(() => setPaletteOpen(true));
+  const [helpOpen, setHelpOpen] = useState(false);
+  useShortcuts(
+    () => setPaletteOpen(true),
+    () => setHelpOpen(true),
+  );
   useReminders();
   const store = useStore();
   useEffect(() => watchOcr(store), [store]);
@@ -234,6 +244,7 @@ function Shell({ route }: { route: string[] }) {
         {page === "team" && route[1] && <TeamPage key={route[1]} id={route[1]} />}
       </main>
       {paletteOpen && <Palette onClose={() => setPaletteOpen(false)} />}
+      {helpOpen && <ShortcutsSheet onClose={() => setHelpOpen(false)} />}
     </div>
   );
 }

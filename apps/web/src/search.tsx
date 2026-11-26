@@ -1,7 +1,15 @@
 /** Search over notes (title, text, tags) and tasks. */
 import { useMemo, useState } from "react";
 import { useStoreQuery, useT } from "../../mobile/src/store/provider";
-import { fold } from "../../mobile/src/store/text";
+import {
+  hasOperators,
+  noteMatches,
+  OPERATORS,
+  parseSearchQuery,
+  taskMatches,
+  wantsNotes,
+  wantsTasks,
+} from "../../mobile/src/search-query";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
 import { TaskLine } from "./checklist";
 import { NoteLine } from "./notes";
@@ -12,13 +20,20 @@ import { Icon } from "./ui";
 export function SearchPage() {
   const { t } = useT();
   const [q, setQ] = useState("");
-  const hits = useStoreQuery((s) => s.search(q));
+  const parsed = useMemo(() => parseSearchQuery(q), [q]);
+  const active = parsed.text !== "" || hasOperators(parsed);
+  const hits = useStoreQuery((s) => {
+    if (!active || !wantsNotes(parsed)) return [];
+    const base = parsed.text !== "" ? s.search(parsed.text).map((h) => h.note) : s.recentNotes(300);
+    return base.filter((n) => noteMatches(n, parsed));
+  });
   const { tasks, today } = useTasks();
   const [open, setOpen] = useState<Task | null>(null);
-  const matching = useMemo(() => {
-    const needle = fold(q.trim());
-    return needle === "" ? [] : tasks.filter((x) => fold(x.title).includes(needle)).slice(0, 30);
-  }, [tasks, q]);
+  const matching = useMemo(
+    () =>
+      active && wantsTasks(parsed) ? tasks.filter((x) => taskMatches(x, parsed)).slice(0, 30) : [],
+    [tasks, parsed, active],
+  );
   return (
     <div className="page">
       <h2 className="title">{t("tabSearch")}</h2>
@@ -42,9 +57,25 @@ export function SearchPage() {
       {q.trim() === "" && (
         <div className="empty">
           <div>{t("searchHint")}</div>
+          <div className="sub">{t("searchOperators")}</div>
+          <div className="suggest">
+            {OPERATORS.map((op) => (
+              <button
+                key={op}
+                onClick={() =>
+                  setQ(
+                    (cur) =>
+                      `${cur}${cur === "" || cur.endsWith(" ") ? "" : " "}${op}${op === "#" ? "" : " "}`,
+                  )
+                }
+              >
+                {op}
+              </button>
+            ))}
+          </div>
         </div>
       )}
-      {q.trim() !== "" && hits.length === 0 && matching.length === 0 && (
+      {active && hits.length === 0 && matching.length === 0 && (
         <div className="empty">
           <div>{t("noResults")}</div>
         </div>
@@ -64,7 +95,7 @@ export function SearchPage() {
           <div className="label">{t("tabNotes")}</div>
           <div className="card">
             {hits.map((h) => (
-              <NoteLine key={h.note.id} n={h.note} />
+              <NoteLine key={h.id} n={h} />
             ))}
           </div>
         </>
