@@ -86,12 +86,15 @@ function NoteEditorScreen() {
     note?.folderId ? s.getFolder(note.folderId)?.name : undefined,
   );
   const [title, setTitle] = useState(note?.title ?? "");
-  const [panel, setPanel] = useState<"menu" | "move" | "tags" | "template" | "nest" | null>(null);
+  const [panel, setPanel] = useState<
+    "menu" | "move" | "tags" | "template" | "nest" | "link" | null
+  >(null);
   const prefs = useStoreQuery((s) => s.notePrefs(id));
   // Sub-pages: the notes above this one and the ones nested under it.
   const trail = useStoreQuery((s) => s.ancestorsOf(id));
   const subPages = useStoreQuery((s) => s.listChildNotes(id));
   const nestTargets = useStoreQuery((s) => s.recentNotes(15)).filter((n) => n.id !== id);
+  const links = useStoreQuery((s) => s.noteLinks(id));
   // P5: the other people who have this note open right now.
   const [present, setPresent] = useState<PresentUser[]>([]);
 
@@ -590,6 +593,11 @@ function NoteEditorScreen() {
               icon: "corner-down-right" as const,
               onPress: () => setPanel("nest"),
             },
+            {
+              label: t("linkToNote"),
+              icon: "link" as const,
+              onPress: () => setPanel("link"),
+            },
             ...(trail.length > 0
               ? [
                   {
@@ -656,6 +664,47 @@ function NoteEditorScreen() {
             </Pressable>
           ))}
         </View>
+      )}
+      {(links.outgoing.length > 0 || links.backlinks.length > 0) && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={styles.subPages}
+        >
+          {links.outgoing.map((l) => (
+            <Pressable
+              key={`o${l.title}`}
+              disabled={l.id === null}
+              onPress={() => l.id && router.push(`/note/${l.id}`)}
+              accessibilityRole="button"
+              style={[
+                styles.subChip,
+                l.id
+                  ? { backgroundColor: p.accentSoft }
+                  : { borderWidth: 1, borderColor: p.border },
+              ]}
+            >
+              <Icon name="link" size={14} color={l.id ? p.accent : p.textMuted} />
+              <Text style={{ fontSize: 13.5, fontWeight: "600" }} numberOfLines={1}>
+                {l.title}
+              </Text>
+            </Pressable>
+          ))}
+          {links.backlinks.map((b) => (
+            <Pressable
+              key={`b${b.id}`}
+              onPress={() => router.push(`/note/${b.id}`)}
+              accessibilityRole="button"
+              style={[styles.subChip, { backgroundColor: p.fill }]}
+            >
+              <Icon name="corner-up-left" size={14} color={p.textMuted} />
+              <Text style={{ fontSize: 13.5 }} numberOfLines={1}>
+                {t("mentionedIn")}: {b.title.trim() || t("emptyNote")}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
       )}
       {(subPages.length > 0 || !note.shared) && (
         <ScrollView
@@ -744,6 +793,21 @@ function NoteEditorScreen() {
           onClose={() => setPanel(null)}
         />
       )}
+      <MenuSheet
+        visible={panel === "link"}
+        title={t("linkToNote")}
+        onClose={() => setPanel((cur) => (cur === "link" ? null : cur))}
+        actions={nestTargets
+          .filter((n) => n.title.trim() !== "")
+          .map((n) => ({
+            label: n.title.trim(),
+            onPress: () =>
+              bridge.send({
+                type: "command",
+                command: { name: "insertText", text: `[[${n.title.trim()}]]` },
+              }),
+          }))}
+      />
       <MenuSheet
         visible={panel === "nest"}
         title={t("nestUnder")}

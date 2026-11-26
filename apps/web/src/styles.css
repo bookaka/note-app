@@ -1486,3 +1486,12 @@ kbd {
     display: none;
   }
 }
+
+.links-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.links-box .chips {
+  align-items: center;
+}

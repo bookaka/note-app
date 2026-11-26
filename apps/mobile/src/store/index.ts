@@ -14,6 +14,7 @@ import * as reminders from "./reminders";
 import * as taskStore from "./tasks";
 import * as templates from "./templates";
 import * as widget from "./widget";
+import { noteLinks } from "./links";
 import * as notes from "./notes";
 import * as pages from "./pages";
 import { pendingOutbox } from "./outbox";
@@ -135,6 +136,7 @@ export class LocalStore {
     );
   getNote = (id: string) => notes.getNote(this.ctx, id);
   listNotes = (place: notes.Place) => notes.listNotes(this.ctx, place);
+  noteLinks = (noteId: string) => noteLinks(this.ctx, noteId);
   listChildNotes = (parentId: string) => notes.listChildNotes(this.ctx, parentId);
   ancestorsOf = (noteId: string) => pages.ancestorsOf(this.ctx, noteId);
   parentOf = (noteId: string) => pages.parentOf(this.ctx, noteId);

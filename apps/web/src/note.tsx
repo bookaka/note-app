@@ -41,9 +41,20 @@ export function NotePage({ id }: { id: string }) {
   const subPages = useStoreQuery((s) => s.listChildNotes(id));
   const folderTree = useStoreQuery((s) => s.folderTree());
   const nestTargets = useStoreQuery((s) => s.recentNotes(30)).filter((n) => n.id !== id);
+  const links = useStoreQuery((s) => s.noteLinks(id));
   const [title, setTitle] = useState(note?.title ?? "");
   const [panel, setPanel] = useState<
-    "menu" | "tags" | "move" | "nest" | "share" | "comments" | "history" | "ai" | "template" | null
+    | "menu"
+    | "tags"
+    | "move"
+    | "nest"
+    | "share"
+    | "comments"
+    | "history"
+    | "ai"
+    | "template"
+    | "link"
+    | null
   >(null);
   const [reading, setReading] = useState<(() => void) | null>(null);
   const [listening, setListening] = useState<(() => void) | null>(null);
@@ -328,6 +339,44 @@ export function NotePage({ id }: { id: string }) {
           </button>
         )}
       </div>
+      {(links.outgoing.length > 0 || links.backlinks.length > 0) && (
+        <div className="links-box">
+          {links.outgoing.length > 0 && (
+            <div className="chips">
+              <span className="label-s">{t("noteLinksTitle")}</span>
+              {links.outgoing.map((l) =>
+                l.id ? (
+                  <a key={l.title} className="chip" href={`#/note/${l.id}`}>
+                    <Icon name="link" size={14} /> {l.title}
+                  </a>
+                ) : (
+                  <button
+                    key={l.title}
+                    className="chip dashed"
+                    onClick={() =>
+                      go(
+                        `#/note/${store.createNote({ title: l.title, folderId: note.folderId }).id}`,
+                      )
+                    }
+                  >
+                    <Icon name="plus" size={14} /> {t("createLinked", { title: l.title })}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
+          {links.backlinks.length > 0 && (
+            <div className="chips">
+              <span className="label-s">{t("mentionedIn")}</span>
+              {links.backlinks.map((b) => (
+                <a key={b.id} className="chip" href={`#/note/${b.id}`}>
+                  <Icon name="note" size={14} /> {b.title.trim() || t("emptyNote")}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <iframe
         ref={frame}
         className="editor"
@@ -344,6 +393,7 @@ export function NotePage({ id }: { id: string }) {
             {!note.shared && action("hash", t("editTags"), () => setPanel("tags"))}
             {!note.shared && action("note", t("addSubPage"), addSubPage)}
             {!note.shared && action("layers", t("nestUnder"), () => setPanel("nest"))}
+            {!note.shared && action("link", t("linkToNote"), () => setPanel("link"))}
             {trail.length > 0 &&
               action("chevronLeft", t("makeTopLevel"), () => {
                 try {
@@ -476,6 +526,29 @@ export function NotePage({ id }: { id: string }) {
                 <Icon name="folder" size={18} /> {f.label}
               </button>
             ))}
+          </div>
+        </Sheet>
+      )}
+      {panel === "link" && (
+        <Sheet title={t("linkToNote")} onClose={() => setPanel(null)}>
+          <div className="menu">
+            {nestTargets
+              .filter((n) => n.title.trim() !== "")
+              .map((n) => (
+                <button
+                  key={n.id}
+                  className="menu-row"
+                  onClick={() => {
+                    bridge.send({
+                      type: "command",
+                      command: { name: "insertText", text: `[[${n.title.trim()}]]` },
+                    });
+                    setPanel(null);
+                  }}
+                >
+                  <Icon name="note" size={18} /> {n.title.trim()}
+                </button>
+              ))}
           </div>
         </Sheet>
       )}
