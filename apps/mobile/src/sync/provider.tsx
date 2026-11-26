@@ -120,6 +120,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         onRejected: (r) => store.markBodiesSent([Number(r.ref)]),
         onSessionEnded: () => void session.refresh().catch(() => undefined),
         onUpgradeRequired: () => void loop.runNow(),
+        // A note made a moment ago is not on the server yet: its edits go with the ordinary sync
+        // until the live connection can open it.
+        onOpenDenied: (noteId) => {
+          if (loop.openNoteId === noteId) loop.openNoteId = undefined;
+          void loop.runNow();
+        },
+        onOpened: (noteId) => {
+          if (listeners.has(noteId)) loop.openNoteId = noteId;
+        },
         onPresence: (noteId, users) => follows.get(noteId)?.onPresence?.(users),
         onCursor: (noteId, c) => follows.get(noteId)?.onCursor?.(c),
         stateVectorOf: (noteId) => follows.get(noteId)?.stateVector?.(),

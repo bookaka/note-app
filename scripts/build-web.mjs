@@ -10,9 +10,11 @@ import { build } from "esbuild";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const web = join(root, "apps", "web");
-const dist = join(web, "dist");
+// WEB_OUT puts the build somewhere else (the end-to-end tests build two, each in its own place).
+const dist = process.env.WEB_OUT ? resolve(process.env.WEB_OUT) : join(web, "dist");
 mkdirSync(dist, { recursive: true });
 
+/** @param {string} name */
 const shim = (name) => join(web, "src", "shims", name);
 const alias = new Map([
   ["react-native", shim("react-native.ts")],

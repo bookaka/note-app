@@ -1,0 +1,96 @@
+import { expect, test } from "@playwright/test";
+import { editor, newNote, open, settle, titleIs, typeInNote } from "./helpers";
+
+test.describe("Notes", () => {
+  test("a note keeps its title and text, and shows them in the list after a reload", async ({
+    page,
+  }) => {
+    await newNote(page, "Trip plan");
+    await typeInNote(page, "Pack the green bag");
+    await expect(editor(page).getByText("Pack the green bag")).toBeVisible();
+    await settle(page);
+    await page.reload();
+    await open(page, "notes");
+    const row = page.locator("a.link-row", { hasText: "Trip plan" });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("Pack the green bag");
+  });
+
+  test("folders hold notes and show a trail", async ({ page }) => {
+    await open(page, "notes");
+    await page.getByRole("button", { name: "New folder" }).click();
+    await page.getByRole("dialog").getByRole("textbox").fill("Study");
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    await page.locator("a.link-row", { hasText: "Study" }).click();
+    await expect(page.getByRole("heading", { name: "Study" })).toBeVisible();
+    await page.getByRole("button", { name: "New note", exact: true }).click();
+    await titleIs(page, "Grammar");
+    await page.locator('nav.nav a[href="#/notes"]').click();
+    await page.locator("a.link-row", { hasText: "Study" }).click();
+    await expect(page.locator("a.link-row", { hasText: "Grammar" })).toBeVisible();
+    await expect(page.locator(".crumbs")).toContainText("Study");
+  });
+
+  test("a sub-page sits inside its parent and is hidden from the top level", async ({ page }) => {
+    await newNote(page, "Parent page");
+    await page.getByRole("button", { name: "Add a sub-page" }).click();
+    await titleIs(page, "Child page");
+    await expect(page.locator(".crumbs")).toContainText("Parent page");
+    await open(page, "notes");
+    await expect(page.locator("a.link-row", { hasText: "Parent page" })).toContainText("1");
+    await expect(page.locator("a.link-row", { hasText: "Child page" })).toHaveCount(0);
+    await page.locator("a.link-row", { hasText: "Parent page" }).click();
+    await expect(page.locator(".chip", { hasText: "Child page" })).toBeVisible();
+  });
+
+  test("[[a link]] to another note lists it under Mentioned in", async ({ page }) => {
+    await newNote(page, "Alpha");
+    await open(page, "notes");
+    await page.getByRole("button", { name: "New note", exact: true }).click();
+    await titleIs(page, "Beta");
+    await typeInNote(page, "See [[Alpha]] now");
+    await expect(page.locator(".links-box .chip", { hasText: "Alpha" })).toBeVisible();
+    await settle(page);
+    await open(page, "notes");
+    await page
+      .locator("a.link-row", { has: page.locator(".name", { hasText: /^Alpha$/ }) })
+      .click();
+    await expect(page.locator(".links-box")).toContainText("Mentioned in");
+    await expect(page.locator(".links-box")).toContainText("Beta");
+  });
+
+  test("a note is pinned, tinted, deleted and brought back from the trash", async ({ page }) => {
+    await newNote(page, "Keep me");
+    await page.getByRole("button", { name: "Pin to top" }).click();
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("button", { name: "Colour and icon" }).click();
+    await page.getByRole("radio", { name: "teal" }).click();
+    await page.getByRole("radio", { name: "📚" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    await expect(page.locator(".title-icon")).toHaveText("📚");
+
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.locator("a", { hasText: "Keep me" })).toHaveCount(0);
+
+    await open(page, "trash");
+    await expect(page.getByText("Keep me")).toBeVisible();
+    await page.getByRole("button", { name: "Restore" }).click();
+    await open(page, "notes");
+    await expect(page.getByRole("link", { name: /Keep me/ })).toBeVisible();
+  });
+
+  test("a note is made from a template and downloaded as Markdown", async ({ page }) => {
+    await open(page, "notes");
+    await page.getByRole("button", { name: "New note from a template" }).click();
+    await page.getByRole("button", { name: "Meeting minutes" }).click();
+    await expect(page.locator(".titleinput")).toHaveValue("Meeting minutes");
+    await settle(page);
+    await page.getByRole("button", { name: "More" }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download as Markdown" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("Meeting minutes.md");
+  });
+});

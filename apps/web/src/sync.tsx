@@ -112,6 +112,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         onRejected: (r) => store.markBodiesSent([Number(r.ref)]),
         onSessionEnded: () => void session.refresh().catch(() => undefined),
         onUpgradeRequired: () => void loop.runNow(),
+        onOpenDenied: (noteId) => {
+          if (loop.openNoteId === noteId) loop.openNoteId = undefined;
+          void loop.runNow();
+        },
+        onOpened: (noteId) => {
+          if (listeners.has(noteId)) loop.openNoteId = noteId;
+        },
         onPresence: (noteId, users) => follows.get(noteId)?.onPresence?.(users),
         onCursor: (noteId, c) => follows.get(noteId)?.onCursor?.(c),
         stateVectorOf: (noteId) => follows.get(noteId)?.stateVector?.(),

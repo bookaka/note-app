@@ -55,6 +55,8 @@ function setup() {
     ended: 0,
     upgrade: 0,
     presence: [] as [string, PresentUser[]][],
+    denied: [] as string[],
+    opened: [] as string[],
   };
   const live = new LiveClient({
     url: "wss://api.example.test/v1/live",
@@ -71,6 +73,8 @@ function setup() {
     onSessionEnded: () => got.ended++,
     onUpgradeRequired: () => got.upgrade++,
     onPresence: (note, users) => got.presence.push([note, users]),
+    onOpenDenied: (note) => got.denied.push(note),
+    onOpened: (note) => got.opened.push(note),
     stateVectorOf: () => sv.current,
     setTimer: (fn, ms) => {
       if (ms === PING_EVERY_MS || ms === PONG_WITHIN_MS) {
@@ -285,6 +289,43 @@ describe("LiveClient presence, suspend and heartbeat (P5)", () => {
 });
 
 describe("liveUrl", () => {
+  it("a note the server does not know yet stays followed and is opened again until it does", async () => {
+    const t = setup();
+    t.live.follow(NOTE);
+    t.last().open();
+    await settle();
+    t.last().frame({ t: "denied", note: NOTE });
+    expect(t.got.denied).toEqual([NOTE]);
+    // while it is denied nothing is sent over the socket (the ordinary sync carries the edits)
+    expect(t.live.send(NOTE, new Uint8Array([1]), "r1")).toBe(false);
+    // a few seconds later it is opened again; the next denial does not announce itself again
+    const before = t.last().sent.length;
+    t.timers.at(-1)!.fn();
+    expect(t.last().sent.slice(before)).toEqual([{ t: "open", note: NOTE }]);
+    t.last().frame({ t: "denied", note: NOTE });
+    expect(t.got.denied).toEqual([NOTE]);
+    // now the server knows it
+    t.timers.at(-1)!.fn();
+    t.last().frame({ t: "sync", note: NOTE, data: bytesToBase64(new Uint8Array([9])) });
+    expect(t.got.opened).toEqual([NOTE]);
+    expect(t.live.send(NOTE, new Uint8Array([1]), "r2")).toBe(true);
+  });
+
+  it("gives up on a note that stays denied", async () => {
+    const t = setup();
+    t.live.follow(NOTE);
+    t.last().open();
+    await settle();
+    for (let i = 0; i < 11; i++) {
+      t.last().frame({ t: "denied", note: NOTE });
+      t.timers.at(-1)?.fn();
+    }
+    expect(t.live.send(NOTE, new Uint8Array([1]), "r1")).toBe(false);
+    const before = t.last().sent.length;
+    t.timers.at(-1)?.fn();
+    expect(t.last().sent.length).toBe(before); // no more tries
+  });
+
   it("turns the server address into the socket address", () => {
     expect(liveUrl("https://notes.example.com")).toBe("wss://notes.example.com/v1/live");
     expect(liveUrl("https://notes.example.com/")).toBe("wss://notes.example.com/v1/live");

@@ -58,6 +58,14 @@ export interface LiveClientOptions {
     noteId: string,
     c: { from: string; userId: string; email: string; cursor: string },
   ) => void;
+  /**
+   * The server does not know the note (yet): a note made a moment ago has not reached it. The note
+   * stays followed and is opened again every few seconds; until then its edits cannot go over the
+   * socket, so the caller lets the ordinary sync send them (onOpened says when the socket takes over).
+   */
+  onOpenDenied?: (noteId: string) => void;
+  /** A note that was denied is open now. */
+  onOpened?: (noteId: string) => void;
   /** The note's current state vector, for opening it again after a reconnect. */
   stateVectorOf?: (noteId: string) => Uint8Array | undefined;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -66,6 +74,9 @@ export interface LiveClientOptions {
 }
 
 const OPEN = 1;
+/** A note the server does not know yet is opened again this often, this many times. */
+const DENIED_RETRY_MS = 3000;
+const DENIED_RETRIES = 10;
 const RETRY_START_MS = 500;
 const RETRY_MAX_MS = 30_000;
 /** A ping this often while connected... */
@@ -86,6 +97,8 @@ export class LiveClient {
   /** Followed notes and the state vector to open them with. */
   private readonly followed = new Map<string, Uint8Array | undefined>();
   /** Updates not acknowledged yet, by ref, in the order they were sent. */
+  /** Followed notes the server refused to open, with how many times it was tried again. */
+  private readonly denied = new Map<string, number>();
   private readonly unacked = new Map<string, { noteId: string; data: Uint8Array }>();
 
   constructor(o: LiveClientOptions) {
@@ -102,13 +115,14 @@ export class LiveClient {
 
   unfollow(noteId: string): void {
     this.followed.delete(noteId);
+    this.denied.delete(noteId);
     for (const [ref, u] of this.unacked) if (u.noteId === noteId) this.unacked.delete(ref);
     if (this.ready()) this.frame({ t: "close_note", note: noteId });
   }
 
   /** Sends an update of a followed note; true when it left now (otherwise it goes on reconnect). */
   send(noteId: string, update: Uint8Array, ref: string): boolean {
-    if (!this.followed.has(noteId)) return false;
+    if (!this.followed.has(noteId) || this.denied.has(noteId)) return false;
     this.unacked.set(ref, { noteId, data: update });
     if (!this.ready()) return false;
     this.frame({ t: "update", note: noteId, data: bytesToBase64(update), ref });
@@ -250,7 +264,10 @@ export class LiveClient {
       case "update":
         if (f.note && f.data && this.followed.has(f.note))
           this.o.onUpdate(f.note, base64ToBytes(f.data));
-        if (f.t === "sync") this.failures = 0;
+        if (f.t === "sync") {
+          this.failures = 0;
+          if (f.note && this.denied.delete(f.note)) this.o.onOpened?.(f.note);
+        }
         break;
       case "ack":
         if (f.ref !== undefined) {
@@ -272,8 +289,27 @@ export class LiveClient {
         break;
       case "denied":
         if (f.note) {
-          this.followed.delete(f.note);
           this.o.onPresence?.(f.note, []);
+          if (!this.followed.has(f.note)) break;
+          const tries = this.denied.get(f.note) ?? 0;
+          if (tries === 0) this.o.onOpenDenied?.(f.note);
+          if (tries >= DENIED_RETRIES) {
+            // it is not coming (a note this account may not read): stop following it
+            this.followed.delete(f.note);
+            this.denied.delete(f.note);
+          } else {
+            this.denied.set(f.note, tries + 1);
+            const note = f.note;
+            this.timer(() => {
+              if (this.followed.has(note) && this.denied.has(note) && this.ready()) {
+                this.frame({
+                  t: "open",
+                  note,
+                  ...svField(this.o.stateVectorOf?.(note) ?? this.followed.get(note)),
+                });
+              }
+            }, DENIED_RETRY_MS);
+          }
         }
         break;
       default:

@@ -1,0 +1,78 @@
+import { expect, test } from "@playwright/test";
+import { open, quickAdd, settle, tick } from "./helpers";
+
+test.describe("Checklist", () => {
+  test("a task added on one line shows in Today, can be ticked, and survives a reload", async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(page.getByRole("heading", { name: "Checklist" })).toBeVisible();
+    await expect(page.getByText("Nothing planned for today")).toBeVisible();
+
+    await quickAdd(page, "Buy milk 9am");
+    const buy = tick(page, "Buy milk");
+    await expect(buy).toBeVisible();
+    await expect(page.getByText("9:00 AM")).toBeVisible();
+    await expect(page.getByText("Added to Today")).toBeVisible();
+
+    await buy.click();
+    await expect(tick(page, "Buy milk", true)).toBeVisible();
+    await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+    await expect(page.getByText("All done today")).toBeVisible();
+
+    await settle(page);
+    await page.reload();
+    await expect(tick(page, "Buy milk", true)).toBeVisible();
+  });
+
+  test("a task with no day lands where you are looking, and undo removes it", async ({ page }) => {
+    await open(page);
+    await quickAdd(page, "Call the bank");
+    await expect(page.getByRole("button", { name: "Call the bank" }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("button", { name: "Call the bank" })).toHaveCount(0);
+  });
+
+  test("the empty day offers ideas that fill the line", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Team meeting 9-10am" }).click();
+    await expect(page.locator("form.add input")).toHaveValue("Team meeting 9-10am");
+  });
+
+  test("a task is edited in its sheet: title, steps and priority", async ({ page }) => {
+    await open(page);
+    await quickAdd(page, "Plan trip");
+    await page.locator(".row-open", { hasText: "Plan trip" }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByPlaceholder("What needs doing?").fill("Plan the trip");
+    await sheet.getByPlaceholder("Add a step").fill("Book the flight");
+    await sheet.getByPlaceholder("Add a step").press("Enter");
+    await expect(sheet.getByText("Book the flight")).toBeVisible();
+    await sheet.getByLabel("Priority").check();
+    await sheet.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator(".row-open", { hasText: "Plan the trip" })).toContainText("0/1");
+  });
+
+  test("several tasks can be picked, moved to tomorrow and the move undone", async ({ page }) => {
+    await open(page);
+    await quickAdd(page, "Task one");
+    await quickAdd(page, "Task two");
+    await page.getByRole("button", { name: "Select tasks" }).click();
+    await tick(page, "Task one").click();
+    await tick(page, "Task two").click();
+    await expect(page.getByText("2 selected")).toBeVisible();
+    await page.getByRole("button", { name: "Move to tomorrow" }).click();
+    await expect(page.getByText("Moved 2 to tomorrow")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Task one" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("button", { name: "Task one" }).first()).toBeVisible();
+  });
+
+  test("the three views count their tasks", async ({ page }) => {
+    await open(page);
+    await quickAdd(page, "Report tomorrow 10am");
+    await expect(page.getByRole("tab", { name: /Today/ })).toBeVisible();
+    await page.getByRole("tab", { name: /Upcoming/ }).click();
+    await expect(page.getByRole("button", { name: /Report/ }).first()).toBeVisible();
+  });
+});

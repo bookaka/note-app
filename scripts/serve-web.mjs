@@ -1,11 +1,15 @@
 // A tiny static server for apps/web/dist (development): node scripts/serve-web.mjs [port]
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { dirname, extname, join } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "web", "dist");
+// node scripts/serve-web.mjs [port] [folder]
+const dist = process.argv[3]
+  ? resolve(process.argv[3])
+  : join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "web", "dist");
 const port = Number(process.argv[2] ?? 5173);
+/** @type {Record<string, string>} */
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",

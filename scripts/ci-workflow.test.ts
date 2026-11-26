@@ -16,7 +16,7 @@ describe("CI workflow", () => {
     const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
       scripts: Record<string, string>;
     };
-    const used = [...workflow.matchAll(/run:\s*pnpm\s+(?!install)([a-z:-]+)/g)].map((m) => m[1]);
+    const used = [...workflow.matchAll(/run:\s*pnpm\s+(?!install)([a-z0-9:-]+)/g)].map((m) => m[1]);
     expect(used.length).toBeGreaterThan(0);
     for (const name of used) {
       expect(Object.keys(pkg.scripts), `script "${name}" used in CI`).toContain(name);

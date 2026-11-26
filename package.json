@@ -11,7 +11,7 @@
   "scripts": {
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "tsc -p tsconfig.json && tsc -p apps/mobile/tsconfig.json && tsc -p apps/web/tsconfig.json && tsc -p apps/mobile/editor-web/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/mobile/tsconfig.json && tsc -p apps/web/tsconfig.json && tsc -p apps/web/e2e/tsconfig.json && tsc -p apps/mobile/editor-web/tsconfig.json",
     "test": "vitest run",
     "secret-scan": "node scripts/secret-scan.mjs",
     "build:editor": "node scripts/build-editor.mjs",
@@ -31,10 +31,13 @@
     "api:tls-check": "node scripts/check-tls.mjs",
     "sync:e2e": "node scripts/sync-e2e.mjs",
     "db:backup": "node scripts/db-backup.mjs",
-    "db:restore-drill": "node scripts/restore-drill.mjs"
+    "db:restore-drill": "node scripts/restore-drill.mjs",
+    "e2e:web": "node scripts/web-e2e.mjs",
+    "e2e:android": "node apps/mobile/e2e/android.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.57.0",
     "@types/node": "^26.6.6",
     "esbuild": "^0.28.2",
     "eslint": "^10.14.0",
