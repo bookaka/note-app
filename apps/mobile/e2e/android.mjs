@@ -51,6 +51,7 @@ async function scenario(name, body) {
 /** Gets back to a known place: the Checklist tab with nothing open. */
 async function recover() {
   if (await d.see("Fast Refresh")) await d.back(); // the developer menu opened
+  if (await d.see({ text: "Repeat" })) await d.back(); // a task sheet was left open
   for (let i = 0; i < 4; i++) {
     if (await d.see("Add a task")) {
       if (await d.see({ desc: "New task" }))
@@ -82,19 +83,43 @@ async function addTask(text, bar = "Add a task") {
  */
 async function deleteTask(title, undo = false) {
   if (!(await d.see({ desc: title }))) return;
-  await sleep(1000); // a row that has just changed is still settling
-  await d.swipeOn({ desc: title }, "left");
-  // the swipe buttons are hidden from the accessibility tree (a screen reader gets the row's actions
-  // instead), so the screen reader view cannot find the bin: it is the right-most 64dp of the row
-  const row = findWidest(await d.dump(), { desc: title });
-  if (!row) throw new Error(`no row for ${title}`);
   const dp = d.density() / 160;
-  await d.tapAt(Math.round(row.x2 - 32 * dp), Math.round((row.y1 + row.y2) / 2));
-  if (undo) {
-    await d.tap({ desc: "Undo" }, 4000);
-    await d.waitFor({ desc: title });
-    return;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await sleep(1000); // a row that has just changed is still settling
+    await d.swipeOn({ desc: title }, "left");
+    // the swipe buttons are hidden from the accessibility tree (a screen reader gets the row's actions
+    // instead), so the screen reader view cannot find the bin: it is the right-most 64dp of the row
+    const row = findWidest(await d.dump(), { desc: title });
+    if (!row) throw new Error(`no row for ${title}`);
+    await d.tapAt(Math.round(row.x2 - 32 * dp), Math.round((row.y1 + row.y2) / 2));
+    // what followed: the message with Undo (the bin was hit) or the task's own sheet (it was missed).
+    // The message is on screen for five seconds, so it is pressed from the very screen that shows it.
+    const end = Date.now() + 8000;
+    let opened = false;
+    while (Date.now() < end) {
+      const nodes = await d.dump();
+      const undoBtn = nodes.find((n) => n.desc === "Undo");
+      if (undoBtn) {
+        if (undo) {
+          await d.tapAt(
+            Math.round((undoBtn.x1 + undoBtn.x2) / 2),
+            Math.round((undoBtn.y1 + undoBtn.y2) / 2),
+          );
+          await d.waitFor({ desc: title });
+          return;
+        }
+        break;
+      }
+      if (nodes.some((n) => n.text === "Repeat")) {
+        opened = true;
+        break;
+      }
+    }
+    if (!opened) break;
+    await d.back();
+    await sleep(500);
   }
+  if (undo) throw new Error(`could not undo the deletion of ${title}`);
   await d.waitFor({ desc: title }, { gone: true });
 }
 
@@ -209,7 +234,7 @@ await scenario("calendar: a task is added on the chosen day from the + button", 
   await addTask(name, "Add a task");
   await d.waitFor(box(name));
   await deleteTask(name);
-  await d.tap({ desc: "Checklist" });
+  await recover(); // back on the Checklist tab
 });
 
 await scenario(
