@@ -1,4 +1,5 @@
 /** Change password: the current one and the new one twice (12 to 72 bytes, the server's rule). */
+import { SwipeDownModal } from "../ui/swipe-dismiss";
 import { useState } from "react";
 import { Alert, Modal, Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../ui/text";
@@ -44,43 +45,45 @@ export function PasswordDialog(p: { visible: boolean; onClose: () => void }) {
   };
   return (
     <Modal visible={p.visible} transparent animationType="fade" onRequestClose={close}>
-      <View style={styles.backdrop}>
-        <View style={[styles.box, box]}>
-          <Text style={styles.title}>{t("changePassword")}</Text>
-          <TextInput
-            style={styles.input}
-            value={current}
-            onChangeText={setCurrent}
-            placeholder={t("currentPassword")}
-            secureTextEntry
-            autoFocus
-          />
-          <TextInput
-            style={styles.input}
-            value={next}
-            onChangeText={setNext}
-            placeholder={t("newPassword")}
-            secureTextEntry
-          />
-          <TextInput
-            style={styles.input}
-            value={again}
-            onChangeText={setAgain}
-            placeholder={t("repeatPassword")}
-            secureTextEntry
-          />
-          <Text style={styles.hint}>{t("passwordRule")}</Text>
-          {error !== null && <Text style={styles.error}>{t(error)}</Text>}
-          <View style={styles.buttons}>
-            <Pressable onPress={close} style={styles.button}>
-              <Text>{t("cancel")}</Text>
-            </Pressable>
-            <Pressable onPress={() => void submit()} style={styles.button} disabled={busy}>
-              <Text style={styles.primary}>{t("save")}</Text>
-            </Pressable>
+      <SwipeDownModal onClose={close}>
+        <View style={styles.backdrop}>
+          <View style={[styles.box, box]}>
+            <Text style={styles.title}>{t("changePassword")}</Text>
+            <TextInput
+              style={styles.input}
+              value={current}
+              onChangeText={setCurrent}
+              placeholder={t("currentPassword")}
+              secureTextEntry
+              autoFocus
+            />
+            <TextInput
+              style={styles.input}
+              value={next}
+              onChangeText={setNext}
+              placeholder={t("newPassword")}
+              secureTextEntry
+            />
+            <TextInput
+              style={styles.input}
+              value={again}
+              onChangeText={setAgain}
+              placeholder={t("repeatPassword")}
+              secureTextEntry
+            />
+            <Text style={styles.hint}>{t("passwordRule")}</Text>
+            {error !== null && <Text style={styles.error}>{t(error)}</Text>}
+            <View style={styles.buttons}>
+              <Pressable onPress={close} style={styles.button}>
+                <Text>{t("cancel")}</Text>
+              </Pressable>
+              <Pressable onPress={() => void submit()} style={styles.button} disabled={busy}>
+                <Text style={styles.primary}>{t("save")}</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
-      </View>
+      </SwipeDownModal>
     </Modal>
   );
 }

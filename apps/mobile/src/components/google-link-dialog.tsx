@@ -2,6 +2,7 @@
  * Linking Google to the signed-in account (P11): the server asks for the password again, then the
  * Google page opens; afterwards "Sign in with Google" works for this account.
  */
+import { SwipeDownModal } from "../ui/swipe-dismiss";
 import { useState } from "react";
 import { Alert, Modal, Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../ui/text";
@@ -55,34 +56,36 @@ export function GoogleLinkDialog(p: { visible: boolean; onClose: () => void }) {
   };
   return (
     <Modal visible={p.visible} transparent animationType="fade" onRequestClose={close}>
-      <View style={styles.backdrop}>
-        <View style={[styles.box, box]}>
-          <Text style={styles.title}>{t("linkGoogle")}</Text>
-          <Text style={styles.hint}>{t("linkGoogleHint")}</Text>
-          <TextInput
-            style={styles.input}
-            value={password}
-            onChangeText={setPassword}
-            placeholder={t("currentPassword")}
-            secureTextEntry
-            autoFocus
-            onSubmitEditing={() => void submit()}
-          />
-          {error !== null && <Text style={styles.error}>{t(error)}</Text>}
-          <View style={styles.buttons}>
-            <Pressable onPress={close} style={styles.button}>
-              <Text>{t("cancel")}</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => void submit()}
-              style={styles.button}
-              disabled={busy || !password}
-            >
-              <Text style={styles.primary}>{t("continue")}</Text>
-            </Pressable>
+      <SwipeDownModal onClose={close}>
+        <View style={styles.backdrop}>
+          <View style={[styles.box, box]}>
+            <Text style={styles.title}>{t("linkGoogle")}</Text>
+            <Text style={styles.hint}>{t("linkGoogleHint")}</Text>
+            <TextInput
+              style={styles.input}
+              value={password}
+              onChangeText={setPassword}
+              placeholder={t("currentPassword")}
+              secureTextEntry
+              autoFocus
+              onSubmitEditing={() => void submit()}
+            />
+            {error !== null && <Text style={styles.error}>{t(error)}</Text>}
+            <View style={styles.buttons}>
+              <Pressable onPress={close} style={styles.button}>
+                <Text>{t("cancel")}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void submit()}
+                style={styles.button}
+                disabled={busy || !password}
+              >
+                <Text style={styles.primary}>{t("continue")}</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
-      </View>
+      </SwipeDownModal>
     </Modal>
   );
 }

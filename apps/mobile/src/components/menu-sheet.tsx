@@ -1,4 +1,5 @@
 /** A list of actions shown over the screen. */
+import { GrabArea, GrabHandle, SwipeDownModal } from "../ui/swipe-dismiss";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "../ui/icon";
@@ -44,30 +45,32 @@ export function MenuSheet(p: {
   }
   return (
     <Modal visible={p.visible} transparent animationType="fade" onRequestClose={p.onClose}>
-      <Pressable style={dialogStyles.backdrop} onPress={p.onClose}>
-        <View style={[dialogStyles.box, box]}>
-          {p.title !== undefined && (
-            <Text style={styles.title} numberOfLines={1}>
-              {p.title}
-            </Text>
-          )}
-          {p.actions.map((a) => (
-            <Pressable
-              key={a.label}
-              style={styles.action}
-              onPress={() => {
-                p.onClose();
-                a.onPress();
-              }}
-            >
-              <Text style={a.destructive ? styles.destructive : undefined}>{a.label}</Text>
+      <SwipeDownModal onClose={p.onClose}>
+        <Pressable style={dialogStyles.backdrop} onPress={p.onClose}>
+          <View style={[dialogStyles.box, box]}>
+            {p.title !== undefined && (
+              <Text style={styles.title} numberOfLines={1}>
+                {p.title}
+              </Text>
+            )}
+            {p.actions.map((a) => (
+              <Pressable
+                key={a.label}
+                style={styles.action}
+                onPress={() => {
+                  p.onClose();
+                  a.onPress();
+                }}
+              >
+                <Text style={a.destructive ? styles.destructive : undefined}>{a.label}</Text>
+              </Pressable>
+            ))}
+            <Pressable style={styles.action} onPress={p.onClose}>
+              <Text style={styles.cancel}>{t("cancel")}</Text>
             </Pressable>
-          ))}
-          <Pressable style={styles.action} onPress={p.onClose}>
-            <Text style={styles.cancel}>{t("cancel")}</Text>
-          </Pressable>
-        </View>
-      </Pressable>
+          </View>
+        </Pressable>
+      </SwipeDownModal>
     </Modal>
   );
 }
@@ -135,86 +138,91 @@ function GroupedMenu(p: {
   };
   return (
     <Modal visible={p.visible} transparent animationType="slide" onRequestClose={p.onClose}>
-      <View style={[styles.scrim, { backgroundColor: pal.scrim }]}>
-        <Pressable
-          style={{ height: insets.top + 36 }}
-          onPress={p.onClose}
-          accessibilityLabel={t("close")}
-        />
-        <View
-          style={[styles.panel, { backgroundColor: pal.surface, paddingBottom: insets.bottom }]}
-        >
-          <View style={styles.panelHeader}>
-            <Text style={styles.panelTitle} numberOfLines={1}>
-              {p.title ?? ""}
-            </Text>
-            <Pressable
-              onPress={p.onClose}
-              accessibilityRole="button"
-              accessibilityLabel={t("close")}
-              hitSlop={10}
-              style={[styles.close, { backgroundColor: pal.accentSoft }]}
-            >
-              <Icon name="x" size={18} color={pal.text} />
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-            {p.quick.length > 0 && (
-              <View style={styles.tiles}>
-                {p.quick.map((a) => (
-                  <Pressable
-                    key={a.label}
-                    onPress={() => run(a)}
-                    accessibilityRole="button"
-                    style={[styles.tile, { backgroundColor: pal.accentSoft }]}
-                  >
-                    {a.icon && <Icon name={a.icon} size={22} color={pal.accent} />}
-                    <Text style={styles.tileLabel} numberOfLines={2}>
-                      {a.label}
-                    </Text>
-                  </Pressable>
-                ))}
+      <SwipeDownModal onClose={p.onClose} handleOnly>
+        <View style={[styles.scrim, { backgroundColor: pal.scrim }]}>
+          <Pressable
+            style={{ height: insets.top + 36 }}
+            onPress={p.onClose}
+            accessibilityLabel={t("close")}
+          />
+          <View
+            style={[styles.panel, { backgroundColor: pal.surface, paddingBottom: insets.bottom }]}
+          >
+            <GrabArea>
+              <GrabHandle />
+              <View style={styles.panelHeader}>
+                <Text style={styles.panelTitle} numberOfLines={1}>
+                  {p.title ?? ""}
+                </Text>
+                <Pressable
+                  onPress={p.onClose}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("close")}
+                  hitSlop={10}
+                  style={[styles.close, { backgroundColor: pal.accentSoft }]}
+                >
+                  <Icon name="x" size={18} color={pal.text} />
+                </Pressable>
               </View>
-            )}
-            {p.sections
-              .filter((sec) => sec.actions.length > 0)
-              .map((sec) => (
-                <View key={sec.title} style={{ gap: 6 }}>
-                  <Text style={[styles.sectionTitle, { color: pal.textFaint }]}>
-                    {sec.title.toUpperCase()}
-                  </Text>
-                  <View style={[styles.group, { backgroundColor: pal.fill }]}>
-                    {sec.actions.map((a, i) => (
-                      <Pressable
-                        key={a.label}
-                        onPress={() => run(a)}
-                        accessibilityRole="button"
-                        style={[
-                          styles.row,
-                          i > 0 && {
-                            borderTopWidth: StyleSheet.hairlineWidth,
-                            borderColor: pal.hairline,
-                          },
-                        ]}
-                      >
-                        {a.icon && (
-                          <Icon
-                            name={a.icon}
-                            size={19}
-                            color={a.destructive ? pal.danger : pal.textMuted}
-                          />
-                        )}
-                        <Text style={[styles.rowLabel, a.destructive && { color: pal.danger }]}>
-                          {a.label}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
+            </GrabArea>
+            <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+              {p.quick.length > 0 && (
+                <View style={styles.tiles}>
+                  {p.quick.map((a) => (
+                    <Pressable
+                      key={a.label}
+                      onPress={() => run(a)}
+                      accessibilityRole="button"
+                      style={[styles.tile, { backgroundColor: pal.accentSoft }]}
+                    >
+                      {a.icon && <Icon name={a.icon} size={22} color={pal.accent} />}
+                      <Text style={styles.tileLabel} numberOfLines={2}>
+                        {a.label}
+                      </Text>
+                    </Pressable>
+                  ))}
                 </View>
-              ))}
-          </ScrollView>
+              )}
+              {p.sections
+                .filter((sec) => sec.actions.length > 0)
+                .map((sec) => (
+                  <View key={sec.title} style={{ gap: 6 }}>
+                    <Text style={[styles.sectionTitle, { color: pal.textFaint }]}>
+                      {sec.title.toUpperCase()}
+                    </Text>
+                    <View style={[styles.group, { backgroundColor: pal.fill }]}>
+                      {sec.actions.map((a, i) => (
+                        <Pressable
+                          key={a.label}
+                          onPress={() => run(a)}
+                          accessibilityRole="button"
+                          style={[
+                            styles.row,
+                            i > 0 && {
+                              borderTopWidth: StyleSheet.hairlineWidth,
+                              borderColor: pal.hairline,
+                            },
+                          ]}
+                        >
+                          {a.icon && (
+                            <Icon
+                              name={a.icon}
+                              size={19}
+                              color={a.destructive ? pal.danger : pal.textMuted}
+                            />
+                          )}
+                          <Text style={[styles.rowLabel, a.destructive && { color: pal.danger }]}>
+                            {a.label}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ))}
+            </ScrollView>
+          </View>
         </View>
-      </View>
+      </SwipeDownModal>
     </Modal>
   );
 }

@@ -1,4 +1,5 @@
 /** Edit a note's tags: remove with ×, add by typing (existing tags are suggested). */
+import { GrabArea, GrabHandle, SwipeDownModal } from "../ui/swipe-dismiss";
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../ui/text";
@@ -35,43 +36,48 @@ export function TagEditor(p: { visible: boolean; noteId: string; onClose: () => 
     .slice(0, 8);
   return (
     <Modal visible={p.visible} transparent animationType="fade" onRequestClose={p.onClose}>
-      <View style={dialogStyles.backdrop}>
-        <View style={[dialogStyles.box, box]}>
-          <Text style={styles.title}>{t("editTags")}</Text>
-          <View style={styles.chips}>
-            {tags.map((tag) => (
-              <Pressable
-                key={tag}
-                style={styles.chip}
-                onPress={() => save(tags.filter((x) => x !== tag))}
-              >
-                <Text>#{tag} ×</Text>
-              </Pressable>
-            ))}
+      <SwipeDownModal onClose={p.onClose} handleOnly>
+        <View style={dialogStyles.backdrop}>
+          <View style={[dialogStyles.box, box]}>
+            <GrabArea>
+              <GrabHandle />
+              <Text style={styles.title}>{t("editTags")}</Text>
+            </GrabArea>
+            <View style={styles.chips}>
+              {tags.map((tag) => (
+                <Pressable
+                  key={tag}
+                  style={styles.chip}
+                  onPress={() => save(tags.filter((x) => x !== tag))}
+                >
+                  <Text>#{tag} ×</Text>
+                </Pressable>
+              ))}
+            </View>
+            <TextInput
+              style={styles.input}
+              value={text}
+              onChangeText={setText}
+              placeholder={t("addTag")}
+              onSubmitEditing={() => add(text)}
+              maxLength={64}
+              autoCapitalize="none"
+              blurOnSubmit={false}
+            />
+            <ScrollView horizontal style={styles.suggestions} keyboardShouldPersistTaps="handled">
+              {suggestions.map((tag) => (
+                <Pressable key={tag} style={styles.chip} onPress={() => add(tag)}>
+                  <Text>＋ #{tag}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            {error !== null && <Text style={styles.error}>{error}</Text>}
+            <Pressable style={styles.done} onPress={p.onClose}>
+              <Text style={styles.doneText}>{t("done")}</Text>
+            </Pressable>
           </View>
-          <TextInput
-            style={styles.input}
-            value={text}
-            onChangeText={setText}
-            placeholder={t("addTag")}
-            onSubmitEditing={() => add(text)}
-            maxLength={64}
-            autoCapitalize="none"
-            blurOnSubmit={false}
-          />
-          <ScrollView horizontal style={styles.suggestions} keyboardShouldPersistTaps="handled">
-            {suggestions.map((tag) => (
-              <Pressable key={tag} style={styles.chip} onPress={() => add(tag)}>
-                <Text>＋ #{tag}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-          {error !== null && <Text style={styles.error}>{error}</Text>}
-          <Pressable style={styles.done} onPress={p.onClose}>
-            <Text style={styles.doneText}>{t("done")}</Text>
-          </Pressable>
         </View>
-      </View>
+      </SwipeDownModal>
     </Modal>
   );
 }

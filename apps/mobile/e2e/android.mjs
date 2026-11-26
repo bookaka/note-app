@@ -313,6 +313,41 @@ await scenario(
   },
 );
 
+await scenario("sheets: dragging a sheet down closes it", async () => {
+  // a sheet whose content scrolls: its handle is the place to grab
+  await d.tap({ desc: "Account" });
+  await d.waitFor({ contains: "Appearance" });
+  const done = await d.find({ desc: "Done" });
+  if (!done) throw new Error("no Done button on the settings sheet");
+  await d.swipe(540, done.y1 - 95, 540, done.y1 + 1000, 350);
+  await d.waitFor({ contains: "Appearance" }, { gone: true, ms: 6000 });
+
+  // a sheet that does not scroll: any part of it
+  await d.tap("Add a task");
+  await d.waitFor({ desc: "New task" });
+  const field = await d.find({ desc: "New task" });
+  if (!field) throw new Error("no field on the quick-add sheet");
+  await d.swipe(540, field.y1 - 70, 540, field.y1 + 450, 350);
+  await d.waitFor({ desc: "New task" }, { gone: true, ms: 6000 });
+
+  // the note's menu is a modal too: its header is the place to grab
+  const title = `E2E menu ${run}`;
+  await d.tap({ desc: "Notes" });
+  await d.tap({ desc: "New note" });
+  await d.tap("Title");
+  await d.type(title);
+  await sleep(900);
+  await d.tap({ desc: "More" });
+  await d.waitFor({ contains: "Pin to top" });
+  const head = await d.find({ text: title });
+  if (!head) throw new Error("the menu does not show the note's title");
+  await d.swipe(400, head.y1 + 20, 400, head.y1 + 1100, 350);
+  await d.waitFor({ contains: "Pin to top" }, { gone: true, ms: 6000 });
+  await d.tap({ desc: "Navigate up" });
+  await d.waitFor({ desc: "New note" });
+  await deleteNote(title);
+});
+
 await scenario(
   "accessibility: every control on the four tabs has something to announce",
   async () => {

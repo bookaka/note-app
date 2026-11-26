@@ -1,4 +1,5 @@
 /** A small dialog that asks for a name (Android has no prompt). Errors from onSubmit are shown. */
+import { SwipeDownModal } from "../ui/swipe-dismiss";
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { usePalette } from "../ui/theme";
@@ -28,28 +29,30 @@ export function NameDialog(p: {
   };
   return (
     <Modal visible={p.visible} transparent animationType="fade" onRequestClose={p.onClose}>
-      <View style={styles.backdrop}>
-        <View style={[styles.box, box]}>
-          <Text style={styles.title}>{p.title}</Text>
-          <TextInput
-            style={styles.input}
-            value={name}
-            onChangeText={setName}
-            placeholder={t("folderName")}
-            autoFocus
-            onSubmitEditing={submit}
-          />
-          {error !== null && <Text style={styles.error}>{error}</Text>}
-          <View style={styles.buttons}>
-            <Pressable onPress={p.onClose} style={styles.button}>
-              <Text>{t("cancel")}</Text>
-            </Pressable>
-            <Pressable onPress={submit} style={styles.button}>
-              <Text style={styles.primary}>{t("save")}</Text>
-            </Pressable>
+      <SwipeDownModal onClose={p.onClose}>
+        <View style={styles.backdrop}>
+          <View style={[styles.box, box]}>
+            <Text style={styles.title}>{p.title}</Text>
+            <TextInput
+              style={styles.input}
+              value={name}
+              onChangeText={setName}
+              placeholder={t("folderName")}
+              autoFocus
+              onSubmitEditing={submit}
+            />
+            {error !== null && <Text style={styles.error}>{error}</Text>}
+            <View style={styles.buttons}>
+              <Pressable onPress={p.onClose} style={styles.button}>
+                <Text>{t("cancel")}</Text>
+              </Pressable>
+              <Pressable onPress={submit} style={styles.button}>
+                <Text style={styles.primary}>{t("save")}</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
-      </View>
+      </SwipeDownModal>
     </Modal>
   );
 }
