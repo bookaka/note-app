@@ -95,6 +95,19 @@ describe("attachment messages (P6)", () => {
       message: { type: "needAsset", id: ID },
     });
     expect(parseBridgeMessage({ type: "openAsset", id: ID }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "viewImage", id: ID }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "viewImage", id: "nope" }).ok).toBe(false);
+    expect(
+      parseBridgeMessage({ type: "pasteFile", name: "a.png", mime: "image/png", data: "AAAA" }).ok,
+    ).toBe(true);
+    expect(
+      parseBridgeMessage({
+        type: "pasteFile",
+        name: "a.png",
+        mime: "image/png",
+        data: "not base64!",
+      }).ok,
+    ).toBe(false);
     expect(parseBridgeMessage({ type: "needAsset", id: "x" }).ok).toBe(false);
     expect(
       parseBridgeMessage({ type: "asset", id: ID, uri: "data:image/png;base64,AAAA" }).ok,

@@ -61,6 +61,10 @@ export function NotePage({ id }: { id: string }) {
   const [listening, setListening] = useState<(() => void) | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
+  const attachRef = useRef<(kind: "image" | "file", file: File | undefined) => void>(
+    () => undefined,
+  );
+  const [zoom, setZoom] = useState<string | null>(null);
   const anyInput = useRef<HTMLInputElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const bridge = useMemo(() => new FrameBridge(), []);
@@ -126,6 +130,18 @@ export function NotePage({ id }: { id: string }) {
             .then((a) => (a.localUri ? imageDataUri(a.localUri) : ""))
             .catch(() => "")
             .then((uri) => bridge.send({ type: "asset", id: m.id, uri }));
+        } else if (m.type === "pasteFile") {
+          // pasted or dropped into the note: kept as an attachment like one picked from the menu
+          const bin = atob(m.data);
+          const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+          const file = new File([bytes], m.name, { type: m.mime });
+          attachRef.current(/^image\/(png|jpeg|gif|webp)$/.test(m.mime) ? "image" : "file", file);
+        } else if (m.type === "viewImage") {
+          void attachments
+            .localFile(id, m.id, { kind: "image", name: "" })
+            .then((a) => (a.localUri ? imageDataUri(a.localUri) : ""))
+            .then((uri) => uri && setZoom(uri))
+            .catch(() => showToast(t("attachmentUnavailable")));
         } else if (m.type === "openAsset") {
           void attachments
             .localFile(id, m.id, { kind: "file", name: "" })
@@ -234,6 +250,7 @@ export function NotePage({ id }: { id: string }) {
     if (!w) showToast(t("webPopupBlocked"));
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
+  attachRef.current = attach;
   const startReading = () => {
     const text = [note.title, plainText(host.doc)].filter((x) => x.trim()).join(". ");
     if (!text) return;
@@ -448,6 +465,19 @@ export function NotePage({ id }: { id: string }) {
             {action("trash", t("delete"), remove, true)}
           </div>
         </Sheet>
+      )}
+      {zoom && (
+        <div
+          className="lightbox"
+          role="dialog"
+          aria-label={t("addImage")}
+          onClick={() => setZoom(null)}
+        >
+          <img src={zoom} alt="" />
+          <button className="icon-btn round" aria-label={t("close")} onClick={() => setZoom(null)}>
+            <Icon name="x" />
+          </button>
+        </div>
       )}
       {panel === "read" && (
         <Sheet title={note.title.trim() || t("emptyNote")} onClose={() => setPanel(null)} wide>

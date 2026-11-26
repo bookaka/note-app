@@ -37,6 +37,10 @@ export type BridgeMessage =
   // P6 attachments. Web view -> app: show the image att:<id> / open the file att:<id>.
   | { type: "needAsset"; id: string }
   | { type: "openAsset"; id: string }
+  // Web version. Web view -> page: a file was pasted or dropped into the note (name, type, base64
+  // bytes); the person clicked the image att:<id> to see it larger.
+  | { type: "pasteFile"; name: string; mime: string; data: string }
+  | { type: "viewImage"; id: string }
   // App -> web view: the image to show for att:<id> (a data: URI of an image), "" if unavailable.
   | { type: "asset"; id: string; uri: string }
   // P11 live cursors. Web view -> app: this editor's selection (JSON of two Yjs relative
@@ -203,6 +207,23 @@ export function parseBridgeMessage(raw: unknown): ParseResult<BridgeMessage> {
       if (typeof raw.id !== "string" || !ATTACHMENT_ID.test(raw.id))
         return fail(`${raw.type} needs an attachment id`);
       return { ok: true, message: { type: raw.type, id: raw.id } };
+    case "viewImage":
+      if (typeof raw.id !== "string" || !ATTACHMENT_ID.test(raw.id))
+        return fail("viewImage needs an attachment id");
+      return { ok: true, message: { type: "viewImage", id: raw.id } };
+    case "pasteFile":
+      if (
+        typeof raw.name !== "string" ||
+        raw.name.length > 255 ||
+        typeof raw.mime !== "string" ||
+        raw.mime.length > 100 ||
+        !isBase64Payload(raw.data)
+      )
+        return fail("pasteFile needs a name, a type and base64 data");
+      return {
+        ok: true,
+        message: { type: "pasteFile", name: raw.name, mime: raw.mime, data: raw.data },
+      };
     case "asset":
       if (typeof raw.id !== "string" || !ATTACHMENT_ID.test(raw.id))
         return fail("asset needs an attachment id");

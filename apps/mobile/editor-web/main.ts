@@ -88,6 +88,11 @@ const ImageWithAssets = Image.extend({
     return ({ node }) => {
       const img = document.createElement("img");
       img.alt = "";
+      // The web version shows the picture larger when it is clicked.
+      img.addEventListener("click", () => {
+        const id = typeof node.attrs.src === "string" ? attachmentRef(node.attrs.src) : null;
+        if (id) post({ type: "viewImage", id });
+      });
       showImage(img, node.attrs.src);
       return {
         dom: img,
@@ -139,6 +144,51 @@ function insertMarkdown(markdown: string): void {
   if (content && content.length > 0) editor.chain().focus().insertContent(content).run();
 }
 window.__editor = editor;
+
+// The web version (the page around this one is a browser): files pasted or dropped into the note go to
+// the page, which keeps them as attachments and puts them back as images and file chips.
+const MAX_PASTED_BYTES = 10 * 1024 * 1024;
+function sendFiles(files: FileList | null | undefined): boolean {
+  if (!files || files.length === 0 || window.parent === window || window.ReactNativeWebView)
+    return false;
+  let taken = false;
+  for (const file of Array.from(files)) {
+    if (file.size > MAX_PASTED_BYTES) continue;
+    taken = true;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = String(reader.result);
+      post({
+        type: "pasteFile",
+        name: file.name || "file",
+        mime: file.type || "application/octet-stream",
+        data: url.slice(url.indexOf(",") + 1),
+      });
+    };
+    reader.readAsDataURL(file);
+  }
+  return taken;
+}
+editor.view.dom.addEventListener(
+  "paste",
+  (e) => {
+    if (e.clipboardData && sendFiles(e.clipboardData.files)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },
+  true,
+);
+editor.view.dom.addEventListener(
+  "drop",
+  (e) => {
+    if (e.dataTransfer && sendFiles(e.dataTransfer.files)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },
+  true,
+);
 
 // ---- Live cursors (P11) ------------------------------------------------------------------------
 {
