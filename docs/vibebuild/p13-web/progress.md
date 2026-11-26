@@ -112,3 +112,9 @@ Leave TalkBack off again when you are done (`settings delete secure enabled_acce
 
 - **A note's link (read only).** More > Share > Link (web and app). `POST /v1/notes/{id}/link` makes it (the same one while it is on), `DELETE` turns it off (a new one is a new address), `GET /v1/public/notes/{token}` reads the title and the text as Markdown with no sign-in (not cached, not indexed, 60 a minute per address, one 404 for unknown / off / deleted). The web version draws it at `#/s/<token>` from a parsed tree (never as HTML). Set `WEB_URL` on the server (the address the web version is served from) so the app can give out a whole address; the web version builds it from its own address. Editing through a link is not built: it needs anonymous writes, which is a decision about trust, not code.
 - **Error reports.** Settings > Diagnostics > "Send report to the developer" (never automatic): `POST /v1/diagnostics`, the last 10 of each person are kept, ten an hour. Read them with `api admin diagnostics [--limit n]`.
+
+## Sub-pages and the trash
+
+- Deleting a note takes its sub-pages (to any depth) to the trash with it, as notes of their own at the same moment (the server hears each delete); the trash shows one item, the parent; restoring it brings back the sub-pages that went at the same moment (within 5 seconds, for two devices' clocks), and deleting it for good removes them too. A sub-page trashed earlier on its own stays in the trash.
+- A press that is held (a note row's long press that starts choosing) must not lose its `onLongPress` while the finger is down: React Native then counts the release as a press, which unticks the row. The handler stays in place for as long as the row can be chosen.
+

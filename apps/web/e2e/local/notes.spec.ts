@@ -43,6 +43,30 @@ test.describe("Notes", () => {
     await expect(page.locator(".chip", { hasText: "Child page" })).toBeVisible();
   });
 
+  test("deleting a note takes its sub-pages to the trash with it, and restoring brings them back", async ({
+    page,
+  }) => {
+    await newNote(page, "Parent to delete");
+    await page.getByRole("button", { name: "Add a sub-page" }).click();
+    await titleIs(page, "Child to delete");
+    await page.getByRole("link", { name: "Parent to delete" }).first().click();
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await open(page, "notes");
+    // neither is left on the Notes screen, not even the child at the top level
+    await expect(page.locator("a.link-row", { hasText: "Child to delete" })).toHaveCount(0);
+    await expect(page.locator("a.link-row", { hasText: "Parent to delete" })).toHaveCount(0);
+
+    // the trash shows one item: the parent
+    await open(page, "trash");
+    await expect(page.getByText("Parent to delete")).toBeVisible();
+    await expect(page.getByText("Child to delete")).toHaveCount(0);
+    await page.getByRole("button", { name: "Restore" }).click();
+    await open(page, "notes");
+    await page.locator("a.link-row", { hasText: "Parent to delete" }).click();
+    await expect(page.locator(".chip", { hasText: "Child to delete" })).toBeVisible();
+  });
+
   test("making a sub-page top level can be undone", async ({ page }) => {
     await newNote(page, "Keeps its child");
     await page.getByRole("button", { name: "Add a sub-page" }).click();

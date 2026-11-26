@@ -14,7 +14,12 @@ export function noteTitle(note: Row, empty: string): string {
   return note.title.trim() || firstLine || empty;
 }
 
-/** Choosing several notes in a list: a long press starts, a press then ticks instead of opening. */
+/**
+ * Choosing several notes in a list: a long press starts, a press then ticks instead of opening.
+ * The long press handler stays in place while choosing (a long press then ticks too): the long press
+ * itself starts the choosing, and a row that drops its handler at that moment (it is drawn again with
+ * the finger still down) makes React Native count the release as a press, which would untick it.
+ */
 export interface Pick {
   active: boolean;
   picked: boolean;

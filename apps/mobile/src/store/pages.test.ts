@@ -33,14 +33,54 @@ describe("sub-pages", () => {
     expect(() => store.setParent(a.id, a.id)).toThrow(PageCycleError);
   });
 
-  it("shows a sub-page at the top level again when its parent is deleted", () => {
+  it("trashes a note's sub-pages with it and brings them back with it", () => {
+    const { store } = newTestStore();
+    const a = store.createNote({ title: "a" });
+    const b = store.createNote({ title: "b" });
+    const c = store.createNote({ title: "c" });
+    const other = store.createNote({ title: "other" });
+    store.setParent(b.id, a.id);
+    store.setParent(c.id, b.id);
+    store.deleteNote(a.id);
+    // nothing is left hanging under a note that is gone, and the trash shows one item
+    expect(store.listNotes({ kind: "all" }).map((n) => n.title)).toEqual(["other"]);
+    expect(store.listTrash().map((i) => i.label)).toEqual(["a"]);
+    store.restoreNote(a.id);
+    expect(
+      store
+        .listNotes({ kind: "all" })
+        .map((n) => n.title)
+        .sort(),
+    ).toEqual(["a", "other"]);
+    expect(store.listChildNotes(a.id).map((n) => n.title)).toEqual(["b"]);
+    expect(store.ancestorsOf(c.id).map((n) => n.title)).toEqual(["a", "b"]);
+    expect(store.listTrash()).toEqual([]);
+    void other;
+  });
+
+  it("does not bring back a sub-page that was trashed on its own earlier", () => {
+    let now = 1000;
+    const store = new LocalStore(openNodeDb(), { now: () => now });
+    const a = store.createNote({ title: "a" });
+    const b = store.createNote({ title: "b" });
+    store.setParent(b.id, a.id);
+    store.deleteNote(b.id); // first, on its own
+    now += 60_000; // a minute passes
+    store.deleteNote(a.id);
+    store.restoreNote(a.id);
+    expect(store.listChildNotes(a.id)).toEqual([]);
+    expect(store.listTrash().map((i) => i.label)).toEqual(["b"]);
+  });
+
+  it("deletes a trashed note's sub-pages for good with it", () => {
     const { store } = newTestStore();
     const a = store.createNote({ title: "a" });
     const b = store.createNote({ title: "b" });
     store.setParent(b.id, a.id);
     store.deleteNote(a.id);
-    expect(store.listNotes({ kind: "all" }).map((n) => n.title)).toEqual(["b"]);
-    expect(store.ancestorsOf(b.id)).toEqual([]);
+    store.purgeNote(a.id);
+    expect(store.listTrash()).toEqual([]);
+    expect(store.getNote(b.id)).toBeUndefined();
   });
 
   it("syncs the nesting as an item and ignores a remote loop", () => {

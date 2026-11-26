@@ -282,9 +282,9 @@ await scenario(
     await d.tap({ desc: "Delete" }, 3000).catch(() => undefined); // the confirmation, when there is one
     await sleep(800);
     await d.waitFor({ contains: title }, { gone: true });
-    // a sub-page stays when its parent goes (it is back under it if the parent is restored)
+    // a sub-page goes to the trash with its parent: it is not left at the top level
     await d.tap({ desc: "Notes" });
-    await deleteNote(child);
+    if (await d.see({ contains: child })) throw new Error("the sub-page was left behind");
   },
 );
 

@@ -225,49 +225,91 @@ export function listTags(ctx: StoreContext): { tag: string; count: number }[] {
     .sort((a, b) => compareNames(a.tag, b.tag));
 }
 
+/** Notes trashed together with their parent share its moment, give or take the clocks of two devices. */
+const TOGETHER_MS = 5_000;
+
+/** Every note below this one (to any depth), live or in the trash. */
+function descendants(ctx: StoreContext, id: string): NoteDbRow[] {
+  return ctx.db.all<NoteDbRow>(
+    `WITH RECURSIVE d(id) AS (
+       SELECT note_id FROM note_parents WHERE parent_id = ? AND space = ?
+       UNION
+       SELECT p.note_id FROM note_parents p JOIN d ON p.parent_id = d.id WHERE p.space = ?
+     )
+     SELECT n.* FROM notes n JOIN d ON d.id = n.id WHERE n.space = ?`,
+    id,
+    ctx.space,
+    ctx.space,
+    ctx.space,
+  );
+}
+
+/** What was trashed with a binned note: its sub-pages that went at the same moment. */
+function trashedWith(ctx: StoreContext, root: NoteDbRow): NoteDbRow[] {
+  if (root.deleted_at === null) return [];
+  const at = root.deleted_at;
+  return descendants(ctx, root.id).filter(
+    (n) => n.deleted_at !== null && Math.abs(n.deleted_at - at) <= TOGETHER_MS,
+  );
+}
+
+/**
+ * Moves a note to the trash for 30 days. Its sub-pages go with it (at the same moment, as notes of
+ * their own), so none is left hanging under a note that is gone; restoring the note brings them back.
+ */
 export function deleteNote(ctx: StoreContext, id: string): void {
   ctx.db.tx(() => {
     const n = row(ctx, id);
     if (!n) throw new NoteNotFoundError();
     if (n.deleted_at !== null) return;
     const t = ctx.now();
-    ctx.db.run(
-      `UPDATE notes SET deleted_at = ?, purge_after = ?, deleted_with = NULL, updated_at = ? WHERE id = ?`,
-      t,
-      t + RESTORE_WINDOW_MS,
-      t,
-      id,
-    );
-    recordOutbox(ctx, "note", id, "delete", {});
+    for (const target of [n, ...descendants(ctx, id).filter((c) => c.deleted_at === null)]) {
+      ctx.db.run(
+        `UPDATE notes SET deleted_at = ?, purge_after = ?, deleted_with = NULL, updated_at = ? WHERE id = ?`,
+        t,
+        t + RESTORE_WINDOW_MS,
+        t,
+        target.id,
+      );
+      recordOutbox(ctx, "note", target.id, "delete", {});
+    }
   });
 }
 
-/** Brings a binned note back; to the top level when its folder is gone or binned. */
+/** Brings one binned note back; to the top level when its folder is gone or binned. */
+function restoreOne(ctx: StoreContext, n: NoteDbRow): boolean {
+  let folderId = n.folder_id;
+  let movedToTop = false;
+  if (folderId !== null) {
+    const f = ctx.db.get<{ deleted_at: number | null }>(
+      "SELECT deleted_at FROM folders WHERE id = ?",
+      folderId,
+    );
+    if (!f || f.deleted_at !== null) {
+      folderId = null;
+      movedToTop = true;
+    }
+  }
+  ctx.db.run(
+    `UPDATE notes SET deleted_at = NULL, purge_after = NULL, deleted_with = NULL, folder_id = ?, updated_at = ?
+     WHERE id = ?`,
+    folderId,
+    ctx.now(),
+    n.id,
+  );
+  recordOutbox(ctx, "note", n.id, "restore", movedToTop ? { folderId: null } : {});
+  return movedToTop;
+}
+
+/** Brings a binned note back with the sub-pages that were binned with it. */
 export function restoreNote(ctx: StoreContext, id: string): { note: Note; movedToTop: boolean } {
   return ctx.db.tx(() => {
     const n = row(ctx, id);
     if (!n) throw new NoteNotFoundError();
     if (n.deleted_at === null) return { note: toNote(n), movedToTop: false };
-    let folderId = n.folder_id;
-    let movedToTop = false;
-    if (folderId !== null) {
-      const f = ctx.db.get<{ deleted_at: number | null }>(
-        "SELECT deleted_at FROM folders WHERE id = ?",
-        folderId,
-      );
-      if (!f || f.deleted_at !== null) {
-        folderId = null;
-        movedToTop = true;
-      }
-    }
-    ctx.db.run(
-      `UPDATE notes SET deleted_at = NULL, purge_after = NULL, deleted_with = NULL, folder_id = ?, updated_at = ?
-       WHERE id = ?`,
-      folderId,
-      ctx.now(),
-      id,
-    );
-    recordOutbox(ctx, "note", id, "restore", movedToTop ? { folderId: null } : {});
+    const together = trashedWith(ctx, n);
+    const movedToTop = restoreOne(ctx, n);
+    for (const child of together) restoreOne(ctx, child);
     return { note: toNote(row(ctx, id) as NoteDbRow), movedToTop };
   });
 }
@@ -275,10 +317,13 @@ export function restoreNote(ctx: StoreContext, id: string): { note: Note; movedT
 /** Deletes the note for good (its body and text go with it). */
 export function purgeNote(ctx: StoreContext, id: string): void {
   ctx.db.tx(() => {
-    if (!row(ctx, id)) throw new NoteNotFoundError();
-    ctx.db.run("DELETE FROM search WHERE note_id = ?", id);
-    ctx.db.run("DELETE FROM notes WHERE id = ?", id);
-    recordOutbox(ctx, "note", id, "purge", {});
+    const n = row(ctx, id);
+    if (!n) throw new NoteNotFoundError();
+    for (const target of [n, ...trashedWith(ctx, n)]) {
+      ctx.db.run("DELETE FROM search WHERE note_id = ?", target.id);
+      ctx.db.run("DELETE FROM notes WHERE id = ?", target.id);
+      recordOutbox(ctx, "note", target.id, "purge", {});
+    }
   });
 }
 
