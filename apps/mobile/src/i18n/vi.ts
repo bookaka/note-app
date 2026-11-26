@@ -363,6 +363,11 @@ export const vi = {
   webFocusNow: "Đang làm",
   webFocusSkip: "Bỏ qua",
   webFocusNext: "Tiếp theo: {title}",
+  webTriage: "Xử lý việc quá hạn",
+  webTomorrow: "Ngày mai",
+  webNextWeek: "Thứ Hai tới",
+  webTriageButton: "Xử lý từng việc",
+  webMorning: "Hôm nay có {n} việc",
   webOcr: "Tìm chữ trong ảnh",
   webOcrHint:
     "Đọc chữ trong ảnh của ghi chú ngay trong trình duyệt này, để bạn tìm ảnh theo nội dung. Lần đầu sẽ tải khoảng 20 MB dữ liệu ngôn ngữ.",

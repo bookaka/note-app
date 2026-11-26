@@ -364,6 +364,11 @@ export const en: Record<MessageKey, string> = {
   webFocusNow: "Working on",
   webFocusSkip: "Skip",
   webFocusNext: "Next: {title}",
+  webTriage: "Catch up",
+  webTomorrow: "Tomorrow",
+  webNextWeek: "Next Monday",
+  webTriageButton: "Sort them out",
+  webMorning: "{n} to do today",
   webOcr: "Search text in images",
   webOcrHint:
     "Reads the photos in your notes in this browser, so you can find them by what they say. The first time it downloads about 20 MB of language data.",

@@ -18,6 +18,7 @@ import type { Task } from "../../mobile/src/tasks/model";
 import { parseQuickAdd } from "../../mobile/src/tasks/parse";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
 import { TaskSheet } from "./task-sheet";
+import { TriageSheet } from "./triage";
 import { showToast } from "./toast";
 import { Icon } from "./ui";
 
@@ -167,6 +168,7 @@ export function ChecklistPage() {
   const [list, setList] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [open, setOpen] = useState<Task | "new" | null>(null);
+  const [triage, setTriage] = useState<Task[] | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [mode, setMode] = useState(false);
   const selecting = mode || picked.size > 0;
@@ -483,6 +485,11 @@ export function ChecklistPage() {
               ? relativeDay(lang, g.key.slice(4), today)
               : (labels[g.key] ?? g.key)}
             {g.key === "overdue" && (
+              <button className="link" onClick={() => setTriage(g.tasks)}>
+                {t("webTriageButton")}
+              </button>
+            )}
+            {g.key === "overdue" && (
               <button
                 className="link"
                 onClick={() => {
@@ -515,6 +522,7 @@ export function ChecklistPage() {
           </div>
         </section>
       ))}
+      {triage && <TriageSheet tasks={triage} today={today} onClose={() => setTriage(null)} />}
       {open && <TaskSheet task={open === "new" ? undefined : open} onClose={() => setOpen(null)} />}
     </div>
   );

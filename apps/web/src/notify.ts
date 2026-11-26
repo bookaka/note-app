@@ -5,7 +5,8 @@
  */
 import { useEffect } from "react";
 import { useStore } from "../../mobile/src/store/provider";
-import { toDay } from "../../mobile/src/tasks/dates";
+import { resolveLanguage, translate } from "../../mobile/src/i18n";
+import { isDoneOn, isOnDay, toDay } from "../../mobile/src/tasks/dates";
 import { dueReminders } from "./reminders-due";
 
 const FIRED = "note.fired";
@@ -38,11 +39,33 @@ function remember(keys: Set<string>): void {
   }
 }
 
+const MORNING = "note.morning";
+const MORNING_HOUR = 8;
+
 export function useReminders(): void {
   const store = useStore();
   useEffect(() => {
     const check = () => {
       if (notificationsState() !== "granted") return;
+      // Once a day, from 8:00: how many things there are to do (unless turned off in Settings).
+      const now = new Date();
+      if (
+        now.getHours() >= MORNING_HOUR &&
+        localStorage.getItem(MORNING) !== toDay(now) &&
+        store.getSetting("morningSummary") !== "off"
+      ) {
+        const open = store
+          .listTasks()
+          .filter(
+            (x) => x.parentId === null && isOnDay(x, toDay(now)) && !isDoneOn(x, toDay(now)),
+          ).length;
+        localStorage.setItem(MORNING, toDay(now));
+        if (open > 0)
+          new Notification(
+            translate(resolveLang(store.getSetting("language")), "webMorning", { n: open }),
+            { tag: "morning" },
+          );
+      }
       const fired = firedToday();
       const due = dueReminders(store.listTasks(), new Date(), fired);
       for (const d of due) {
@@ -55,4 +78,8 @@ export function useReminders(): void {
     const id = setInterval(check, 20_000);
     return () => clearInterval(id);
   }, [store]);
+}
+
+function resolveLang(setting: string | null) {
+  return resolveLanguage(setting, [...navigator.languages]);
 }

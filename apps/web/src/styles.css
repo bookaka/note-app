@@ -1543,3 +1543,17 @@ kbd {
   text-align: left;
   margin-top: 8px;
 }
+
+.triage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  background: var(--fill);
+  border-radius: 16px;
+}
+.triage-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
