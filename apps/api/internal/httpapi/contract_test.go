@@ -16,6 +16,7 @@ import (
 var operations = []string{
 	"GET /health", "GET /version", "GET /openapi.yaml",
 	"GET /v1/me/connections", "DELETE /v1/me/connections/{id}",
+	"GET /v1/push", "PUT /v1/push/subscription", "POST /v1/push/unsubscribe",
 	"POST /v1/auth/login", "POST /v1/auth/refresh", "POST /v1/auth/logout", "POST /v1/auth/logout-all", "POST /v1/auth/password", "GET /v1/me",
 	"POST /v1/auth/google/start", "GET /v1/auth/google/callback", "POST /v1/auth/exchange",
 	"POST /v1/auth/google/link/start", "POST /v1/auth/google/link/complete", "DELETE /v1/auth/google",

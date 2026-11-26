@@ -94,3 +94,19 @@ set to the API's address). Serve them over HTTPS from any static host.
   localStorage; signing out removes the account's notes from that browser.
 - Reminders show as browser notifications only while the page is open; a push server would be
   needed for closed pages.
+
+## Web Push reminders (closed web pages)
+
+Without it, a web page reminds only while it is open. To remind also when it is closed:
+
+1. Make a key pair once: `docker compose run --rm -T api admin vapid` prints `VAPID_PUBLIC_KEY`,
+   `VAPID_PRIVATE_KEY` and a `VAPID_SUBJECT` example. Keep the private key secret and the pair the
+   same for good (browsers subscribe to the public key; a new pair means everyone subscribes again).
+2. Set the three variables (`VAPID_SUBJECT` is `mailto:you@yourdomain` or an `https:` address) and
+   restart. Without the keys the routes (`/v1/push*`) are not mounted and the web app says so.
+3. In the web app: Settings, "Reminders when the page is closed", Allow.
+
+The server checks every 30 seconds, reads each task's day and time in the time zone the browser
+told it, and sends a push when a reminder is due (at most once, and only for five minutes after its
+time). A browser the push service says is gone is forgotten. Nothing about the notes is sent: only
+the task's title and its time.

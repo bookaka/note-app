@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/Deln0r/ygo v1.31.0
+	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/aarondl/authboss/v3 v3.5.3
 	github.com/coder/websocket v1.8.15
 	github.com/coreos/go-oidc/v3 v3.21.0

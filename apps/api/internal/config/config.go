@@ -40,6 +40,11 @@ type Config struct {
 	// MCPEnabled turns on the agent endpoint (/mcp) and its sign-in (/oauth/*, /.well-known/*). Off by
 	// default: it lets AI agents act on a person's notes, so the operator chooses to open it.
 	MCPEnabled bool
+	// VAPIDPublicKey and VAPIDPrivateKey (URL-safe base64) turn on Web Push reminders for closed web
+	// pages; VAPIDSubject (mailto: or https:) says who sends them. Generate keys with `api admin vapid`.
+	VAPIDPublicKey  string
+	VAPIDPrivateKey string
+	VAPIDSubject    string
 }
 
 // GoogleCallbackURL is the redirect URL registered with Google.
@@ -117,6 +122,14 @@ func Load(getenv func(string) string) (Config, error) {
 		} else {
 			cfg.MinAppVersion = v
 		}
+	}
+	cfg.VAPIDPublicKey = getenv("VAPID_PUBLIC_KEY")
+	cfg.VAPIDPrivateKey = getenv("VAPID_PRIVATE_KEY")
+	cfg.VAPIDSubject = getenv("VAPID_SUBJECT")
+	if (cfg.VAPIDPublicKey == "") != (cfg.VAPIDPrivateKey == "") {
+		bad("VAPID_PRIVATE_KEY", "set both VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY, or neither")
+	} else if cfg.VAPIDPublicKey != "" && !strings.HasPrefix(cfg.VAPIDSubject, "mailto:") && !strings.HasPrefix(cfg.VAPIDSubject, "https://") {
+		bad("VAPID_SUBJECT", "must be a mailto: or https: address that says who sends the pushes")
 	}
 	cfg.CORSAllowedOrigins = splitList(getenv("CORS_ALLOWED_ORIGINS"))
 	cfg.OAuthAllowedRedirects = splitList(getenv("OAUTH_ALLOWED_REDIRECTS"))

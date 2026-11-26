@@ -33,6 +33,10 @@ x-api: &api
     MCP_ENABLED: ${MCP_ENABLED:-}
     PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
     JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-}
+    # Web Push reminders for closed web pages: off without the keys (`api admin vapid` makes them).
+    VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+    VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+    VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     # The audit lines also go to a file on their own volume, outside the database, so a restore
     # drill can replay what happened after a backup (pnpm db:restore-drill).
     AUDIT_LOG_PATH: /var/log/note/audit.log

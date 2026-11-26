@@ -5,6 +5,7 @@ import { ConnectionsClient, SCOPE_KEYS, type Connection } from "../../mobile/src
 import { defaultRemind } from "../../mobile/src/tasks/edit";
 import { askNotifications, notificationsState } from "./notify";
 import { buildBackup, importFiles } from "./backup";
+import { disablePush, enablePush, pushState, type PushState } from "./push-web";
 import { ocrEnabled, setOcrEnabled } from "./ocr-web";
 import { showToast } from "./toast";
 import { useSession } from "./sync";
@@ -31,6 +32,10 @@ export function SettingsPage() {
   const [notif, setNotif] = useState(notificationsState());
   const [ocr, setOcr] = useState(ocrEnabled());
   const [progress, setProgress] = useState<string | null>(null);
+  const [push, setPush] = useState<PushState>("off");
+  useEffect(() => {
+    void pushState().then(setPush);
+  }, []);
   const when = (iso: string) => new Date(iso).toLocaleString();
   return (
     <div className="page">
@@ -109,6 +114,32 @@ export function SettingsPage() {
             onClick={() => void askNotifications().then(() => setNotif(notificationsState()))}
           >
             {t("webAllow")}
+          </button>
+        )}
+      </div>
+
+      <div className="label">{t("webPush")}</div>
+      <div className="card row">
+        <span className="grow">
+          <span className="meta soft" style={{ whiteSpace: "normal" }}>
+            {push === "unavailable"
+              ? t("webPushUnavailable")
+              : push === "unsupported"
+                ? t("webUnsupported")
+                : push === "denied"
+                  ? t("webBlocked")
+                  : t("webPushHint")}
+          </span>
+        </span>
+        {(push === "off" || push === "on") && (
+          <button
+            className={push === "on" ? "btn ghost" : "btn"}
+            onClick={() => {
+              const run = push === "on" ? disablePush(api) : enablePush(api);
+              run.then(setPush).catch(() => showToast(t("somethingWentWrong")));
+            }}
+          >
+            {push === "on" ? t("webOn") : t("webAllow")}
           </button>
         )}
       </div>

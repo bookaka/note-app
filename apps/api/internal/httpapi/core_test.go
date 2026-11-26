@@ -141,6 +141,7 @@ func newEnv(t *testing.T, mutate func(*Deps)) testEnv {
 	deps.Comments = comments.New(nil, permission.New())
 	deps.UserItems = useritems.New(nil)
 	deps.Agents = noGrants{}
+	deps.Push = &fakePush{}
 	if mutate != nil {
 		mutate(&deps)
 	}

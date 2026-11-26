@@ -47,3 +47,30 @@ self.addEventListener("fetch", (event) => {
       .catch(() => caches.match(req).then((hit) => hit ?? caches.match("./"))),
   );
 });
+
+// Web Push: a task's reminder arrives from the server also when no page is open.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    // not JSON: a plain notification
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Notes", {
+      body: data.body || "",
+      tag: data.tag || "reminder",
+      icon: "icon.svg",
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) if ("focus" in c) return c.focus();
+      return self.clients.openWindow("./");
+    }),
+  );
+});

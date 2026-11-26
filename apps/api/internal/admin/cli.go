@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/SherClockHolmes/webpush-go"
 	"io"
 	"os"
 	"strconv"
@@ -19,7 +20,7 @@ import (
 	"note/api/internal/teams"
 )
 
-const usage = "usage: api admin <bootstrap|reset-password|account-limit|remove-user|replay-audit|migrate> ..."
+const usage = "usage: api admin <bootstrap|reset-password|account-limit|remove-user|replay-audit|migrate|vapid> ..."
 
 // BootstrapArgs are the parsed flags of "api admin bootstrap".
 type BootstrapArgs struct{ Email string }
@@ -109,6 +110,14 @@ func Run(ctx context.Context, e *Env, args []string, stdin io.Reader, stdout, st
 		return 2
 	}
 	switch args[0] {
+	case "vapid":
+		// A new key pair for Web Push (the person who runs the server keeps the private one secret).
+		private, public, err := webpush.GenerateVAPIDKeys()
+		if err != nil {
+			return fail(err)
+		}
+		fmt.Fprintf(stdout, "VAPID_PUBLIC_KEY=%s\nVAPID_PRIVATE_KEY=%s\nVAPID_SUBJECT=mailto:you@example.com\n", public, private)
+		return 0
 	case "bootstrap":
 		a, err := ParseBootstrapArgs(args[1:])
 		if err != nil {

@@ -2302,6 +2302,126 @@ paths:
           $ref: "#/components/responses/UpgradeRequired"
         "500":
           $ref: "#/components/responses/Internal"
+  /v1/push:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: pushInfo
+      summary: The public key a browser subscribes to Web Push with
+      description: |
+        Only present when the server has Web Push turned on (VAPID keys set); without it these three
+        routes answer 404.
+      tags:
+        - push
+      responses:
+        "200":
+          description: The key
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - public_key
+                properties:
+                  public_key:
+                    type: string
+                    description: VAPID public key, URL-safe base64
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/push/subscription:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    put:
+      operationId: pushSubscribe
+      summary: Allow this browser to be sent task reminders when its page is closed
+      description: |
+        The reminders are read in `time_zone` (an IANA name such as `Asia/Ho_Chi_Minh`), because a
+        task's day and time are not tied to a zone. Sending the same `endpoint` again replaces it.
+      tags:
+        - push
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - endpoint
+                - keys
+              properties:
+                endpoint:
+                  type: string
+                  description: The push service's address for this browser (https)
+                keys:
+                  type: object
+                  required:
+                    - p256dh
+                    - auth
+                  properties:
+                    p256dh:
+                      type: string
+                    auth:
+                      type: string
+                  additionalProperties: false
+                time_zone:
+                  type: string
+              additionalProperties: false
+      responses:
+        "204":
+          description: Saved
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/push/unsubscribe:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: pushUnsubscribe
+      summary: Stop sending reminders to a browser
+      description: Removing an address that is not subscribed is not an error.
+      tags:
+        - push
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - endpoint
+              properties:
+                endpoint:
+                  type: string
+              additionalProperties: false
+      responses:
+        "204":
+          description: Removed
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
   /v1/me/connections:
     parameters:
       - $ref: "#/components/parameters/ClientVersion"

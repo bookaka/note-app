@@ -363,6 +363,10 @@ export const vi = {
   webFocusNow: "Đang làm",
   webFocusSkip: "Bỏ qua",
   webFocusNext: "Tiếp theo: {title}",
+  webPush: "Nhắc việc khi đã đóng trang",
+  webPushHint:
+    "Trình duyệt vẫn nhận thông báo khi trang này không mở. Cần máy chủ đã bật Web Push.",
+  webPushUnavailable: "Máy chủ này chưa gửi nhắc việc cho trang đã đóng.",
   webBackup: "Sao lưu và nhập dữ liệu",
   webExportAll: "Tải về tất cả (zip)",
   webImportFiles: "Nhập tệp Markdown hoặc zip",

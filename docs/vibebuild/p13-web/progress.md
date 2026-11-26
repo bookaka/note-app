@@ -76,13 +76,14 @@ not run against the live server from the browser. Not committed.
   language data the first time; the images never leave the browser. Checked: a picture of
   "INVOICE 48213" added to a note was found by searching "invoice".
 
-## Not done
-- A background push for reminders when the page is closed: it needs a push service on the server
-  (VAPID keys, saved subscriptions, a scheduler that knows each person's time zone), which is a
-  phase of its own.
+- Web Push reminders for closed pages: the server (package `internal/push`, migration 0024,
+  routes `/v1/push*`, VAPID keys from `api admin vapid`) checks every 30 s, reads each task in the
+  browser's time zone and pushes the reminder once; the service worker shows it. Checked end to end
+  with a real browser: the browser subscribed (a Windows push address), a task due now was claimed
+  and the push service accepted it (no failure logged). Unit tests, a PostgreSQL test and route
+  tests cover the rest.
 
-## How to run
-```
-node scripts/build-web.mjs        # WEB_API_URL=https://api.example.com WEB_DEV=1 for a readable build
-node scripts/serve-web.mjs 5173   # then open http://localhost:5173
-```
+## Not done
+- The notification itself was not seen on screen (the browser ran without a window); the push was
+  accepted by the push service.
+- Google sign-in with a real Google client, live cursors with a second person.

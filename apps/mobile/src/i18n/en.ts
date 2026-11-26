@@ -364,6 +364,10 @@ export const en: Record<MessageKey, string> = {
   webFocusNow: "Working on",
   webFocusSkip: "Skip",
   webFocusNext: "Next: {title}",
+  webPush: "Reminders when the page is closed",
+  webPushHint:
+    "Your browser gets a notification even when this page is not open. Needs a server with Web Push turned on.",
+  webPushUnavailable: "This server does not send reminders to closed pages.",
   webBackup: "Back up and import",
   webExportAll: "Download everything (zip)",
   webImportFiles: "Import Markdown files or a zip",

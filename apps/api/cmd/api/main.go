@@ -38,6 +38,7 @@ import (
 	"note/api/internal/notices"
 	"note/api/internal/oauth"
 	"note/api/internal/permission"
+	"note/api/internal/push"
 	"note/api/internal/serve"
 	"note/api/internal/shares"
 	"note/api/internal/teams"
@@ -194,6 +195,15 @@ func run(cfg config.Config, log *slog.Logger) error {
 		go oauthCleanupLoop(ctx, oauth.NewPGStore(pool), log)
 	}
 	userItems := useritems.New(pool)
+	// Web Push reminders for closed web pages: only with VAPID keys.
+	var pushSvc httpapi.PushService
+	if cfg.VAPIDPublicKey != "" {
+		svc := push.New(push.NewPGStore(pool), push.VAPID{
+			Subject: cfg.VAPIDSubject, PublicKey: cfg.VAPIDPublicKey, PrivateKey: cfg.VAPIDPrivateKey,
+		}, cfg.VAPIDPublicKey, log)
+		pushSvc = svc
+		go svc.Run(ctx, 30*time.Second)
+	}
 	apiHandler := httpapi.NewHandler(httpapi.Deps{
 		DB: pool, Tokens: tokens, Sessions: alive, Logger: log, ServerVersion: version,
 		MinAppVersion: cfg.MinAppVersion, CORSAllowedOrigins: cfg.CORSAllowedOrigins,
@@ -217,6 +227,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 		Comments:    comments.New(pool, authz),
 		UserItems:   userItems,
 		Agents:      agentGrants,
+		Push:        pushSvc,
 	})
 	handler := apiHandler
 	if cfg.MCPEnabled {
