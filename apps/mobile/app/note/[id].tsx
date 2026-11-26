@@ -20,7 +20,8 @@ import { EditorBridge } from "../../src/editor-bridge";
 import { EDITOR_HTML } from "../../src/editor-html.generated";
 import { errorKey } from "../../src/errors";
 import { useStore, useStoreQuery, useT } from "../../src/store/provider";
-import { useSession } from "../../src/sync/provider";
+import { saveStateKey } from "../../src/sync/banner";
+import { useSession, useSyncStatus } from "../../src/sync/provider";
 import type { PresentUser } from "../../src/sync/live";
 import { SharesClient } from "../../src/sync/shares";
 import {
@@ -37,6 +38,7 @@ import { readAloud } from "../../src/voice/expo-voice";
 import { useVoice } from "../../src/voice/use-voice";
 import { useAi } from "../../src/sync/use-ai";
 import { onRestore } from "../../src/versions";
+import { useToast } from "../../src/ui/toast";
 import { LockGate } from "../../src/components/lock-gate";
 import { CursorBoard } from "../../src/cursors";
 import { onWidgetEdit } from "../../src/widget-actions";
@@ -76,6 +78,7 @@ function NoteEditorScreen() {
   } = useLocalSearchParams<{ id: string; new?: string; read?: string }>();
   const store = useStore();
   const { t, lang } = useT();
+  const showToast = useToast();
   const navigation = useNavigation();
   // P7: dictation into the editor, and reading the note aloud.
   const voice = useVoice();
@@ -116,6 +119,7 @@ function NoteEditorScreen() {
     attachments,
     syncNow,
   } = useSession();
+  const saveKey = saveStateKey(useSyncStatus());
   const host = useMemo(
     () =>
       new DocHost({
@@ -247,7 +251,17 @@ function NoteEditorScreen() {
   );
 
   // P10: a version picked in the history screen replaces the text here, as one local edit.
-  useEffect(() => onRestore(id, (state) => host.restore(state)), [id, host]);
+  useEffect(
+    () =>
+      onRestore(id, (state) => {
+        const before = host.restore(state);
+        showToast({
+          message: t("versionRestored"),
+          ...(before ? { actionLabel: t("undo"), onAction: () => host.restore(before) } : {}),
+        });
+      }),
+    [id, host],
+  );
 
   // P6: the editor asks for the images it shows and for files to open (att:<id>).
   useEffect(
@@ -750,6 +764,11 @@ function NoteEditorScreen() {
           {voice.heard || t("listening")}
         </Text>
       )}
+      {saveKey !== null && (
+        <Text style={[styles.saveState, { color: p.textMuted }]} accessibilityLiveRegion="polite">
+          {t(saveKey)}
+        </Text>
+      )}
       {others(present, session.userId).length > 0 && (
         <Text style={styles.presence} numberOfLines={1} accessibilityLiveRegion="polite">
           {t("alsoHere", { names: others(present, session.userId).join(", ") })}
@@ -868,6 +887,7 @@ const styles = StyleSheet.create({
     maxWidth: 220,
   },
   tags: { paddingHorizontal: 22, paddingBottom: 8, opacity: 0.75 },
+  saveState: { paddingHorizontal: 22, paddingBottom: 2, fontSize: 12 },
   presence: { paddingHorizontal: 22, paddingBottom: 4, color: "#2e7d32", fontSize: 13 },
   editor: { flex: 1 },
   more: { fontSize: 22, paddingHorizontal: 8 },

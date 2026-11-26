@@ -17,9 +17,10 @@ import { FocusPage } from "./focus";
 import { Palette } from "./palette";
 import { takeGoogleReturn } from "./google-web";
 import { showToast } from "./toast";
+import { bannerOf, PENDING_SHOWN_AFTER_MS } from "../../mobile/src/sync/banner";
 import { statusKey } from "../../mobile/src/sync/status-text";
 import { Toasts } from "./toast";
-import { Icon } from "./ui";
+import { Icon, go } from "./ui";
 
 declare const __PREVIEW__: boolean;
 
@@ -143,8 +144,18 @@ function Shell({ route }: { route: string[] }) {
   useReminders();
   const store = useStore();
   useEffect(() => watchOcr(store), [store]);
-  const { email } = useSession();
+  const { email, syncNow } = useSession();
   const status = useSyncStatus();
+  const [pendingLong, setPendingLong] = useState(false);
+  useEffect(() => {
+    if (status.waiting === 0) {
+      setPendingLong(false);
+      return;
+    }
+    const id = setTimeout(() => setPendingLong(true), PENDING_SHOWN_AFTER_MS);
+    return () => clearTimeout(id);
+  }, [status.waiting > 0]);
+  const banner = bannerOf(status, pendingLong && status.waiting > 0);
   const page = route[0] ?? "";
   const active =
     page === "note" || page === "tag"
@@ -195,9 +206,19 @@ function Shell({ route }: { route: string[] }) {
         </a>
       </nav>
       <main className="main" key="main">
-        {status.kind === "offline" && (
-          <div className="offline-bar" role="status">
-            {t("syncOffline")}
+        {banner && (
+          <div className={`sync-bar ${banner.tone}`} role="status" aria-live="polite">
+            <span>{t(banner.key, { count: banner.count })}</span>
+            <button
+              className="btn small ghost"
+              onClick={() => {
+                if (banner.action === "retry") void syncNow();
+                else if (banner.action === "sign-in") go("/login");
+                else location.reload();
+              }}
+            >
+              {t(banner.actionKey)}
+            </button>
           </div>
         )}
         {page === "" && <ChecklistPage />}

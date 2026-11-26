@@ -93,13 +93,17 @@ export class DocHost {
 
   /**
    * Restores a saved version (P10): the text is replaced as one local edit, so the web view shows it
-   * and it is stored and synced like typing.
+   * and it is stored and synced like typing. Returns the state from before, to undo with.
    */
-  restore(versionState: Uint8Array): void {
+  restore(versionState: Uint8Array): Uint8Array | null {
     try {
+      // what the note was a moment ago, so that the restore can be undone
+      const before = Y.encodeStateAsUpdate(this.doc);
       replaceWithVersion(this.doc, versionState, ORIGIN_RESTORE);
+      return before;
     } catch (error) {
       console.warn(`doc-host: could not restore a version: ${errorName(error)}`);
+      return null;
     }
   }
 

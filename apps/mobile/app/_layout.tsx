@@ -1,8 +1,9 @@
 import { Stack } from "expo-router";
 import { useEffect } from "react";
-import { Appearance } from "react-native";
+import { Appearance, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SyncBanner } from "../src/components/sync-banner";
 import { DeviceExtras } from "../src/device-extras";
 import { useT } from "../src/store/provider";
 import { StoreProvider } from "../src/store/provider";
@@ -59,6 +60,17 @@ function Screens() {
   );
 }
 
+/** The screens, with the sync banner above them (it pushes them down while it is shown). */
+function Shell() {
+  const p = usePalette();
+  return (
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
+      <SyncBanner />
+      <Screens />
+    </View>
+  );
+}
+
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -68,7 +80,7 @@ export default function RootLayout() {
             <ThemeProvider>
               <ToastProvider>
                 <DeviceExtras />
-                <Screens />
+                <Shell />
               </ToastProvider>
             </ThemeProvider>
           </SyncProvider>

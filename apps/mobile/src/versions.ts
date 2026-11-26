@@ -37,6 +37,69 @@ export function versionText(state: Uint8Array): string {
   return plainText(doc);
 }
 
+/** The plain text of a body kept as a list of updates (what the store holds for an open note). */
+export function bodyText(updates: Uint8Array[]): string {
+  const doc = new Y.Doc();
+  for (const u of updates) Y.applyUpdate(doc, u);
+  return plainText(doc);
+}
+
+export interface DiffLine {
+  /** "del": in the current text but not in the version; "add": in the version only. */
+  kind: "same" | "add" | "del";
+  text: string;
+}
+
+/** Past this many lines on a side the comparison is not tried (a long note is shown as a whole). */
+const DIFF_MAX_LINES = 1500;
+
+/**
+ * What restoring a version would change, line by line: the lines only the current text has ("del"),
+ * the lines only the version has ("add"), and the lines both have ("same"), in reading order.
+ */
+export function diffLines(current: string, version: string): DiffLine[] {
+  const a = current === "" ? [] : current.split("\n");
+  const b = version === "" ? [] : version.split("\n");
+  if (a.length > DIFF_MAX_LINES || b.length > DIFF_MAX_LINES) {
+    return [
+      ...a.map((text): DiffLine => ({ kind: "del", text })),
+      ...b.map((text): DiffLine => ({ kind: "add", text })),
+    ];
+  }
+  // longest common subsequence of lines
+  const n = a.length;
+  const m = b.length;
+  const lcs: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i]![j] =
+        a[i] === b[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
+    }
+  }
+  const out: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) {
+      out.push({ kind: "same", text: a[i]! });
+      i++;
+      j++;
+    } else if (lcs[i + 1]![j]! >= lcs[i]![j + 1]!) {
+      out.push({ kind: "del", text: a[i++]! });
+    } else {
+      out.push({ kind: "add", text: b[j++]! });
+    }
+  }
+  while (i < n) out.push({ kind: "del", text: a[i++]! });
+  while (j < m) out.push({ kind: "add", text: b[j++]! });
+  return out;
+}
+
+/** True when the version differs from the current text. */
+export function hasChanges(lines: DiffLine[]): boolean {
+  return lines.some((l) => l.kind !== "same");
+}
+
 /**
  * Replaces doc's text with the version's, in one transaction with the given origin. Every element
  * is copied (never moved between documents), so the version's document is left as it was.

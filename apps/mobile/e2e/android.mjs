@@ -252,6 +252,23 @@ await scenario("search: finds a note by its title", async () => {
   await recover();
 });
 
+await scenario(
+  "offline: the banner shows without a connection and goes when it returns",
+  async () => {
+    d.run(["shell", "cmd", "connectivity", "airplane-mode", "enable"]);
+    try {
+      await d.waitFor({ starts: "Offline" }, { ms: 60_000 });
+      await d.see({ desc: "Retry" }); // the banner offers a retry
+    } finally {
+      d.run(["shell", "cmd", "connectivity", "airplane-mode", "disable"]);
+    }
+    await sleep(5000);
+    if (await d.see({ starts: "Offline" }))
+      await d.tap({ contains: "Retry" }).catch(() => undefined);
+    await d.waitFor({ starts: "Offline" }, { gone: true, ms: 90_000 });
+  },
+);
+
 await scenario("settings: the appearance changes at once and is put back", async () => {
   await d.tap({ desc: "Checklist" });
   await d.tap({ desc: "Account" });

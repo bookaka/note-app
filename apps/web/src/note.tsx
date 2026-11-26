@@ -10,6 +10,7 @@ import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { MAX_MARKDOWN_CHARS } from "@note/shared";
 import { CursorBoard } from "../../mobile/src/cursors";
 import type { PresentUser } from "../../mobile/src/sync/live";
+import { saveStateKey } from "../../mobile/src/sync/banner";
 import { transcriptToMessage } from "../../mobile/src/dictation";
 import { plainText } from "../../mobile/src/note-text";
 import { stateOf } from "../../mobile/src/templates";
@@ -20,7 +21,7 @@ import { FileTooLargeError, imageDataUri, keepFile, keepImage, openFile } from "
 import { AiPanel, CommentsPanel, HistoryPanel, SharePanel } from "./panels";
 import { canDictate, canRead, dictate, readAloud } from "./speech";
 import { FrameBridge } from "./frame-bridge";
-import { useSession } from "./sync";
+import { useSession, useSyncStatus } from "./sync";
 import { StylePicker } from "./style-picker";
 import { download, Icon, NameSheet, Sheet, go } from "./ui";
 import { showToast } from "./toast";
@@ -37,6 +38,7 @@ export function NotePage({ id }: { id: string }) {
   const store = useStore();
   const { state, followNote, sendBodies, sendCursor, attachments, syncNow, session } = useSession();
   const [present, setPresent] = useState<PresentUser[]>([]);
+  const saveKey = saveStateKey(useSyncStatus());
   const note = useStoreQuery((s) => s.getNote(id));
   const prefs = useStoreQuery((s) => s.notePrefs(id));
   const trail = useStoreQuery((s) => s.ancestorsOf(id));
@@ -345,6 +347,11 @@ export function NotePage({ id }: { id: string }) {
           <Icon name="more" />
         </button>
       </div>
+      {saveKey !== null && (
+        <div className="sub save-state" role="status" aria-live="polite">
+          {t(saveKey)}
+        </div>
+      )}
       {present.filter((u) => u.userId !== session.userId).length > 0 && (
         <div className="sub" role="status" aria-live="polite">
           {t("alsoHere", {
@@ -518,7 +525,14 @@ export function NotePage({ id }: { id: string }) {
       {panel === "history" && (
         <HistoryPanel
           noteId={id}
-          onRestore={(st) => host.restore(st)}
+          currentText={plainText(host.doc)}
+          onRestore={(st) => {
+            const before = host.restore(st);
+            showToast(
+              t("versionRestored"),
+              before ? { label: t("undo"), run: () => host.restore(before) } : undefined,
+            );
+          }}
           onClose={() => setPanel(null)}
         />
       )}

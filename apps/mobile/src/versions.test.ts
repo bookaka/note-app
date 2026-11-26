@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { DOC_FRAGMENT_NAME } from "@note/shared";
 import { plainText } from "./note-text";
-import { onRestore, replaceWithVersion, requestRestore, versionText } from "./versions";
+import {
+  bodyText,
+  diffLines,
+  hasChanges,
+  onRestore,
+  replaceWithVersion,
+  requestRestore,
+  versionText,
+} from "./versions";
 
 function docWith(...paragraphs: string[]): Y.Doc {
   const doc = new Y.Doc();
@@ -64,5 +72,42 @@ describe("version restore", () => {
     stop();
     expect(requestRestore("n1", new Uint8Array([1]))).toBe(false);
     expect(got).toEqual([2]);
+  });
+});
+
+describe("comparing a version with the note now", () => {
+  it("marks the lines only the note has, only the version has, and both", () => {
+    const d = diffLines("Title\nkept\nnew line\nend", "Title\nkept\nold line\nend");
+    expect(d).toEqual([
+      { kind: "same", text: "Title" },
+      { kind: "same", text: "kept" },
+      { kind: "del", text: "new line" },
+      { kind: "add", text: "old line" },
+      { kind: "same", text: "end" },
+    ]);
+    expect(hasChanges(d)).toBe(true);
+  });
+
+  it("handles empty sides and identical text", () => {
+    expect(diffLines("", "a")).toEqual([{ kind: "add", text: "a" }]);
+    expect(diffLines("a", "")).toEqual([{ kind: "del", text: "a" }]);
+    expect(hasChanges(diffLines("a\nb", "a\nb"))).toBe(false);
+    expect(diffLines("", "")).toEqual([]);
+  });
+
+  it("reads the text of a stored body", () => {
+    const doc = docWith("one", "two");
+    expect(bodyText([Y.encodeStateAsUpdate(doc)])).toBe(plainText(doc));
+  });
+
+  it("a restore can be undone with the state from before it", () => {
+    const current = docWith("now");
+    const version = Y.encodeStateAsUpdate(docWith("then"));
+    const before = Y.encodeStateAsUpdate(current);
+    replaceWithVersion(current, version, "restore");
+    expect(plainText(current)).toContain("then");
+    replaceWithVersion(current, before, "restore");
+    expect(plainText(current)).toContain("now");
+    expect(plainText(current)).not.toContain("then");
   });
 });

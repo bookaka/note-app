@@ -229,7 +229,16 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
       )}
       {notes.length === 0 && folders.length === 0 && (
         <div className="empty">
-          <div>{t("noNotes")}</div>
+          <span className="empty-icon">
+            <Icon name="note" size={28} />
+          </span>
+          <b>{t("notesEmptyTitle")}</b>
+          <div>{t("notesEmptyText")}</div>
+          <div className="suggest">
+            <button className="btn" onClick={newNote}>
+              {t("writeFirstNote")}
+            </button>
+          </div>
         </div>
       )}
 

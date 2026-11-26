@@ -17,6 +17,9 @@ import { completeTask } from "../../mobile/src/tasks/link";
 import type { Task } from "../../mobile/src/tasks/model";
 import { parseQuickAdd } from "../../mobile/src/tasks/parse";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
+import { GettingStarted } from "./getting-started";
+import { go } from "./ui";
+import { useSession } from "./sync";
 import { TaskSheet } from "./task-sheet";
 import { TriageSheet } from "./triage";
 import { showToast } from "./toast";
@@ -164,6 +167,7 @@ export function ChecklistPage() {
   const { t, lang } = useT();
   const store = useStore();
   const { tasks: all, today, nowMin } = useTasks();
+  const { email } = useSession();
   const [filter, setFilter] = useState<Filter>("today");
   const [list, setList] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -441,6 +445,16 @@ export function ChecklistPage() {
           </button>
         </div>
       )}
+
+      <GettingStarted
+        tasks={all}
+        signedIn={email !== null}
+        onAddTask={() => document.querySelector<HTMLInputElement>("form.add input")?.focus()}
+        onNewNote={() => {
+          const n = store.createNote({});
+          go(`#/note/${n.id}`);
+        }}
+      />
 
       {groups.length === 0 && (
         <div className="empty">

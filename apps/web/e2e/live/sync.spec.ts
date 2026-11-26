@@ -174,6 +174,48 @@ test.describe("Two devices of one person", () => {
   });
 });
 
+test.describe("Without a connection", () => {
+  test("changes made offline are kept, shown as waiting, reopened offline, and sent when the connection returns", async ({
+    browser,
+  }) => {
+    const a = await device(browser);
+    const b = await device(browser);
+    // let the service worker keep the app's files before the connection goes
+    await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    await a.reload();
+    await a.context().setOffline(true);
+
+    await a.locator("form.add input").fill("Made while offline");
+    await a.locator("form.add button").click();
+    await expect(a.locator('button.tick[aria-label="Made while offline"]')).toBeVisible();
+    // the banner says so, with how many changes wait, and offers a retry
+    const bar = a.locator(".sync-bar");
+    await expect(bar).toContainText("Offline", { timeout: 30_000 });
+    await expect(bar).toContainText(/changes are kept and sent later|to send when back online/);
+    await expect(bar.getByRole("button", { name: "Retry" })).toBeVisible();
+
+    // the data is on this device: it is still there after the page is opened again, offline
+    await a.waitForTimeout(2500); // the browser's copy of the database is saved shortly after a change
+    await a.reload();
+    await expect(a.locator('button.tick[aria-label="Made while offline"]')).toBeVisible();
+
+    // the connection returns: the banner goes and the other device gets the task
+    await a.context().setOffline(false);
+    await expect(a.locator(".sync-bar")).toHaveCount(0, { timeout: 60_000 });
+    await expect
+      .poll(
+        async () => {
+          await b.reload();
+          return b.locator('button.tick[aria-label="Made while offline"]').count();
+        },
+        { timeout: 60_000, intervals: [2000] },
+      )
+      .toBeGreaterThan(0);
+    await a.context().close();
+    await b.context().close();
+  });
+});
+
 test.describe("Teams and comments", () => {
   test("a team is created, an invitation made, and the team deleted", async ({ page }) => {
     await signIn(page);

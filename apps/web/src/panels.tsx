@@ -16,7 +16,13 @@ import {
 } from "../../mobile/src/sync/comments";
 import { SharesClient, type Share } from "../../mobile/src/sync/shares";
 import { TeamsClient, type Team, type TeamDetail } from "../../mobile/src/sync/teams";
-import { VersionsClient, versionText, type NoteVersion } from "../../mobile/src/versions";
+import {
+  diffLines,
+  hasChanges,
+  VersionsClient,
+  versionText,
+  type NoteVersion,
+} from "../../mobile/src/versions";
 import { useSession } from "./sync";
 import { Icon, Sheet } from "./ui";
 import { ask } from "./confirm";
@@ -250,10 +256,12 @@ export function CommentsPanel({ noteId, onClose }: { noteId: string; onClose: ()
 // ---- version history --------------------------------------------------------------------------
 export function HistoryPanel({
   noteId,
+  currentText,
   onRestore,
   onClose,
 }: {
   noteId: string;
+  currentText: string;
   onRestore: (state: Uint8Array) => void;
   onClose: () => void;
 }) {
@@ -289,7 +297,7 @@ export function HistoryPanel({
         {open ? (
           <>
             <div className="meta">{when(open.v.ended_at)}</div>
-            <pre className="version-text">{open.text || "—"}</pre>
+            <VersionDiff current={currentText} version={open.text} />
             <div className="actions">
               <button className="btn ghost" onClick={() => setOpen(null)}>
                 {t("cancel")}
@@ -329,6 +337,49 @@ export function HistoryPanel({
         )}
       </div>
     </Sheet>
+  );
+}
+
+/** What restoring a version would change: green comes back, red goes; or the version's whole text. */
+function VersionDiff({ current, version }: { current: string; version: string }) {
+  const { t } = useT();
+  const [full, setFull] = useState(false);
+  const lines = useMemo(() => diffLines(current, version), [current, version]);
+  const changed = hasChanges(lines);
+  if (!changed) {
+    return (
+      <>
+        <div className="sub">{t("versionNoChanges")}</div>
+        <pre className="version-text">{version || "—"}</pre>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="seg" role="group">
+        <button className={full ? "" : "on"} aria-pressed={!full} onClick={() => setFull(false)}>
+          {t("versionChanges")}
+        </button>
+        <button className={full ? "on" : ""} aria-pressed={full} onClick={() => setFull(true)}>
+          {t("versionFullText")}
+        </button>
+      </div>
+      {full ? (
+        <pre className="version-text">{version || "—"}</pre>
+      ) : (
+        <>
+          <div className="sub">{t("versionDiffHint")}</div>
+          <div className="version-diff">
+            {lines.map((l, i) => (
+              <div key={i} className={`diff-${l.kind}`}>
+                <span aria-hidden>{l.kind === "add" ? "+" : l.kind === "del" ? "−" : " "}</span>
+                {l.text || " "}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </>
   );
 }
 

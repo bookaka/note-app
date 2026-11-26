@@ -168,7 +168,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       else value.loop.start();
     };
     document.addEventListener("visibilitychange", onVisible);
+    // The connection is back: try at once instead of waiting out the retry delay.
+    const onOnline = () => void value.loop.runNow();
+    window.addEventListener("online", onOnline);
     return () => {
+      window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisible);
       value.loop.stop();
     };

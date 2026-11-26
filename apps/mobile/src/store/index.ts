@@ -52,7 +52,8 @@ export type SettingKey =
   | "theme"
   | "defaultRemind"
   | "morningSummary"
-  | "lastNotifAction";
+  | "lastNotifAction"
+  | "gettingStarted";
 export { InvalidTaskError } from "./tasks";
 export type { Task, TaskInput } from "../tasks/model";
 export type ThemeSetting = "system" | "light" | "dark";

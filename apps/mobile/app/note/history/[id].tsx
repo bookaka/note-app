@@ -19,10 +19,13 @@ import { Text } from "../../../src/ui/text";
 import { LockGate } from "../../../src/components/lock-gate";
 import { errorKey } from "../../../src/errors";
 import type { MessageKey } from "../../../src/i18n";
-import { useT } from "../../../src/store/provider";
+import { useStore, useT } from "../../../src/store/provider";
 import { parseServerTime } from "../../../src/sync/api";
 import { useSession } from "../../../src/sync/provider";
 import {
+  bodyText,
+  diffLines,
+  hasChanges,
   requestRestore,
   VersionsClient,
   versionText,
@@ -43,6 +46,7 @@ function History() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, date, lang } = useT();
   const { api } = useSession();
+  const store = useStore();
   const client = useMemo(() => new VersionsClient(api), [api]);
   const [items, setItems] = useState<NoteVersion[] | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
@@ -52,6 +56,9 @@ function History() {
     text: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [full, setFull] = useState(false);
+  // the note as it is now, to show what a version would change
+  const current = useMemo(() => bodyText(store.loadBody(id)), [store, id]);
 
   useEffect(() => {
     client.list(id).then(setItems, (e: unknown) => setError(errorKey(e)));
@@ -95,9 +102,12 @@ function History() {
     return (
       <View style={styles.screen}>
         <Stack.Screen options={{ title: time(open.version.ended_at) }} />
-        <ScrollView style={styles.preview} contentContainerStyle={styles.previewInner}>
-          <Text selectable>{open.text || t("emptyNote")}</Text>
-        </ScrollView>
+        <DiffView
+          current={current}
+          version={open.text}
+          full={full}
+          onToggle={() => setFull((f) => !f)}
+        />
         <View style={styles.actions}>
           <Pressable
             style={styles.secondary}
@@ -142,6 +152,78 @@ function History() {
   );
 }
 
+function DiffView({
+  current,
+  version,
+  full,
+  onToggle,
+}: {
+  current: string;
+  version: string;
+  full: boolean;
+  onToggle: () => void;
+}) {
+  const p = usePalette();
+  const { t } = useT();
+  const styles = useStyles();
+  const lines = useMemo(() => diffLines(current, version), [current, version]);
+  const changed = hasChanges(lines);
+  const showDiff = changed && !full;
+  return (
+    <View style={styles.preview}>
+      {changed && (
+        <View style={styles.modes}>
+          <Pressable
+            onPress={onToggle}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !full }}
+            style={[styles.mode, !full && { backgroundColor: p.accentSoft }]}
+          >
+            <Text style={styles.modeText}>{t("versionChanges")}</Text>
+          </Pressable>
+          <Pressable
+            onPress={onToggle}
+            accessibilityRole="button"
+            accessibilityState={{ selected: full }}
+            style={[styles.mode, full && { backgroundColor: p.accentSoft }]}
+          >
+            <Text style={styles.modeText}>{t("versionFullText")}</Text>
+          </Pressable>
+        </View>
+      )}
+      <ScrollView contentContainerStyle={styles.previewInner}>
+        {!changed && <Text style={{ color: p.textMuted }}>{t("versionNoChanges")}</Text>}
+        {showDiff ? (
+          <>
+            <Text style={{ color: p.textMuted, fontSize: 12, marginBottom: 8 }}>
+              {t("versionDiffHint")}
+            </Text>
+            {lines.map((l, i) => (
+              <Text
+                key={i}
+                selectable
+                style={[
+                  styles.line,
+                  l.kind === "add" && { backgroundColor: p.success + "33" },
+                  l.kind === "del" && {
+                    backgroundColor: p.danger + "26",
+                    textDecorationLine: "line-through",
+                  },
+                  l.kind === "same" && { opacity: 0.6 },
+                ]}
+              >
+                {(l.kind === "add" ? "+ " : l.kind === "del" ? "− " : "  ") + (l.text || " ")}
+              </Text>
+            ))}
+          </>
+        ) : (
+          <Text selectable>{version || t("emptyNote")}</Text>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
 const makeStyles = (p: Palette) =>
   StyleSheet.create({
     screen: { flex: 1 },
@@ -153,6 +235,10 @@ const makeStyles = (p: Palette) =>
     meta: { fontSize: 12, opacity: 0.6 },
     snippet: { opacity: 0.8 },
     preview: { flex: 1 },
+    modes: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 8 },
+    mode: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: 16 },
+    modeText: { fontSize: 13, fontWeight: "600" },
+    line: { fontSize: 14.5, lineHeight: 21, paddingHorizontal: 4, borderRadius: 4 },
     previewInner: { padding: 16 },
     actions: { flexDirection: "row", justifyContent: "flex-end", gap: 12, padding: 16 },
     secondary: { paddingVertical: 12, paddingHorizontal: 16 },

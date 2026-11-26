@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NewFolderButton } from "../../src/components/folder-actions";
 import { NoteCard, NoteRow } from "../../src/components/note-row";
 import type { FolderNode } from "../../src/store";
+import { useNewNote } from "../../src/new-note";
 import { Icon } from "../../src/ui/icon";
 import { Appear, pressable } from "../../src/ui/motion";
 import { tintOf } from "../../src/ui/style-colors";
@@ -36,6 +37,7 @@ const FOLDER_TINTS = ["#E0B15C", "#6CC9A0", "#F08A7E", "#97A1F5", "#C79BF2", "#6
 export default function NotesScreen() {
   const { t } = useT();
   const p = usePalette();
+  const newNote = useNewNote();
   const refresh = usePullRefresh();
   const insets = useSafeAreaInsets();
   const { place, setPlace } = useUiState();
@@ -174,11 +176,55 @@ export default function NotesScreen() {
           )}
 
           {notes.length === 0 && (
-            <Text
-              style={{ textAlign: "center", color: p.textMuted, marginTop: 36, lineHeight: 21 }}
-            >
-              {t("noNotes")}
-            </Text>
+            <View style={{ alignItems: "center", gap: 10, marginTop: 40, paddingHorizontal: 24 }}>
+              <View
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: 32,
+                  backgroundColor: p.accentSoft,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Icon name="file-text" size={28} color={p.accent} />
+              </View>
+              <Text style={{ fontSize: 17, fontWeight: "700" }}>{t("notesEmptyTitle")}</Text>
+              <Text style={{ textAlign: "center", color: p.textMuted, lineHeight: 21 }}>
+                {t("notesEmptyText")}
+              </Text>
+              <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
+                <Pressable
+                  onPress={newNote}
+                  accessibilityRole="button"
+                  style={pressable({
+                    paddingHorizontal: 18,
+                    height: 40,
+                    borderRadius: 20,
+                    backgroundColor: p.accent,
+                    justifyContent: "center",
+                  })}
+                >
+                  <Text style={{ color: p.onAccent, fontWeight: "700" }}>
+                    {t("writeFirstNote")}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => router.push("/templates")}
+                  accessibilityRole="button"
+                  style={pressable({
+                    paddingHorizontal: 18,
+                    height: 40,
+                    borderRadius: 20,
+                    borderWidth: 1,
+                    borderColor: p.border,
+                    justifyContent: "center",
+                  })}
+                >
+                  <Text style={{ fontWeight: "600" }}>{t("fromTemplate")}</Text>
+                </Pressable>
+              </View>
+            </View>
           )}
         </View>
       </ScrollView>

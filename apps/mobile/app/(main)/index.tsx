@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../src/ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GettingStartedCard } from "../../src/components/getting-started-card";
 import { useSession } from "../../src/sync/provider";
 import { addDays, timeLabel } from "../../src/tasks/dates";
 import { longDate, relativeDay } from "../../src/tasks/format";
@@ -389,6 +390,8 @@ export default function ChecklistScreen() {
             </Pressable>
           </Card>
         )}
+
+        <GettingStartedCard tasks={allTasks} signedIn={state === "signed_in"} />
 
         {groups.length === 0 && (
           <View style={{ alignItems: "center", gap: 10, marginTop: 48, paddingHorizontal: 24 }}>
