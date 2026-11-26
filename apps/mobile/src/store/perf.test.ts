@@ -68,6 +68,19 @@ describe("a store with thousands of notes and tasks", () => {
     expect(store.listNotes({ kind: "tag", tag: "work" }).length).toBe(NOTES / 10);
   });
 
+  it("deletes and restores many notes at once, and a missing one does not stop the rest", () => {
+    const ids = store
+      .listNotes({ kind: "all" })
+      .slice(0, 5)
+      .map((n) => n.id);
+    store.deleteNotes([...ids, "00000000-0000-4000-8000-000000000000"]);
+    const live = new Set(store.listNotes({ kind: "all" }).map((n) => n.id));
+    expect(ids.some((id) => live.has(id))).toBe(false);
+    store.restoreNotes(ids);
+    const back = new Set(store.listNotes({ kind: "all" }).map((n) => n.id));
+    expect(ids.every((id) => back.has(id))).toBe(true);
+  });
+
   it("writes stay quick: a note, a task, a rename", () => {
     const note = ms(() => store.createNote({ title: "One more" }));
     const task = ms(() => store.createTask({ title: "One more task" }));

@@ -58,8 +58,31 @@ const DIFF_MAX_LINES = 1500;
  * the lines only the version has ("add"), and the lines both have ("same"), in reading order.
  */
 export function diffLines(current: string, version: string): DiffLine[] {
+  if (current === version) {
+    return current === ""
+      ? []
+      : current.split("\n").map((text): DiffLine => ({ kind: "same", text }));
+  }
   const a = current === "" ? [] : current.split("\n");
   const b = version === "" ? [] : version.split("\n");
+  // the lines both texts start and end with need no comparing (and make a long note affordable)
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head]) head++;
+  let tail = 0;
+  while (
+    tail < a.length - head &&
+    tail < b.length - head &&
+    a[a.length - 1 - tail] === b[b.length - 1 - tail]
+  ) {
+    tail++;
+  }
+  const same = (lines: string[]): DiffLine[] => lines.map((text) => ({ kind: "same", text }));
+  const midA = a.slice(head, a.length - tail);
+  const midB = b.slice(head, b.length - tail);
+  return [...same(a.slice(0, head)), ...diffMiddle(midA, midB), ...same(a.slice(a.length - tail))];
+}
+
+function diffMiddle(a: string[], b: string[]): DiffLine[] {
   if (a.length > DIFF_MAX_LINES || b.length > DIFF_MAX_LINES) {
     return [
       ...a.map((text): DiffLine => ({ kind: "del", text })),
@@ -116,6 +139,26 @@ export function replaceWithVersion(doc: Y.Doc, state: Uint8Array, origin: unknow
       source.toArray().map((node) => node.clone() as Y.XmlElement | Y.XmlText),
     );
   }, origin);
+}
+
+/**
+ * The same replacement made on the stored body, for when the note's editor is no longer open (an Undo
+ * tapped after leaving the note): the change is appended to the body like any other edit and synced.
+ */
+export function restoreStored(
+  store: {
+    loadBody(noteId: string): Uint8Array[];
+    appendBody(noteId: string, update: Uint8Array, text: string): void;
+  },
+  noteId: string,
+  state: Uint8Array,
+): void {
+  const doc = new Y.Doc();
+  for (const u of store.loadBody(noteId)) Y.applyUpdate(doc, u);
+  const updates: Uint8Array[] = [];
+  doc.on("update", (u: Uint8Array) => updates.push(u));
+  replaceWithVersion(doc, state, "restore");
+  if (updates.length > 0) store.appendBody(noteId, Y.mergeUpdates(updates), plainText(doc));
 }
 
 type RestoreListener = (state: Uint8Array) => void;

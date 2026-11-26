@@ -37,7 +37,7 @@ import { plainText } from "../../src/note-text";
 import { readAloud } from "../../src/voice/expo-voice";
 import { useVoice } from "../../src/voice/use-voice";
 import { useAi } from "../../src/sync/use-ai";
-import { onRestore } from "../../src/versions";
+import { onRestore, restoreStored } from "../../src/versions";
 import { useToast } from "../../src/ui/toast";
 import { LockGate } from "../../src/components/lock-gate";
 import { CursorBoard } from "../../src/cursors";
@@ -250,6 +250,9 @@ function NoteEditorScreen() {
     [id, host, sendBodies],
   );
 
+  const open = useRef(true);
+  useEffect(() => () => void (open.current = false), []);
+
   // P10: a version picked in the history screen replaces the text here, as one local edit.
   useEffect(
     () =>
@@ -257,7 +260,14 @@ function NoteEditorScreen() {
         const before = host.restore(state);
         showToast({
           message: t("versionRestored"),
-          ...(before ? { actionLabel: t("undo"), onAction: () => host.restore(before) } : {}),
+          ...(before
+            ? {
+                actionLabel: t("undo"),
+                // after the note was left its editor is gone: undo on the stored text instead
+                onAction: () =>
+                  open.current ? host.restore(before) : restoreStored(store, id, before),
+              }
+            : {}),
         });
       }),
     [id, host],

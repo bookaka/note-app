@@ -52,6 +52,12 @@ describe("the crash log", () => {
     expect(readLog(r)).toHaveLength(1);
   });
 
+  it("ignores browser notices that are not failures", () => {
+    const s = memory();
+    record(s, "error", "ResizeObserver loop completed with undelivered notifications.");
+    expect(readLog(s)).toEqual([]);
+  });
+
   it("survives a broken setting and a failing store", () => {
     const s = memory();
     s.raw.set("diagnostics", "{not json");

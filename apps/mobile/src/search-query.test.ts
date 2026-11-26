@@ -24,8 +24,8 @@ describe("search operators", () => {
     expect(parseSearchQuery("is:note milk").text).toBe("milk");
   });
 
-  it("treats a lone # or an unknown word as text", () => {
-    expect(parseSearchQuery("# is:what").text).toBe("# is:what");
+  it("drops a lone # and keeps an unknown operator as text", () => {
+    expect(parseSearchQuery("# is:what").text).toBe("is:what");
     expect(hasOperators(parseSearchQuery("plain words"))).toBe(false);
     expect(hasOperators(parseSearchQuery("is:pinned"))).toBe(true);
   });

@@ -1,8 +1,8 @@
 /**
  * A crash log that stays on the device: the last errors the app caught, kept in a setting so they
  * survive the crash that caused them. Nothing is sent anywhere; in Settings the person can copy a
- * report and send it themselves. Messages are cut short and emails and tokens are taken out, so a
- * report holds no note text or account details.
+ * report and send it themselves. Messages are cut short and emails and tokens are taken out; a message can
+ * still quote a little of what the app was reading, so the person should read a report before sending it.
  */
 import type { SettingKey } from "./store";
 
@@ -33,6 +33,12 @@ export function redact(text: string): string {
     .replace(/\b[A-Za-z0-9_-]{40,}\b/g, "<token>");
 }
 
+/** Browser notices that are not failures (a resize observer that had to wait a frame). */
+function isNoise(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return /^ResizeObserver loop/.test(text);
+}
+
 export function readLog(store: DiagStore): DiagEntry[] {
   try {
     const raw = store.getSetting(KEY);
@@ -59,6 +65,7 @@ export function record(
   now = Date.now(),
 ): void {
   try {
+    if (isNoise(error)) return;
     const e = error instanceof Error ? error : new Error(String(error));
     const entry: DiagEntry = {
       at: now,

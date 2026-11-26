@@ -26,6 +26,7 @@ async function scenario(name, body) {
   // E2E_SKIP="offline,search": scenarios left out (a phone that is not signed in has no sync banner)
   const skip = (process.env.E2E_SKIP ?? "").split(",").filter(Boolean);
   if (skip.some((o) => name.includes(o))) return;
+  await recover().catch(() => undefined); // every scenario starts from the Checklist tab
   const t0 = Date.now();
   process.stdout.write(`  ${name} ... `);
   try {
@@ -232,6 +233,9 @@ await scenario(
     await d.tap({ desc: "Delete" }, 3000).catch(() => undefined); // the confirmation, when there is one
     await sleep(800);
     await d.waitFor({ contains: title }, { gone: true });
+    // a sub-page stays when its parent goes (it is back under it if the parent is restored)
+    await d.tap({ desc: "Notes" });
+    await deleteNote(child);
   },
 );
 
@@ -273,6 +277,9 @@ await scenario("search: finds a note by its title", async () => {
   await d.type(title);
   await sleep(900);
   await d.tap({ desc: "Navigate up" });
+  // the first press may only close the keyboard
+  if (await d.see({ desc: "Navigate up" })) await d.tap({ desc: "Navigate up" });
+  await d.waitFor({ desc: "New note" });
   await d.tap({ desc: "Search" });
   await d.waitFor({ contains: "Search" });
   await d

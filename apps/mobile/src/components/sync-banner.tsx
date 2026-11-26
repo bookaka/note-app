@@ -9,7 +9,7 @@ import { Pressable, StyleSheet } from "react-native";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "../store/provider";
-import { bannerOf, PENDING_SHOWN_AFTER_MS } from "../sync/banner";
+import { bannerOf, PENDING_SHOWN_AFTER_MS, type Banner } from "../sync/banner";
 import { useSession, useSyncStatus } from "../sync/provider";
 import { Text } from "../ui/text";
 import { usePalette } from "../ui/theme";
@@ -28,13 +28,17 @@ function usePendingLong(waiting: number): boolean {
   return long && waiting > 0;
 }
 
-export function SyncBanner() {
+/** What the banner says now, or null (the layout needs to know whether it is there). */
+export function useSyncBanner(): Banner | null {
+  const status = useSyncStatus();
+  return bannerOf(status, usePendingLong(status.waiting));
+}
+
+export function SyncBanner({ banner }: { banner: Banner | null }) {
   const p = usePalette();
   const { t } = useT();
   const insets = useSafeAreaInsets();
-  const status = useSyncStatus();
   const { syncNow } = useSession();
-  const banner = bannerOf(status, usePendingLong(status.waiting));
   if (!banner) return null;
   const act = () => {
     if (banner.action === "retry") void syncNow();

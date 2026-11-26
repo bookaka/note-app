@@ -102,6 +102,19 @@ test.describe("Notes", () => {
     await expect(page.getByRole("link", { name: /Del B/ })).toBeVisible();
   });
 
+  test("what was ticked in one list is not carried into another", async ({ page }) => {
+    await newNote(page, "Carry A");
+    await settle(page);
+    await open(page, "notes");
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Carry A" }).click();
+    await expect(page.getByText("1 selected")).toBeVisible();
+    await page.goto("/#/tag/nothing");
+    await page.goto("/#/notes");
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toBeVisible();
+    await expect(page.getByText("1 selected")).toHaveCount(0);
+  });
+
   test("deleting one note offers Undo", async ({ page }) => {
     await newNote(page, "Oops");
     await page.getByRole("button", { name: "More" }).click();

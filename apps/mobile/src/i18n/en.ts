@@ -544,6 +544,10 @@ export const en: Record<MessageKey, string> = {
   diagnosticsNone: "No errors",
   diagnosticsCopy: "Copy report",
   diagnosticsCopied: "Report copied",
+  crashTitle: "Something broke",
+  crashText:
+    "Your notes and tasks are safe on this device. Reload to carry on; the error was written to Settings > Diagnostics.",
+  crashReload: "Reload",
   searchOperators: "Narrow it down:",
   groupTasks: "Tasks",
   previousWeek: "Previous week",

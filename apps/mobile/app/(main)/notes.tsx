@@ -1,6 +1,6 @@
 /** The notes (P14): folders as rows you open (with a breadcrumb), pinned cards, then the notes. */
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../src/ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -68,6 +68,10 @@ export default function NotesScreen() {
   const refresh = usePullRefresh();
   const insets = useSafeAreaInsets();
   const { place, setPlace } = useUiState();
+  // another folder or tag is another list: what was ticked in the last one is not on screen now
+  const placeKey =
+    place.kind === "folder" ? `f:${place.id}` : place.kind === "tag" ? `t:${place.tag}` : "all";
+  useEffect(() => setPicked(new Set()), [placeKey]);
   const notes = useStoreQuery((s) => s.listNotes(place));
   const roots = useStoreQuery((s) => s.folderTree());
   const folderName = useStoreQuery((s) =>

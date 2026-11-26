@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 const EMAIL = process.env.E2E_EMAIL ?? "";
@@ -42,6 +43,27 @@ test.describe("Signing in", () => {
     await signIn(page, "not-the-password");
     await expect(page.getByRole("alert")).toHaveText("Wrong email or password.");
     await expect(page.locator("nav.nav")).toHaveCount(0);
+  });
+
+  test("the landing page and the sign-in page have no accessibility violations, light and dark", async ({
+    page,
+  }) => {
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const hash of ["", "login"]) {
+        await page.goto(`/#/${hash}`);
+        await page.waitForTimeout(1500); // the entrance animations
+        const result = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+          .analyze();
+        const found = result.violations.flatMap((v) =>
+          v.nodes.map(
+            (n) => `${v.id}: ${n.target.join(" ")} · ${n.failureSummary?.split("\n")[1] ?? ""}`,
+          ),
+        );
+        expect(found, `${scheme} /${hash}`).toEqual([]);
+      }
+    }
   });
 
   test("the language switch changes the landing page", async ({ page }) => {

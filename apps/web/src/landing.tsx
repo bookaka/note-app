@@ -31,7 +31,7 @@ export function LanguageSwitch() {
   return (
     <button
       className="btn ghost small"
-      aria-label="Language"
+      aria-label={`${lang === "vi" ? "Ngôn ngữ" : "Language"}: ${lang === "vi" ? "EN" : "VI"}`}
       onClick={() => store.setSetting("language", lang === "vi" ? "en" : "vi")}
     >
       <Icon name="globe" size={16} /> {lang === "vi" ? "EN" : "VI"}

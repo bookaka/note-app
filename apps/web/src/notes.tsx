@@ -1,5 +1,5 @@
 /** Notes: folders as rows with a breadcrumb, pinned cards, tags and the list of notes. */
-import { useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { errorKey } from "../../mobile/src/errors";
 import { translate } from "../../mobile/src/i18n";
 import type { FolderNode, NoteRow } from "../../mobile/src/store";
@@ -119,6 +119,11 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
         return next;
       }),
   });
+  // another folder or tag is another list: what was ticked in the last one is not on screen now
+  useEffect(() => {
+    setSelecting(false);
+    setPicked(new Set());
+  }, [folderId, tag]);
   const endSelecting = () => {
     setSelecting(false);
     setPicked(new Set());

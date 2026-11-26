@@ -1,10 +1,16 @@
 import { Stack } from "expo-router";
 import { useEffect } from "react";
-import { Appearance, View } from "react-native";
+import { getLocales } from "expo-localization";
+import { Appearance, Pressable, Text as RNText, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { SyncBanner } from "../src/components/sync-banner";
+import {
+  SafeAreaInsetsContext,
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import { SyncBanner, useSyncBanner } from "../src/components/sync-banner";
 import { DeviceExtras } from "../src/device-extras";
+import { resolveLanguage, translate } from "../src/i18n";
 import { useT } from "../src/store/provider";
 import { StoreProvider } from "../src/store/provider";
 import { SyncProvider } from "../src/sync/provider";
@@ -63,10 +69,16 @@ function Screens() {
 /** The screens, with the sync banner above them (it pushes them down while it is shown). */
 function Shell() {
   const p = usePalette();
+  const banner = useSyncBanner();
+  const insets = useSafeAreaInsets();
+  // the banner sits under the status bar, so the screens below it start at the top of their space
+  const below = banner ? { ...insets, top: 0 } : insets;
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <SyncBanner />
-      <Screens />
+      <SyncBanner banner={banner} />
+      <SafeAreaInsetsContext.Provider value={below}>
+        <Screens />
+      </SafeAreaInsetsContext.Provider>
     </View>
   );
 }
@@ -87,5 +99,39 @@ export default function RootLayout() {
         </StoreProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
+  );
+}
+
+/**
+ * What the router shows when a screen fails while drawing: a way out instead of a white screen. It
+ * sits outside the app's providers, so it uses nothing but the phone's language.
+ */
+export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {
+  const lang = resolveLanguage(
+    null,
+    getLocales().map((l) => l.languageTag),
+  );
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 12 }}>
+      <RNText style={{ fontSize: 20, fontWeight: "700" }}>{translate(lang, "crashTitle")}</RNText>
+      <RNText style={{ textAlign: "center", lineHeight: 21 }}>
+        {translate(lang, "crashText")}
+      </RNText>
+      <Pressable
+        onPress={() => void retry()}
+        accessibilityRole="button"
+        style={{
+          paddingHorizontal: 20,
+          height: 44,
+          borderRadius: 22,
+          justifyContent: "center",
+          backgroundColor: "#5b67e0",
+        }}
+      >
+        <RNText style={{ color: "#fff", fontWeight: "700" }}>
+          {translate(lang, "crashReload")}
+        </RNText>
+      </Pressable>
+    </View>
   );
 }

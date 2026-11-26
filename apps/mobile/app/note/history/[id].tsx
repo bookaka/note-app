@@ -102,12 +102,7 @@ function History() {
     return (
       <View style={styles.screen}>
         <Stack.Screen options={{ title: time(open.version.ended_at) }} />
-        <DiffView
-          current={current}
-          version={open.text}
-          full={full}
-          onToggle={() => setFull((f) => !f)}
-        />
+        <DiffView current={current} version={open.text} full={full} onSelect={setFull} />
         <View style={styles.actions}>
           <Pressable
             style={styles.secondary}
@@ -156,12 +151,12 @@ function DiffView({
   current,
   version,
   full,
-  onToggle,
+  onSelect,
 }: {
   current: string;
   version: string;
   full: boolean;
-  onToggle: () => void;
+  onSelect: (full: boolean) => void;
 }) {
   const p = usePalette();
   const { t } = useT();
@@ -174,7 +169,7 @@ function DiffView({
       {changed && (
         <View style={styles.modes}>
           <Pressable
-            onPress={onToggle}
+            onPress={() => onSelect(false)}
             accessibilityRole="button"
             accessibilityState={{ selected: !full }}
             style={[styles.mode, !full && { backgroundColor: p.accentSoft }]}
@@ -182,7 +177,7 @@ function DiffView({
             <Text style={styles.modeText}>{t("versionChanges")}</Text>
           </Pressable>
           <Pressable
-            onPress={onToggle}
+            onPress={() => onSelect(true)}
             accessibilityRole="button"
             accessibilityState={{ selected: full }}
             style={[styles.mode, full && { backgroundColor: p.accentSoft }]}

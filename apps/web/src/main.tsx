@@ -1,13 +1,23 @@
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
+import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { LocalStore } from "../../mobile/src/store";
 import { StoreProvider } from "../../mobile/src/store/provider";
 import { record } from "../../mobile/src/diagnostics";
 import { App } from "./app";
+import { ErrorBoundary } from "./error-boundary";
 import { setSharedStore } from "./shims/store-open";
 import { openWebDb } from "./sqlite-db";
 import { loadImage, saveImage } from "./storage";
 import { SyncProvider } from "./sync";
+
+/** Marks the app as started once its first render has been committed (see index.html). */
+function Started() {
+  useEffect(() => {
+    (window as { __appStarted?: boolean }).__appStarted = true;
+  }, []);
+  return null;
+}
 
 async function start(): Promise<void> {
   const root = createRoot(document.getElementById("root")!);
@@ -29,6 +39,11 @@ async function start(): Promise<void> {
   store.subscribe(() => {
     timer ??= setTimeout(save, 1500);
   });
+  // Closing the tab or switching away may not fire visibilitychange first (mobile browsers).
+  window.addEventListener("pagehide", () => {
+    if (timer) clearTimeout(timer);
+    save();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       if (timer) clearTimeout(timer);
@@ -36,11 +51,13 @@ async function start(): Promise<void> {
     }
   });
 
-  (window as { __appStarted?: boolean }).__appStarted = true;
   root.render(
     <StoreProvider>
       <SyncProvider>
-        <App />
+        <ErrorBoundary>
+          <Started />
+          <App />
+        </ErrorBoundary>
       </SyncProvider>
     </StoreProvider>,
   );

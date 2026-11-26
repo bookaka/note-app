@@ -8,6 +8,7 @@ import {
   hasChanges,
   onRestore,
   replaceWithVersion,
+  restoreStored,
   requestRestore,
   versionText,
 } from "./versions";
@@ -109,5 +110,34 @@ describe("comparing a version with the note now", () => {
     replaceWithVersion(current, before, "restore");
     expect(plainText(current)).toContain("now");
     expect(plainText(current)).not.toContain("then");
+  });
+
+  it("an identical long note is all unchanged, and a long note with one change shows just that", () => {
+    const lines = Array.from({ length: 2000 }, (_, i) => `line ${i}`);
+    const same = diffLines(lines.join("\n"), lines.join("\n"));
+    expect(hasChanges(same)).toBe(false);
+    const edited = [...lines];
+    edited[1000] = "changed";
+    const d = diffLines(lines.join("\n"), edited.join("\n"));
+    expect(d.filter((l) => l.kind !== "same")).toEqual([
+      { kind: "del", text: "line 1000" },
+      { kind: "add", text: "changed" },
+    ]);
+  });
+
+  it("a restore can be undone on the stored body when the editor is gone", () => {
+    const stored = [Y.encodeStateAsUpdate(docWith("restored text"))];
+    const appended: [Uint8Array, string][] = [];
+    const store = {
+      loadBody: () => stored,
+      appendBody: (_id: string, u: Uint8Array, text: string) => appended.push([u, text]),
+    };
+    restoreStored(store, "n1", Y.encodeStateAsUpdate(docWith("what it was before")));
+    expect(appended).toHaveLength(1);
+    expect(appended[0]![1]).toBe("what it was before");
+    const check = new Y.Doc();
+    Y.applyUpdate(check, stored[0]!);
+    Y.applyUpdate(check, appended[0]![0]);
+    expect(plainText(check)).toBe("what it was before");
   });
 });

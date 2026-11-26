@@ -24,7 +24,8 @@ export function SearchPage() {
   const active = parsed.text !== "" || hasOperators(parsed);
   const hits = useStoreQuery((s) => {
     if (!active || !wantsNotes(parsed)) return [];
-    const base = parsed.text !== "" ? s.search(parsed.text).map((h) => h.note) : s.recentNotes(300);
+    const base =
+      parsed.text !== "" ? s.search(parsed.text).map((h) => h.note) : s.listNotes({ kind: "all" });
     return base.filter((n) => noteMatches(n, parsed));
   });
   const { tasks, today } = useTasks();

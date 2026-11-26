@@ -543,6 +543,10 @@ export const vi = {
   diagnosticsNone: "Không có lỗi",
   diagnosticsCopy: "Sao chép báo cáo",
   diagnosticsCopied: "Đã sao chép báo cáo",
+  crashTitle: "Có gì đó bị lỗi",
+  crashText:
+    "Ghi chú và việc của bạn vẫn an toàn trên thiết bị này. Tải lại để tiếp tục; lỗi đã được ghi vào Cài đặt > Chẩn đoán.",
+  crashReload: "Tải lại",
   searchOperators: "Lọc nhanh:",
   groupTasks: "Việc",
   previousWeek: "Tuần trước",

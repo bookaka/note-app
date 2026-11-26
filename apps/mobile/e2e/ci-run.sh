@@ -19,7 +19,8 @@ adb shell am start -a android.intent.action.VIEW \
   -d "notespike://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081" dev.note.spike
 for _ in $(seq 1 90); do
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb exec-out cat /sdcard/ui.xml 2>/dev/null | grep -q 'content-desc="Checklist"' && break
+  ui=$(adb exec-out cat /sdcard/ui.xml 2>/dev/null || true)
+  grep -q 'content-desc="Checklist"' <<<"$ui" && break
   sleep 5
 done
 

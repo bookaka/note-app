@@ -13,6 +13,7 @@ import type { PresentUser } from "../../mobile/src/sync/live";
 import { saveStateKey } from "../../mobile/src/sync/banner";
 import { transcriptToMessage } from "../../mobile/src/dictation";
 import { plainText } from "../../mobile/src/note-text";
+import { restoreStored } from "../../mobile/src/versions";
 import { stateOf } from "../../mobile/src/templates";
 import { AttachmentTooLargeError } from "../../mobile/src/store/attachments";
 import { editorHtml } from "./editor-html";
@@ -39,6 +40,8 @@ export function NotePage({ id }: { id: string }) {
   const { state, followNote, sendBodies, sendCursor, attachments, syncNow, session } = useSession();
   const [present, setPresent] = useState<PresentUser[]>([]);
   const saveKey = saveStateKey(useSyncStatus());
+  const open = useRef(true);
+  useEffect(() => () => void (open.current = false), []);
   const note = useStoreQuery((s) => s.getNote(id));
   const prefs = useStoreQuery((s) => s.notePrefs(id));
   const trail = useStoreQuery((s) => s.ancestorsOf(id));
@@ -531,7 +534,14 @@ export function NotePage({ id }: { id: string }) {
             const before = host.restore(st);
             showToast(
               t("versionRestored"),
-              before ? { label: t("undo"), run: () => host.restore(before) } : undefined,
+              before
+                ? {
+                    label: t("undo"),
+                    // after the note was left its editor is gone: undo on the stored text instead
+                    run: () =>
+                      open.current ? host.restore(before) : restoreStored(store, id, before),
+                  }
+                : undefined,
             );
           }}
           onClose={() => setPanel(null)}

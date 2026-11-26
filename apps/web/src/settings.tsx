@@ -218,10 +218,10 @@ export function SettingsPage() {
               language: lang,
               sync: status.kind,
             });
-            void navigator.clipboard
-              .writeText(report)
-              .then(() => showToast(t("diagnosticsCopied")))
-              .catch(() => undefined);
+            const done = () => showToast(t("diagnosticsCopied"));
+            const clip = navigator.clipboard as Clipboard | undefined;
+            if (!clip) return showToast(report.slice(0, 400));
+            void clip.writeText(report).then(done, () => showToast(t("somethingWentWrong")));
           }}
         >
           {t("diagnosticsCopy")}

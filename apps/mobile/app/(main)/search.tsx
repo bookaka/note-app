@@ -49,7 +49,8 @@ export default function SearchScreen() {
   const active = parsed.text !== "" || hasOperators(parsed);
   const notes = useStoreQuery((s) => {
     if (!active || !wantsNotes(parsed)) return [];
-    const base = parsed.text !== "" ? s.search(parsed.text).map((h) => h.note) : s.recentNotes(300);
+    const base =
+      parsed.text !== "" ? s.search(parsed.text).map((h) => h.note) : s.listNotes({ kind: "all" });
     return base.filter((n) => noteMatches(n, parsed));
   });
   const found = useMemo(

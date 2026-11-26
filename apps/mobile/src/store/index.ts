@@ -135,13 +135,25 @@ export class LocalStore {
   restoreNote = (id: string) => this.write(() => notes.restoreNote(this.ctx, id));
   /** Several notes to the trash (or back) as one change, so one Undo brings them all back. */
   deleteNotes = (ids: string[]) =>
-    this.write(() => {
-      for (const id of ids) notes.deleteNote(this.ctx, id);
-    });
+    this.write(() =>
+      this.ctx.db.tx(() => {
+        for (const id of ids) this.skipMissing(() => notes.deleteNote(this.ctx, id));
+      }),
+    );
   restoreNotes = (ids: string[]) =>
-    this.write(() => {
-      for (const id of ids) notes.restoreNote(this.ctx, id);
-    });
+    this.write(() =>
+      this.ctx.db.tx(() => {
+        for (const id of ids) this.skipMissing(() => notes.restoreNote(this.ctx, id));
+      }),
+    );
+  /** A note purged in the meantime is not a reason to leave the others undone. */
+  private skipMissing(fn: () => unknown): void {
+    try {
+      fn();
+    } catch (error) {
+      if (!(error instanceof notes.NoteNotFoundError)) throw error;
+    }
+  }
   purgeNote = (id: string) => this.write(() => notes.purgeNote(this.ctx, id));
   discardIfEmpty = (id: string) =>
     this.write(

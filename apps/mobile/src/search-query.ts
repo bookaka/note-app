@@ -34,6 +34,8 @@ export function parseSearchQuery(raw: string): SearchQuery {
     else if (w === "is:open") q.done = false;
     else if (w.startsWith("tag:") && w.length > 4) q.tags.push(fold(word.slice(4)));
     else if (w.startsWith("#") && w.length > 1) q.tags.push(fold(word.slice(1)));
+    else if (w === "#")
+      continue; // a lone # is the chip being typed
     else words.push(word);
   }
   q.text = words.join(" ");
