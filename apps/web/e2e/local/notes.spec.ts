@@ -43,6 +43,19 @@ test.describe("Notes", () => {
     await expect(page.locator(".chip", { hasText: "Child page" })).toBeVisible();
   });
 
+  test("making a sub-page top level can be undone", async ({ page }) => {
+    await newNote(page, "Keeps its child");
+    await page.getByRole("button", { name: "Add a sub-page" }).click();
+    await titleIs(page, "Wandering child");
+    await expect(page.locator(".crumbs")).toContainText("Keeps its child");
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("button", { name: "Make a top-level page" }).click();
+    await expect(page.getByText("Note moved")).toBeVisible();
+    await expect(page.locator(".crumbs")).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.locator(".crumbs")).toContainText("Keeps its child");
+  });
+
   test("[[a link]] to another note lists it under Mentioned in", async ({ page }) => {
     await newNote(page, "Alpha");
     await open(page, "notes");

@@ -1829,3 +1829,47 @@ kbd {
   align-items: center;
   gap: 12px;
 }
+
+/* on a phone a sheet comes up from the bottom and is dragged down by its title bar */
+@media (max-width: 720px) {
+  .modal {
+    place-items: end center;
+    padding: 0;
+  }
+  .sheet,
+  .sheet.wide {
+    max-width: none;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    animation: sheet-up 0.32s var(--ease) both;
+  }
+  .sheet-head {
+    touch-action: none;
+    cursor: grab;
+    flex-wrap: wrap;
+    padding-top: 22px;
+    position: sticky;
+  }
+  .sheet-head::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 36px;
+    height: 5px;
+    margin-left: -18px;
+    border-radius: 3px;
+    background: var(--hair);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none !important;
+  }
+}

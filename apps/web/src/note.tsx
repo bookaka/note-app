@@ -298,6 +298,28 @@ export function NotePage({ id }: { id: string }) {
       fail(e);
     }
   };
+  /** Moves or nests the note; the message offers Undo, which puts it back where it was. */
+  const relocate = (change: () => void) => {
+    const folder = note.folderId;
+    const parent = store.parentOf(id);
+    try {
+      change();
+    } catch (e) {
+      fail(e);
+      return;
+    }
+    showToast(t("noteMoved"), {
+      label: t("undo"),
+      run: () => {
+        try {
+          store.moveNote(id, folder);
+          store.setParent(id, parent);
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
+  };
   const remove = () => {
     store.deleteNote(id);
     showToast(t("noteDeleted"), { label: t("undo"), run: () => store.restoreNote(id) });
@@ -446,11 +468,7 @@ export function NotePage({ id }: { id: string }) {
             {!note.shared && action("droplet", t("styleMenu"), () => setPanel("style"))}
             {trail.length > 0 &&
               action("chevronLeft", t("makeTopLevel"), () => {
-                try {
-                  store.setParent(id, null);
-                } catch (e) {
-                  fail(e);
-                }
+                relocate(() => store.setParent(id, null));
               })}
             {!note.shared && action("copy", t("saveAsTemplate"), saveTemplate)}
             <div className="label">{t("menuGroupShare")}</div>
@@ -607,7 +625,7 @@ export function NotePage({ id }: { id: string }) {
             <button
               className="menu-row"
               onClick={() => {
-                store.moveNote(id, null);
+                relocate(() => store.moveNote(id, null));
                 setPanel(null);
               }}
             >
@@ -618,11 +636,7 @@ export function NotePage({ id }: { id: string }) {
                 key={f.id}
                 className="menu-row"
                 onClick={() => {
-                  try {
-                    store.moveNote(id, f.id);
-                  } catch (e) {
-                    fail(e);
-                  }
+                  relocate(() => store.moveNote(id, f.id));
                   setPanel(null);
                 }}
               >
@@ -663,11 +677,7 @@ export function NotePage({ id }: { id: string }) {
                 key={n.id}
                 className="menu-row"
                 onClick={() => {
-                  try {
-                    store.setParent(id, n.id);
-                  } catch (e) {
-                    fail(e);
-                  }
+                  relocate(() => store.setParent(id, n.id));
                   setPanel(null);
                 }}
               >

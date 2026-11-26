@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   hasOperators,
+  noResultActions,
   noteMatches,
   parseSearchQuery,
   taskMatches,
@@ -54,5 +55,13 @@ describe("search operators", () => {
     expect(wantsTasks(parseSearchQuery("is:pinned"))).toBe(false);
     expect(wantsNotes(parseSearchQuery("x"))).toBe(true);
     expect(wantsTasks(parseSearchQuery("x"))).toBe(true);
+  });
+
+  it("offers what to do when nothing matched", () => {
+    expect(noResultActions(parseSearchQuery("milk"))).toEqual(["note", "task"]);
+    expect(noResultActions(parseSearchQuery("milk is:pinned"))).toEqual(["clear", "note"]);
+    expect(noResultActions(parseSearchQuery("milk is:open"))).toEqual(["clear", "task"]);
+    expect(noResultActions(parseSearchQuery("is:pinned"))).toEqual([]);
+    expect(noResultActions(parseSearchQuery(""))).toEqual([]);
   });
 });

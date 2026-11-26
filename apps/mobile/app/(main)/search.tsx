@@ -11,6 +11,7 @@ import { errorKey } from "../../src/errors";
 import { useStore, useStoreQuery, useT } from "../../src/store/provider";
 import {
   hasOperators,
+  noResultActions,
   noteMatches,
   OPERATORS,
   parseSearchQuery,
@@ -157,9 +158,35 @@ export default function SearchScreen() {
           </>
         )}
         {active && found.length === 0 && notes.length === 0 && (
-          <Text style={{ color: p.textMuted, textAlign: "center", marginTop: 32 }}>
-            {t("noResults")}
-          </Text>
+          <>
+            <Text style={{ color: p.textMuted, textAlign: "center", marginTop: 32 }}>
+              {parsed.text !== "" ? t("noResultsFor", { q: parsed.text }) : t("noResults")}
+            </Text>
+            <View style={{ gap: 8, alignItems: "center" }}>
+              {noResultActions(parsed).map((a) => (
+                <Chip
+                  key={a}
+                  selected={false}
+                  label={
+                    a === "clear"
+                      ? t("clearFilters")
+                      : a === "note"
+                        ? t("createNoteNamed", { q: parsed.text })
+                        : t("addTaskNamed", { q: parsed.text })
+                  }
+                  onPress={() => {
+                    if (a === "clear") setText(parsed.text);
+                    else if (a === "note")
+                      router.push(`/note/${store.createNote({ title: parsed.text }).id}`);
+                    else {
+                      store.createTask({ title: parsed.text, day: today });
+                      router.navigate("/");
+                    }
+                  }}
+                />
+              ))}
+            </View>
+          </>
         )}
 
         {found.length > 0 && (

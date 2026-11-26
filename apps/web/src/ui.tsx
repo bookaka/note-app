@@ -1,5 +1,6 @@
 /** Small shared pieces of the web UI: icons, modal sheet, hash navigation helpers. */
-import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 
 const PATHS: Record<string, string> = {
   check: "M5 12.5l4.5 4.5L19 7.5",
@@ -67,7 +68,10 @@ export function Icon({ name, size = 20 }: { name: keyof typeof PATHS | string; s
   );
 }
 
-/** A dialog over a dimmed page: Escape or a click outside closes it. */
+/**
+ * A dialog over a dimmed page: Escape or a click outside closes it. On a touch screen it is a
+ * bottom sheet that is dragged down by its title bar to close, like the app's.
+ */
 export function Sheet({
   title,
   onClose,
@@ -89,15 +93,67 @@ export function Sheet({
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, [onClose]);
-  return (
-    <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  const modal = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y0: number; t0: number; dy: number } | null>(null);
+  const settle = (dy: number, close: boolean) => {
+    const el = sheet.current;
+    if (!el) return;
+    el.style.transition = "transform 0.18s ease-out";
+    el.style.transform = close ? "translateY(105vh)" : "translateY(0)";
+    if (modal.current) modal.current.style.opacity = close ? "0" : "1";
+    if (close) setTimeout(onClose, 170);
+    void dy;
+  };
+  const grab = {
+    onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === "mouse") return; // a mouse has the close button and Escape
+      drag.current = { y0: e.clientY, t0: performance.now(), dy: 0 };
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {
+        // a pointer that cannot be captured still reaches this element
+      }
+    },
+    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+      const d = drag.current;
+      if (!d || !sheet.current) return;
+      d.dy = Math.max(0, e.clientY - d.y0);
+      sheet.current.style.animation = "none"; // the entrance animation would hold the transform
+      sheet.current.style.transition = "none";
+      sheet.current.style.transform = `translateY(${d.dy}px)`;
+      if (modal.current) {
+        modal.current.style.opacity = String(1 - Math.min(d.dy / (window.innerHeight * 0.7), 0.8));
+      }
+    },
+    onPointerUp: () => {
+      const d = drag.current;
+      drag.current = null;
+      if (!d) return;
+      const speed = d.dy / Math.max(1, performance.now() - d.t0);
+      settle(d.dy, d.dy > 90 || (d.dy > 30 && speed > 0.8));
+    },
+    onPointerCancel: () => {
+      const d = drag.current;
+      drag.current = null;
+      if (d) settle(d.dy, false);
+    },
+  };
+  // in the body, not in the page: the page's own animation would make a fixed overlay relative to it
+  return createPortal(
+    <div
+      ref={modal}
+      className="modal"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
       <div
+        ref={sheet}
         className={`sheet${wide ? " wide" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
       >
-        <div className="sheet-head">
+        <div className="sheet-head" {...grab}>
           <h3>{title}</h3>
           <button className="icon-btn" aria-label="Close" onClick={onClose}>
             <Icon name="x" />
@@ -105,7 +161,8 @@ export function Sheet({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

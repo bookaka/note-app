@@ -99,3 +99,11 @@ not run against the live server from the browser. Not committed.
 - Web accessibility: `apps/web/e2e/local/a11y.spec.ts` runs axe (WCAG 2.1 A and AA) on every screen, the note, its menu and the command palette, in light and dark. Android: the `accessibility` scenario fails when a control on the four tabs has nothing to announce and lists controls under 36dp.
 - Big data: `apps/mobile/src/store/perf.test.ts` seeds 3000 notes and 3000 tasks and keeps every read inside a budget (on a laptop each is well under 50 ms).
 - Crash log: uncaught errors are kept in a setting (20 at most, emails and tokens taken out) and shown in Settings > Diagnostics, where the person can copy or share a report. Nothing is sent anywhere. A remote crash service would be a separate decision (it needs a server or a vendor).
+
+## Checked with TalkBack on the emulator
+
+TalkBack was turned on (`enabled_accessibility_services`) with the app open. What it showed: the screen title takes the focus first and is drawn as one unit, the icon buttons (new folder, folders, back) are single focus units, and a note card is one unit. Speech itself cannot be read headlessly (TalkBack does not log it), and TalkBack's own swipe gestures cannot be sent with `adb input`, so reading order by swipe was not walked; the accessibility scenario checks that every control has a name.
+
+Found on the way, not fixed: with a hardware keyboard the **Tab** key cycles Folders and the first note card and never reaches the + button or the tab bar (the arrow keys do reach them). It is Android's sequential focus search with the floating bars drawn after the list; a fix would give those bars `nextFocus` links or a keyboard cluster.
+
+Leave TalkBack off again when you are done (`settings delete secure enabled_accessibility_services`, `settings put secure accessibility_enabled 0`): while it is on, `uiautomator` and the e2e driver do not behave.

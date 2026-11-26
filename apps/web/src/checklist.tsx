@@ -217,19 +217,30 @@ export function ChecklistPage() {
   // Selecting several (right-click or the tick while selecting): done, tomorrow, delete, order.
   const pickedTasks = () => all.filter((x) => picked.has(x.id));
   const doneAll = () => {
-    for (const x of pickedTasks()) completeTask(store, x, true, today);
+    const list = pickedTasks();
+    for (const x of list) completeTask(store, x, true, today);
     clearSelection();
+    showToast(t("markedDone", { n: list.length }), {
+      label: t("undo"),
+      run: () => {
+        for (const x of list) completeTask(store, x, false, today);
+      },
+    });
   };
-  const tomorrowAll = () => {
-    const before = pickedTasks().map((x) => ({ id: x.id, day: x.day }));
-    for (const b of before) store.updateTask(b.id, { day: addDays(today, 1) });
-    clearSelection();
-    showToast(t("movedToTomorrow", { n: before.length }), {
+  /** Moves tasks to a day; the message offers Undo, which puts each one back on its own day. */
+  const moveAll = (list: Task[], day: string, key: "movedToTomorrow" | "movedToToday") => {
+    const before = list.map((x) => ({ id: x.id, day: x.day }));
+    for (const b of before) store.updateTask(b.id, { day });
+    showToast(t(key, { n: before.length }), {
       label: t("undo"),
       run: () => {
         for (const b of before) store.updateTask(b.id, { day: b.day });
       },
     });
+  };
+  const tomorrowAll = () => {
+    moveAll(pickedTasks(), addDays(today, 1), "movedToTomorrow");
+    clearSelection();
   };
   const deleteAll = () => {
     const gone = pickedTasks().map((x) => ({ task: x, steps: store.subtasksOf(x.id) }));
@@ -439,9 +450,7 @@ export function ChecklistPage() {
           <span className="grow">{t("unfinishedTonight", { n: unfinished.length })}</span>
           <button
             className="btn ghost small"
-            onClick={() => {
-              for (const x of unfinished) store.updateTask(x.id, { day: addDays(today, 1) });
-            }}
+            onClick={() => moveAll(unfinished, addDays(today, 1), "movedToTomorrow")}
           >
             {t("moveToTomorrow")}
           </button>
@@ -506,12 +515,7 @@ export function ChecklistPage() {
               </button>
             )}
             {g.key === "overdue" && (
-              <button
-                className="link"
-                onClick={() => {
-                  for (const x of g.tasks) store.updateTask(x.id, { day: today });
-                }}
-              >
+              <button className="link" onClick={() => moveAll(g.tasks, today, "movedToToday")}>
                 {t("moveToToday")}
               </button>
             )}

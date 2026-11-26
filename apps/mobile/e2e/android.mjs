@@ -269,6 +269,20 @@ await scenario(
   },
 );
 
+await scenario("search: nothing found offers to drop the filters or to make it", async () => {
+  await d.tap({ desc: "Search" });
+  await d
+    .tap({ desc: "Search notes, tasks, text in images" })
+    .catch(() => d.tap({ contains: "Search notes" }));
+  await d.type(`zzqx${run} is:pinned`);
+  await d.waitFor({ starts: "Nothing found for" });
+  await d.waitFor({ contains: "Remove the filters" });
+  await d.waitFor({ contains: "Create a note" });
+  await d.tap({ contains: "Remove the filters" });
+  await d.waitFor({ contains: "Add a task" }); // the chip for the task, now that no filter rules it out
+  await d.tap({ desc: "Checklist" });
+});
+
 await scenario("search: finds a note by its title", async () => {
   const title = `E2E find ${run}`;
   await d.tap({ desc: "Notes" });

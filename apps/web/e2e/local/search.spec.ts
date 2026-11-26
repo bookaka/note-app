@@ -45,6 +45,26 @@ test.describe("Finding things", () => {
     await expect(page.getByRole("link", { name: /Pinned thing/ })).toHaveCount(0);
   });
 
+  test("when nothing is found it offers to drop the filters, or to make what was looked for", async ({
+    page,
+  }) => {
+    await open(page, "search");
+    const box = page.getByRole("textbox");
+    await box.fill("zebra is:pinned");
+    await expect(page.getByText("Nothing found for “zebra”")).toBeVisible();
+    await page.getByRole("button", { name: "Remove the filters" }).click();
+    await expect(box).toHaveValue("zebra");
+
+    await page.getByRole("button", { name: "Add a task “zebra”" }).click();
+    await expect(page.getByRole("heading", { name: "Checklist" })).toBeVisible();
+    await expect(tick(page, "zebra")).toBeVisible();
+
+    await open(page, "search");
+    await page.getByRole("textbox").fill("quokka");
+    await page.getByRole("button", { name: "Create a note “quokka”" }).click();
+    await expect(page.locator(".titleinput")).toHaveValue("quokka");
+  });
+
   test("search ignores diacritics", async ({ page }) => {
     await newNote(page, "Họp nhóm");
     await typeInNote(page, "kế hoạch quý");

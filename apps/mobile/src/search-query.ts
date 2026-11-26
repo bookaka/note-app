@@ -72,3 +72,14 @@ export function taskMatches(
   const needle = fold(q.text);
   return needle === "" || fold(task.title).includes(needle) || fold(task.list).includes(needle);
 }
+
+/** What to offer when nothing matched: drop the filters, or make the thing that was looked for. */
+export function noResultActions(q: SearchQuery): ("clear" | "note" | "task")[] {
+  const out: ("clear" | "note" | "task")[] = [];
+  if (hasOperators(q) && q.text !== "") out.push("clear");
+  if (q.text !== "") {
+    if (wantsNotes(q) || q.kind === "note") out.push("note");
+    if (wantsTasks(q) || q.kind === "task") out.push("task");
+  }
+  return out;
+}

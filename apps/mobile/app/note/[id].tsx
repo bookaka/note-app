@@ -398,13 +398,30 @@ function NoteEditorScreen() {
       Alert.alert(t(errorKey(e)));
     }
   };
-  const nestUnder = (parentId: string | null) => {
+  /** Moves or nests the note; the message offers Undo, which puts it back where it was. */
+  const relocate = (change: () => void) => {
+    const folder = note?.folderId ?? null;
+    const parent = store.parentOf(id);
     try {
-      store.setParent(id, parentId);
+      change();
     } catch (e) {
       Alert.alert(t(errorKey(e)));
+      return;
     }
+    showToast({
+      message: t("noteMoved"),
+      actionLabel: t("undo"),
+      onAction: () => {
+        try {
+          store.moveNote(id, folder);
+          store.setParent(id, parent);
+        } catch (e) {
+          Alert.alert(t(errorKey(e)));
+        }
+      },
+    });
   };
+  const nestUnder = (parentId: string | null) => relocate(() => store.setParent(id, parentId));
 
   const remove = () => {
     saveTitle();
@@ -821,11 +838,7 @@ function NoteEditorScreen() {
           visible
           title={t("moveTo")}
           onPick={(folderId) => {
-            try {
-              store.moveNote(id, folderId);
-            } catch (e) {
-              Alert.alert(t(errorKey(e)));
-            }
+            relocate(() => store.moveNote(id, folderId));
           }}
           onClose={() => setPanel(null)}
         />

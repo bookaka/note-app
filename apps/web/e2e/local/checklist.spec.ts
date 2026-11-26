@@ -61,11 +61,27 @@ test.describe("Checklist", () => {
     await tick(page, "Task one").click();
     await tick(page, "Task two").click();
     await expect(page.getByText("2 selected")).toBeVisible();
-    await page.getByRole("button", { name: "Move to tomorrow" }).click();
+    // after 18:00 the page offers the same move for what is left of the day: use the selection bar
+    await page.getByRole("toolbar").getByRole("button", { name: "Move to tomorrow" }).click();
     await expect(page.getByText("Moved 2 to tomorrow")).toBeVisible();
     await expect(page.getByRole("button", { name: "Task one" })).toHaveCount(0);
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(page.getByRole("button", { name: "Task one" }).first()).toBeVisible();
+  });
+
+  test("several tasks are ticked at once and one Undo unticks them all", async ({ page }) => {
+    await open(page);
+    await quickAdd(page, "Tick one");
+    await quickAdd(page, "Tick two");
+    await page.getByRole("button", { name: "Select tasks" }).click();
+    await tick(page, "Tick one").click();
+    await tick(page, "Tick two").click();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(page.getByText("2 marked done")).toBeVisible();
+    await expect(tick(page, "Tick one", true)).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(tick(page, "Tick one", false)).toBeVisible();
+    await expect(tick(page, "Tick two", false)).toBeVisible();
   });
 
   test("the three views count their tasks", async ({ page }) => {

@@ -23,6 +23,7 @@ import {
   upcomingGroups,
 } from "../../src/tasks/groups";
 import { completeTask } from "../../src/tasks/link";
+import type { Task } from "../../src/tasks/model";
 import { useTasks } from "../../src/tasks/use-tasks";
 import { useStore, useT } from "../../src/store/provider";
 import {
@@ -154,20 +155,32 @@ export default function ChecklistScreen() {
   );
   const pickedTasks = () => allTasks.filter((x) => picked.has(x.id));
   const doneAll = () => {
-    for (const x of pickedTasks()) completeTask(store, x, true, today);
-    setPicked(new Set());
-  };
-  const tomorrowAll = () => {
-    const before = pickedTasks().map((x) => ({ id: x.id, day: x.day }));
-    for (const b of before) store.updateTask(b.id, { day: addDays(today, 1) });
+    const list = pickedTasks();
+    for (const x of list) completeTask(store, x, true, today);
     setPicked(new Set());
     toast({
-      message: t("movedToTomorrow", { n: before.length }),
+      message: t("markedDone", { n: list.length }),
+      actionLabel: t("undo"),
+      onAction: () => {
+        for (const x of list) completeTask(store, x, false, today);
+      },
+    });
+  };
+  /** Moves tasks to a day; the message offers Undo, which puts each one back on its own day. */
+  const moveAll = (list: Task[], day: string, key: "movedToTomorrow" | "movedToToday") => {
+    const before = list.map((x) => ({ id: x.id, day: x.day }));
+    for (const b of before) store.updateTask(b.id, { day });
+    toast({
+      message: t(key, { n: before.length }),
       actionLabel: t("undo"),
       onAction: () => {
         for (const b of before) store.updateTask(b.id, { day: b.day });
       },
     });
+  };
+  const tomorrowAll = () => {
+    moveAll(pickedTasks(), addDays(today, 1), "movedToTomorrow");
+    setPicked(new Set());
   };
   const deleteAll = () => {
     const gone = pickedTasks().map((x) => ({ task: x, steps: store.subtasksOf(x.id) }));
@@ -201,18 +214,7 @@ export default function ChecklistScreen() {
     [ids[i], ids[j]] = [ids[j]!, ids[i]!];
     store.reorderTasks(ids);
   };
-  const moveToTomorrow = () => {
-    const before = unfinished.map((x) => ({ id: x.id, day: x.day }));
-    const tomorrow = addDays(today, 1);
-    for (const x of unfinished) store.updateTask(x.id, { day: tomorrow });
-    toast({
-      message: t("movedToTomorrow", { n: before.length }),
-      actionLabel: t("undo"),
-      onAction: () => {
-        for (const b of before) store.updateTask(b.id, { day: b.day });
-      },
-    });
-  };
+  const moveToTomorrow = () => moveAll(unfinished, addDays(today, 1), "movedToTomorrow");
 
   const avatar = state !== "signed_out" && email ? email.charAt(0).toUpperCase() : "·";
 
@@ -455,9 +457,7 @@ export default function ChecklistScreen() {
               </SectionLabel>
               {g.key === "overdue" && (
                 <Pressable
-                  onPress={() => {
-                    for (const task of g.tasks) store.updateTask(task.id, { day: today });
-                  }}
+                  onPress={() => moveAll(g.tasks, today, "movedToToday")}
                   accessibilityRole="button"
                   hitSlop={8}
                 >
