@@ -26,6 +26,7 @@ import { showToast } from "./toast";
 import { Icon } from "./ui";
 
 export function Ring({ done, total }: { done: number; total: number }) {
+  const { t } = useT();
   const r = 31;
   const c = 2 * Math.PI * r;
   const f = total === 0 ? 0 : done / total;
@@ -33,6 +34,7 @@ export function Ring({ done, total }: { done: number; total: number }) {
     <div
       className="ring"
       role="progressbar"
+      aria-label={t("progressToday", { done, total })}
       aria-valuemin={0}
       aria-valuemax={total}
       aria-valuenow={done}

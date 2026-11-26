@@ -297,6 +297,7 @@ export function NotePage({ id }: { id: string }) {
   };
   const remove = () => {
     store.deleteNote(id);
+    showToast(t("noteDeleted"), { label: t("undo"), run: () => store.restoreNote(id) });
     go(note.folderId ? `#/notes/${note.folderId}` : "#/notes");
   };
   const action = (icon: string, label: string, fn: () => void, danger = false) => (

@@ -10,8 +10,10 @@
     <meta name="theme-color" content="#5b67e0" />
     <script src="config.js"></script>
     <script>
-      // A startup failure shows on the page instead of a blank screen.
+      // A startup failure shows on the page instead of a blank screen. Once the app is running, a
+      // stray error must not replace it (it goes to the crash log in Settings instead).
       function showFailure(e) {
+        if (window.__appStarted) return;
         var box = document.getElementById("root") || document.body;
         box.textContent = "Could not start: " + (e && (e.message || e.reason || e));
         box.style.cssText = "padding:24px;font:14px system-ui;color:#b4463b";

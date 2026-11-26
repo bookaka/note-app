@@ -1,16 +1,18 @@
 /** The notes (P14): folders as rows you open (with a breadcrumb), pinned cards, then the notes. */
 import { router } from "expo-router";
+import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../src/ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NewFolderButton } from "../../src/components/folder-actions";
-import { NoteCard, NoteRow } from "../../src/components/note-row";
+import { NoteCard, NoteRow, type Pick } from "../../src/components/note-row";
 import type { FolderNode } from "../../src/store";
 import { useNewNote } from "../../src/new-note";
 import { Icon } from "../../src/ui/icon";
 import { Appear, pressable } from "../../src/ui/motion";
 import { tintOf } from "../../src/ui/style-colors";
-import { useStoreQuery, useT } from "../../src/store/provider";
+import { useStore, useStoreQuery, useT } from "../../src/store/provider";
+import { useToast } from "../../src/ui/toast";
 import { useUiState } from "../../src/ui-state";
 import { Card, Divider, GlassButton, Screen, SectionLabel, Title } from "../../src/ui/kit";
 import { BAR_SPACE } from "../../src/ui/tab-bar";
@@ -38,6 +40,31 @@ export default function NotesScreen() {
   const { t } = useT();
   const p = usePalette();
   const newNote = useNewNote();
+  const store = useStore();
+  const showToast = useToast();
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const selecting = picked.size > 0;
+  const pickOf = (id: string): Pick => ({
+    active: selecting,
+    picked: picked.has(id),
+    toggle: () =>
+      setPicked((cur) => {
+        const next = new Set(cur);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+  });
+  const deleteSelected = () => {
+    const ids = [...picked];
+    store.deleteNotes(ids);
+    setPicked(new Set());
+    showToast({
+      message: ids.length === 1 ? t("noteDeleted") : t("notesDeleted", { count: ids.length }),
+      actionLabel: t("undo"),
+      onAction: () => store.restoreNotes(ids),
+      duration: 8000, // long enough to read it and to reach for Undo
+    });
+  };
   const refresh = usePullRefresh();
   const insets = useSafeAreaInsets();
   const { place, setPlace } = useUiState();
@@ -101,6 +128,33 @@ export default function NotesScreen() {
               </View>
             </ScrollView>
           )}
+          {selecting && (
+            <View
+              style={[styles.selectBar, { backgroundColor: p.surface, borderColor: p.hairline }]}
+            >
+              <Text style={{ flex: 1, fontWeight: "600" }} accessibilityLiveRegion="polite">
+                {t("selectedNotes", { count: picked.size })}
+              </Text>
+              <Pressable
+                onPress={deleteSelected}
+                accessibilityRole="button"
+                accessibilityLabel={t("deleteSelected")}
+                hitSlop={8}
+                style={styles.selectAction}
+              >
+                <Icon name="trash-2" size={18} color={p.danger} />
+                <Text style={{ color: p.danger, fontWeight: "700" }}>{t("delete")}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setPicked(new Set())}
+                accessibilityRole="button"
+                hitSlop={8}
+                style={styles.selectAction}
+              >
+                <Text style={{ color: p.accent, fontWeight: "700" }}>{t("doneSelecting")}</Text>
+              </Pressable>
+            </View>
+          )}
           <View style={styles.header}>
             <Title style={{ flex: 1 }}>{title}</Title>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -156,7 +210,7 @@ export default function NotesScreen() {
           {pairs.map((pair) => (
             <View key={pair[0]!.id} style={{ flexDirection: "row", gap: 10 }}>
               {pair.map((n) => (
-                <NoteCard key={n.id} note={n} />
+                <NoteCard key={n.id} note={n} pick={pickOf(n.id)} />
               ))}
             </View>
           ))}
@@ -169,7 +223,7 @@ export default function NotesScreen() {
               {rest.map((n, i) => (
                 <Appear key={n.id} index={i}>
                   {i > 0 && <Divider inset={16} />}
-                  <NoteRow note={n} />
+                  <NoteRow note={n} pick={pickOf(n.id)} />
                 </Appear>
               ))}
             </Card>
@@ -233,6 +287,16 @@ export default function NotesScreen() {
 }
 
 const styles = StyleSheet.create({
+  selectBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  selectAction: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   crumbs: { flexDirection: "row", alignItems: "center", gap: 6 },
   folderRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },

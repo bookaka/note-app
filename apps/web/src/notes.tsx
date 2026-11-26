@@ -1,5 +1,5 @@
 /** Notes: folders as rows with a breadcrumb, pinned cards, tags and the list of notes. */
-import { useState } from "react";
+import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import { errorKey } from "../../mobile/src/errors";
 import { translate } from "../../mobile/src/i18n";
 import type { FolderNode, NoteRow } from "../../mobile/src/store";
@@ -33,11 +33,39 @@ export function tileStyle(
   return tint ? { background: `${tint}33`, color: tint } : undefined;
 }
 
-export function NoteLine({ n }: { n: NoteRow }) {
+export interface Pick {
+  /** Selecting: a row is ticked instead of opened. */
+  active: boolean;
+  picked: boolean;
+  toggle: () => void;
+}
+
+export function NoteLine({ n, pick }: { n: NoteRow; pick?: Pick }) {
   const { t, date } = useT();
   const style = useStoreQuery((s) => s.listStyles()[n.id]);
+  const Row = pick?.active ? "div" : "a";
+  const rowProps = pick?.active
+    ? {
+        role: "checkbox",
+        "aria-checked": pick.picked,
+        "aria-label": n.title.trim() || n.snippet.split("\n")[0] || t("emptyNote"),
+        tabIndex: 0,
+        onClick: pick.toggle,
+        onKeyDown: (e: KeyboardEvent) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            pick.toggle();
+          }
+        },
+      }
+    : { href: `#/note/${n.id}` };
   return (
-    <a className="row link-row" href={`#/note/${n.id}`}>
+    <Row className={`row link-row${pick?.picked ? " picked" : ""}`} {...rowProps}>
+      {pick?.active && (
+        <span className={`pick-box${pick.picked ? " on" : ""}`} aria-hidden>
+          {pick.picked && <Icon name="check" size={13} />}
+        </span>
+      )}
       <span className="tile" style={tileStyle(style?.color)}>
         {style?.icon ? (
           <span style={{ fontSize: 19 }}>{style.icon}</span>
@@ -64,7 +92,7 @@ export function NoteLine({ n }: { n: NoteRow }) {
         )}
         {date(n.updatedAt)}
       </span>
-    </a>
+    </Row>
   );
 }
 
@@ -79,6 +107,32 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
       : s.listNotes(folderId ? { kind: "folder", id: folderId } : { kind: "all" }),
   );
   const [sheet, setSheet] = useState<"folder" | "rename" | "template" | "style" | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const pickOf = (id: string): Pick => ({
+    active: selecting,
+    picked: picked.has(id),
+    toggle: () =>
+      setPicked((cur) => {
+        const next = new Set(cur);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+  });
+  const endSelecting = () => {
+    setSelecting(false);
+    setPicked(new Set());
+  };
+  const deleteSelected = () => {
+    const ids = [...picked];
+    if (ids.length === 0) return;
+    store.deleteNotes(ids);
+    showToast(ids.length === 1 ? t("noteDeleted") : t("notesDeleted", { count: ids.length }), {
+      label: t("undo"),
+      run: () => store.restoreNotes(ids),
+    });
+    endSelecting();
+  };
   const itemStyles = useStoreQuery((s) => s.listStyles());
   const path = folderId ? findPath(roots, folderId) : null;
   const current = path?.[path.length - 1];
@@ -148,9 +202,30 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
         <button className="btn ghost" onClick={() => setSheet("template")}>
           <Icon name="copy" size={16} /> {t("fromTemplate")}
         </button>
-        <button className="btn" onClick={newNote}>
-          <Icon name="plus" size={16} /> {t("newNote")}
-        </button>
+        {selecting ? (
+          <>
+            <span className="sub" role="status" aria-live="polite">
+              {t("selectedNotes", { count: picked.size })}
+            </span>
+            <button className="btn danger" disabled={picked.size === 0} onClick={deleteSelected}>
+              {t("deleteSelected")}
+            </button>
+            <button className="btn ghost" onClick={endSelecting}>
+              {t("doneSelecting")}
+            </button>
+          </>
+        ) : (
+          <>
+            {notes.length > 0 && (
+              <button className="btn ghost" onClick={() => setSelecting(true)}>
+                {t("selectNotes")}
+              </button>
+            )}
+            <button className="btn" onClick={newNote}>
+              <Icon name="plus" size={16} /> {t("newNote")}
+            </button>
+          </>
+        )}
       </div>
 
       {!tag && tags.length > 0 && !folderId && (
@@ -194,8 +269,18 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
             {pinned.map((n) => (
               <a
                 key={n.id}
-                className="card pin-card"
+                className={`card pin-card${selecting && picked.has(n.id) ? " picked" : ""}`}
                 href={`#/note/${n.id}`}
+                {...(selecting
+                  ? {
+                      role: "checkbox",
+                      "aria-checked": picked.has(n.id),
+                      onClick: (e: MouseEvent) => {
+                        e.preventDefault();
+                        pickOf(n.id).toggle();
+                      },
+                    }
+                  : {})}
                 style={
                   itemStyles[n.id]?.color
                     ? { borderColor: tintOf(itemStyles[n.id]!.color) ?? undefined }
@@ -222,7 +307,7 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
           <div className="label">{pinned.length > 0 ? t("recent") : t("allNotes")}</div>
           <div className="card">
             {rest.map((n) => (
-              <NoteLine key={n.id} n={n} />
+              <NoteLine key={n.id} n={n} pick={pickOf(n.id)} />
             ))}
           </div>
         </>

@@ -8,14 +8,17 @@ import { buildBackup, importFiles } from "./backup";
 import { disablePush, enablePush, pushState, type PushState } from "./push-web";
 import { ocrEnabled, setOcrEnabled } from "./ocr-web";
 import { showToast } from "./toast";
-import { useSession } from "./sync";
+import { useSession, useSyncStatus } from "./sync";
+import { clearLog, readLog, reportFor } from "../../mobile/src/diagnostics";
 import { Icon, download, go } from "./ui";
 import { ask } from "./confirm";
 
 export function SettingsPage() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const store = useStore();
   const { email, session, api, state } = useSession();
+  const status = useSyncStatus();
+  const errors = useStoreQuery((s) => readLog(s).length);
   const theme = useStoreQuery((s) => s.getSetting("theme")) ?? "system";
   const language = useStoreQuery((s) => s.getSetting("language")) ?? "system";
   const remind = defaultRemind(useStoreQuery((s) => s.getSetting("defaultRemind")));
@@ -78,6 +81,7 @@ export function SettingsPage() {
       <div className="label">{t("defaultRemind")}</div>
       <select
         className="field"
+        aria-label={t("defaultRemind")}
         value={remind === null ? "none" : String(remind)}
         onChange={(e) => store.setSetting("defaultRemind", e.target.value)}
       >
@@ -197,6 +201,37 @@ export function SettingsPage() {
         </label>
       </div>
       <div className="sub">{t("webBackupHint")}</div>
+
+      <div className="label">{t("diagnostics")}</div>
+      <div className="sub">{t("diagnosticsHint")}</div>
+      <div className="actions">
+        <span className="sub" role="status">
+          {errors > 0 ? t("diagnosticsCount", { count: errors }) : t("diagnosticsNone")}
+        </span>
+        <span className="grow" />
+        <button
+          className="btn ghost small"
+          onClick={() => {
+            const report = reportFor(store, {
+              app: "web",
+              platform: navigator.userAgent.slice(0, 80),
+              language: lang,
+              sync: status.kind,
+            });
+            void navigator.clipboard
+              .writeText(report)
+              .then(() => showToast(t("diagnosticsCopied")))
+              .catch(() => undefined);
+          }}
+        >
+          {t("diagnosticsCopy")}
+        </button>
+        {errors > 0 && (
+          <button className="btn ghost small" onClick={() => clearLog(store)}>
+            {t("clear")}
+          </button>
+        )}
+      </div>
 
       <div className="label">{t("webShortcuts")}</div>
       <div className="sub">{t("webShortcutsText")}</div>

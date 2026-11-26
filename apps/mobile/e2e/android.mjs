@@ -11,7 +11,7 @@
  *   pnpm e2e:android            all scenarios
  *   pnpm e2e:android notes      the scenarios whose name contains "notes"
  */
-import { Device, findWidest } from "./android-ui.mjs";
+import { auditNodes, Device, findWidest } from "./android-ui.mjs";
 
 const d = new Device();
 const run = Date.now().toString(36).slice(-5);
@@ -23,6 +23,9 @@ const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)
 /** @param {string} name @param {() => Promise<void>} body */
 async function scenario(name, body) {
   if (only.length > 0 && !only.some((o) => name.includes(o))) return;
+  // E2E_SKIP="offline,search": scenarios left out (a phone that is not signed in has no sync banner)
+  const skip = (process.env.E2E_SKIP ?? "").split(",").filter(Boolean);
+  if (skip.some((o) => name.includes(o))) return;
   const t0 = Date.now();
   process.stdout.write(`  ${name} ... `);
   try {
@@ -194,12 +197,16 @@ await scenario(
     await d.tap("Title");
     await d.type(title);
     await sleep(900); // the title is saved shortly after typing
+    // the "saved" line can appear and move the button just before the tap: try once more
     await d.tap({ desc: "Add a sub-page" });
-    await d.waitFor("Title");
+    await d.waitFor("Title", { ms: 4000 }).catch(async () => {
+      await d.tap({ desc: "Add a sub-page" });
+      await d.waitFor("Title");
+    });
     await d.tap("Title");
     await d.type(child);
     await sleep(900);
-    await d.back(); // to the parent
+    await d.tap({ desc: "Navigate up" }); // to the parent
     await d.waitFor({ desc: "Navigate up" });
     await d.waitFor({ contains: child }); // the sub-page chip
 
@@ -212,7 +219,7 @@ await scenario(
     await d.tap("Save");
     await sleep(600);
 
-    await d.back();
+    await d.tap({ desc: "Navigate up" });
     await d.waitFor("Pinned");
     await d.waitFor({ contains: title });
     // the sub-page is not on the top level, the parent says it has one
@@ -228,6 +235,36 @@ await scenario(
   },
 );
 
+await scenario(
+  "notes: several are selected with a long press, deleted together and brought back with Undo",
+  async () => {
+    const a = `E2E sel A ${run}`;
+    const b = `E2E sel B ${run}`;
+    await d.tap({ desc: "Notes" });
+    for (const title of [a, b]) {
+      await d.tap({ desc: "New note" });
+      await d.tap("Title");
+      await d.type(title);
+      await sleep(900);
+      await d.tap({ desc: "Navigate up" });
+      await d.waitFor({ desc: "New note" });
+      await d.waitFor({ contains: title });
+    }
+    await d.longPress({ contains: a });
+    await d.waitFor({ starts: "1 selected" });
+    await d.tap({ contains: b });
+    await d.waitFor({ starts: "2 selected" });
+    await d.tap({ desc: "Delete selected" });
+    await d.waitFor({ starts: "2 notes moved" }); // the message that offers Undo says it was done
+    await d.tap({ desc: "Undo" }, 4000); // the message stays only a few seconds
+    await sleep(500);
+    await d.waitFor({ contains: a });
+    await d.waitFor({ contains: b });
+    await sweep();
+    await d.tap({ desc: "Checklist" });
+  },
+);
+
 await scenario("search: finds a note by its title", async () => {
   const title = `E2E find ${run}`;
   await d.tap({ desc: "Notes" });
@@ -235,7 +272,7 @@ await scenario("search: finds a note by its title", async () => {
   await d.tap("Title");
   await d.type(title);
   await sleep(900);
-  await d.back();
+  await d.tap({ desc: "Navigate up" });
   await d.tap({ desc: "Search" });
   await d.waitFor({ contains: "Search" });
   await d
@@ -266,6 +303,28 @@ await scenario(
     if (await d.see({ starts: "Offline" }))
       await d.tap({ contains: "Retry" }).catch(() => undefined);
     await d.waitFor({ starts: "Offline" }, { gone: true, ms: 90_000 });
+  },
+);
+
+await scenario(
+  "accessibility: every control on the four tabs has something to announce",
+  async () => {
+    const dpi = d.density();
+    const unnamed = [];
+    const small = new Set();
+    for (const tab of ["Checklist", "Calendar", "Notes", "Search"]) {
+      await d.tap({ desc: tab });
+      await sleep(1200);
+      const found = auditNodes(await d.dump(), dpi);
+      unnamed.push(...found.unnamed.map((u) => `${tab}: ${u}`));
+      for (const s of found.small) small.add(`${tab}: ${s}`);
+    }
+    if (small.size > 0)
+      console.log(`
+      smaller than 36dp (a hint, not a failure): ${[...small].join("; ")}`);
+    if (unnamed.length > 0)
+      throw new Error(`controls with nothing to announce: ${unnamed.join("; ")}`);
+    await d.tap({ desc: "Checklist" });
   },
 );
 

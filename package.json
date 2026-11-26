@@ -36,6 +36,7 @@
     "e2e:android": "node apps/mobile/e2e/android.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.57.0",
     "@types/node": "^26.6.6",

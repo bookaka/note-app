@@ -148,7 +148,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
           />
           <kbd>esc</kbd>
         </div>
-        <div className="palette-list" ref={list} role="listbox">
+        <div className="palette-list" ref={list} role="listbox" aria-label={t("webPalette")}>
           {q.trim() !== "" && flat.length === 0 && (
             <div className="sub" style={{ padding: 16 }}>
               {t("noResults")}

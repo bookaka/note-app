@@ -5,15 +5,16 @@
  */
 import Constants from "expo-constants";
 import { router, type Href } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, Share, View } from "react-native";
 import { Text } from "../src/ui/text";
 import { AccountSection } from "../src/components/account-section";
 import { SyncStatusLine } from "../src/components/sync-status";
 import { SyncWarningsSection } from "../src/components/sync-warnings";
 import { createLargeTestNote } from "../src/dev-tools";
+import { readLog, reportFor } from "../src/diagnostics";
 import type { LanguageSetting, ThemeSetting } from "../src/store";
 import { useStore, useStoreQuery, useT } from "../src/store/provider";
-import { useNotices, useSession } from "../src/sync/provider";
+import { useNotices, useSession, useSyncStatus } from "../src/sync/provider";
 import { defaultRemind } from "../src/tasks/edit";
 import { Icon, type IconName } from "../src/ui/icon";
 import { Card, Divider, SectionLabel, Segmented } from "../src/ui/kit";
@@ -24,7 +25,7 @@ import { usePalette, useThemeSetting } from "../src/ui/theme";
 const REMIND_CYCLE: (number | null)[] = [15, 0, 5, 60, 1440, null];
 
 export default function SettingsSheet() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const p = usePalette();
   const store = useStore();
   const { state, email } = useSession();
@@ -43,6 +44,8 @@ export default function SettingsSheet() {
     store.setSetting("defaultRemind", next === null ? "none" : String(next));
   };
 
+  const errorCount = useStoreQuery((s) => readLog(s).length);
+  const syncStatus = useSyncStatus();
   const link = (icon: IconName, label: string, onPress: () => void, detail?: string) => (
     <Pressable
       onPress={onPress}
@@ -141,6 +144,21 @@ export default function SettingsSheet() {
         )}
         <Divider inset={14} />
         {link("trash-2", t("trash"), () => go("/trash"))}
+        <Divider inset={14} />
+        {link(
+          "life-buoy",
+          t("diagnostics"),
+          () =>
+            void Share.share({
+              message: reportFor(store, {
+                app: Constants.expoConfig?.version ?? "0.0.0",
+                platform: Platform.OS,
+                language: lang,
+                sync: syncStatus.kind,
+              }),
+            }),
+          errorCount > 0 ? t("diagnosticsCount", { count: errorCount }) : t("diagnosticsNone"),
+        )}
       </Card>
 
       <View style={{ gap: 8 }}>

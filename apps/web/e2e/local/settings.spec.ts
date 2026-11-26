@@ -4,6 +4,19 @@ import { text, utf8, writeZip } from "../../src/zip";
 import { newNote, open, quickAdd, settle, tick, typeInNote } from "./helpers";
 
 test.describe("Settings", () => {
+  test("an uncaught error is kept in the on-device log and can be cleared", async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+      setTimeout(() => {
+        throw new Error("e2e boom for ada@example.com");
+      }, 0);
+    });
+    await open(page, "settings");
+    await expect(page.getByText("1 recent errors")).toBeVisible();
+    await page.getByRole("button", { name: "Clear", exact: true }).click();
+    await expect(page.getByText("No errors")).toBeVisible();
+  });
+
   test("? lists the keyboard shortcuts, and one of them works", async ({ page }) => {
     await open(page);
     await page.keyboard.press("?");

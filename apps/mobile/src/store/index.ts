@@ -53,7 +53,8 @@ export type SettingKey =
   | "defaultRemind"
   | "morningSummary"
   | "lastNotifAction"
-  | "gettingStarted";
+  | "gettingStarted"
+  | "diagnostics";
 export { InvalidTaskError } from "./tasks";
 export type { Task, TaskInput } from "../tasks/model";
 export type ThemeSetting = "system" | "light" | "dark";
@@ -132,6 +133,15 @@ export class LocalStore {
     this.write(() => notes.moveNote(this.ctx, id, folderId));
   deleteNote = (id: string) => this.write(() => notes.deleteNote(this.ctx, id));
   restoreNote = (id: string) => this.write(() => notes.restoreNote(this.ctx, id));
+  /** Several notes to the trash (or back) as one change, so one Undo brings them all back. */
+  deleteNotes = (ids: string[]) =>
+    this.write(() => {
+      for (const id of ids) notes.deleteNote(this.ctx, id);
+    });
+  restoreNotes = (ids: string[]) =>
+    this.write(() => {
+      for (const id of ids) notes.restoreNote(this.ctx, id);
+    });
   purgeNote = (id: string) => this.write(() => notes.purgeNote(this.ctx, id));
   discardIfEmpty = (id: string) =>
     this.write(

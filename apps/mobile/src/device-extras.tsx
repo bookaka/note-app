@@ -19,6 +19,7 @@ import {
   snoozeTask,
   taskOfResponse,
 } from "./expo-reminders";
+import { record } from "./diagnostics";
 import { systemRecognizer } from "./expo-ocr";
 import { runOcr } from "./ocr";
 import { reconcileReminders } from "./reminders";
@@ -36,6 +37,23 @@ const DEBOUNCE_MS = 1500;
 export function DeviceExtras() {
   const store = useStore();
   const { t, lang } = useT();
+
+  // Errors nobody caught are written to the on-device crash log before the app goes on (or stops).
+  useEffect(() => {
+    type Handler = (error: unknown, fatal?: boolean) => void;
+    const utils = (
+      globalThis as {
+        ErrorUtils?: { getGlobalHandler(): Handler; setGlobalHandler(h: Handler): void };
+      }
+    ).ErrorUtils;
+    if (!utils) return;
+    const previous = utils.getGlobalHandler();
+    utils.setGlobalHandler((error, fatal) => {
+      record(store, "error", error);
+      previous(error, fatal);
+    });
+    return () => utils.setGlobalHandler(previous);
+  }, [store]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;

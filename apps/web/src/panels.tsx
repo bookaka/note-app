@@ -103,7 +103,12 @@ export function SharePanel({ noteId, onClose }: { noteId: string; onClose: () =>
         {teamList.length > 0 && (
           <label>
             <span className="label-s">{t("shareThroughTeam")}</span>
-            <select className="field" defaultValue="" onChange={(e) => pickTeam(e.target.value)}>
+            <select
+              className="field"
+              aria-label={t("shareThroughTeam")}
+              defaultValue=""
+              onChange={(e) => pickTeam(e.target.value)}
+            >
               <option value="">—</option>
               {teamList.map((tm) => (
                 <option key={tm.id} value={tm.id}>

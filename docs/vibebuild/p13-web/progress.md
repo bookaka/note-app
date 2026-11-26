@@ -92,3 +92,10 @@ not run against the live server from the browser. Not committed.
 
 - `pnpm e2e:web`: Playwright in a real browser. The `local` project (25 tests) needs no server; the `live` project (10 tests) starts a throwaway PostgreSQL database (docker compose) and the real Go server and drives two browsers. `--project=local|live` picks one; `E2E_CHANNEL=msedge` uses an installed Edge instead of Playwright's Chromium. CI runs it in the `web-e2e` job.
 - `pnpm e2e:android`: adb and uiautomator against a running emulator or phone with the development build open on the Checklist tab and Metro running (`ADB=/path/to/adb`, `ANDROID_SERIAL` when several devices). Seven scenarios (tasks, swipe, views, calendar, notes with sub-page/pin/colour, search, settings); what a run makes is named `E2E …` and swept away at the end. `pnpm e2e:android notes` runs the scenarios whose name contains "notes".
+
+## Android in CI, accessibility, big data, crash log
+
+- `.github/workflows/android-e2e.yml` builds the development client, starts an emulator and runs `apps/mobile/e2e/ci-run.sh` every night and on demand (not on every push). The scenario that needs a signed-in account (the offline banner) is left out there with `E2E_SKIP=offline`. It has not run on GitHub yet: first run it by hand (Actions > Android e2e > Run workflow) and read the screenshots it uploads on failure.
+- Web accessibility: `apps/web/e2e/local/a11y.spec.ts` runs axe (WCAG 2.1 A and AA) on every screen, the note, its menu and the command palette, in light and dark. Android: the `accessibility` scenario fails when a control on the four tabs has nothing to announce and lists controls under 36dp.
+- Big data: `apps/mobile/src/store/perf.test.ts` seeds 3000 notes and 3000 tasks and keeps every read inside a budget (on a laptop each is well under 50 ms).
+- Crash log: uncaught errors are kept in a setting (20 at most, emails and tokens taken out) and shown in Settings > Diagnostics, where the person can copy or share a report. Nothing is sent anywhere. A remote crash service would be a separate decision (it needs a server or a vendor).

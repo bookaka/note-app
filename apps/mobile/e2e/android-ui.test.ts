@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { center, findNode, matches, parseNodes } from "./android-ui.mjs";
+import { auditNodes, center, findNode, matches, parseNodes } from "./android-ui.mjs";
 
 const XML = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">
 <node index="0" text="" resource-id="" class="android.widget.FrameLayout" content-desc="" checkable="false" checked="false" clickable="false" bounds="[0,0][1080,2400]">
@@ -37,5 +37,16 @@ describe("the Android screen reader", () => {
 
   it("taps in the middle of a control", () => {
     expect(center(findNode(nodes, "Add a task")!)).toEqual({ x: 280, y: 2070 });
+  });
+
+  it("finds controls with nothing to announce, and small ones", () => {
+    const xml = `<hierarchy>
+<node text="" content-desc="" class="android.view.View" clickable="true" checkable="false" checked="false" bounds="[0,0][200,200]" />
+<node text="" content-desc="" class="android.view.View" clickable="true" checkable="false" checked="false" bounds="[300,0][500,200]"><node text="Named by its content" content-desc="" class="android.widget.TextView" clickable="false" checkable="false" checked="false" bounds="[310,10][490,60]" /></node>
+<node text="" content-desc="Tiny" class="android.view.View" clickable="true" checkable="false" checked="false" bounds="[600,0][630,30]" />
+</hierarchy>`;
+    const a = auditNodes(parseNodes(xml), 160);
+    expect(a.unnamed).toEqual(["View [0,0][200,200]"]);
+    expect(a.small).toEqual(["Tiny"]);
   });
 });

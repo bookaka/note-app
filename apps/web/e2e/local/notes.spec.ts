@@ -80,6 +80,38 @@ test.describe("Notes", () => {
     await expect(page.getByRole("link", { name: /Keep me/ })).toBeVisible();
   });
 
+  test("several notes are selected and deleted together, and one Undo brings them all back", async ({
+    page,
+  }) => {
+    await newNote(page, "Del A");
+    await newNote(page, "Del B");
+    await newNote(page, "Stay C");
+    await settle(page);
+    await open(page, "notes");
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Del A" }).click();
+    await page.getByRole("checkbox", { name: "Del B" }).click();
+    await expect(page.getByText("2 selected")).toBeVisible();
+    await page.getByRole("button", { name: "Delete selected" }).click();
+    await expect(page.getByText("2 notes moved to the trash")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Del A/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Stay C/ })).toBeVisible();
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("link", { name: /Del A/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Del B/ })).toBeVisible();
+  });
+
+  test("deleting one note offers Undo", async ({ page }) => {
+    await newNote(page, "Oops");
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByText("Note moved to the trash")).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await open(page, "notes");
+    await expect(page.getByRole("link", { name: /Oops/ })).toBeVisible();
+  });
+
   test("a note is made from a template and downloaded as Markdown", async ({ page }) => {
     await open(page, "notes");
     await page.getByRole("button", { name: "New note from a template" }).click();

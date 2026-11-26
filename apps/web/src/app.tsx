@@ -193,18 +193,10 @@ function Shell({ route }: { route: string[] }) {
           </a>
         ))}
         <div className="grow" />
-        <button
-          className="nav-search"
-          onClick={() => setPaletteOpen(true)}
-          aria-label={t("webPalette")}
-        >
+        <button className="nav-search" onClick={() => setPaletteOpen(true)}>
           <Icon name="search" size={18} /> <span>{t("tabSearch")}</span> <kbd>Ctrl K</kbd>
         </button>
-        <a
-          href="#/settings"
-          aria-label={t("settings")}
-          className={`account${active === "settings" ? " on" : ""}`}
-        >
+        <a href="#/settings" className={`account${active === "settings" ? " on" : ""}`}>
           <span className="avatar">{(email ?? "?").charAt(0).toUpperCase()}</span>
           <span className="who">
             <span>{email}</span>

@@ -6,9 +6,10 @@
   --fill: #ececf3;
   --text: #17181d;
   --soft: #3f4350;
-  --muted: #6b6f7b;
-  --faint: #8b8f9a;
+  --muted: #5d616d;
+  --faint: #626672;
   --accent: #5b67e0;
+  --accent-text: #4553c9;
   --accent-soft: rgba(91, 103, 224, 0.12);
   --on-accent: #ffffff;
   --danger: #b4463b;
@@ -31,6 +32,7 @@
     --muted: #b8bccb;
     --faint: #9096a6;
     --accent: #97a1f5;
+    --accent-text: #97a1f5;
     --accent-soft: rgba(151, 161, 245, 0.16);
     --on-accent: #101226;
     --danger: #f08a7e;
@@ -53,6 +55,7 @@
   --muted: #b8bccb;
   --faint: #9096a6;
   --accent: #97a1f5;
+  --accent-text: #97a1f5;
   --accent-soft: rgba(151, 161, 245, 0.16);
   --on-accent: #101226;
   --danger: #f08a7e;
@@ -169,7 +172,7 @@ p {
 }
 .btn.ghost {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .btn.danger {
   background: transparent;
@@ -499,7 +502,7 @@ select.field {
 }
 .nav > a.on {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .nav .brand {
   color: var(--text);
@@ -638,7 +641,11 @@ iframe.editor {
   gap: 4px;
   padding: 4px 0;
 }
-.cal-day .wd {
+.cal-head .wd {
+  text-align: center;
+  padding-bottom: 2px;
+}
+.cal .wd {
   font-size: 11px;
   font-weight: 600;
   color: var(--muted);
@@ -1486,7 +1493,7 @@ kbd {
 }
 .palette-row.on {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .palette-row .name,
 .palette-row .meta {
@@ -1790,4 +1797,24 @@ kbd {
   border-bottom-width: 2px;
   border-radius: 6px;
   background: var(--fill);
+}
+
+/* choosing several notes */
+.row.picked {
+  background: var(--accent-soft);
+}
+.pick-box {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.pick-box.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }

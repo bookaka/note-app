@@ -82,6 +82,37 @@ export function findWidest(nodes, q) {
   return hits[0];
 }
 
+/**
+ * What a screen reader would trip on: a control with nothing to announce (no text or label of its
+ * own, and nothing with text inside its bounds), and a control smaller than 36dp either way
+ * (reported separately: a view may take touches beyond its bounds, so a small one is a hint).
+ * @param {UiNode[]} nodes @param {number} [density] dots per inch, 160 = 1dp per pixel
+ */
+export function auditNodes(nodes, density = 160) {
+  const dp = density / 160;
+  /** @type {string[]} */
+  const unnamed = [];
+  /** @type {string[]} */
+  const small = [];
+  for (const n of nodes) {
+    if (!n.clickable) continue;
+    const inside = nodes.some(
+      (m) =>
+        m !== n &&
+        (m.text !== "" || m.desc !== "") &&
+        m.x1 >= n.x1 &&
+        m.y1 >= n.y1 &&
+        m.x2 <= n.x2 &&
+        m.y2 <= n.y2,
+    );
+    const where = `${n.cls.split(".").pop()} [${n.x1},${n.y1}][${n.x2},${n.y2}]`;
+    if (n.text === "" && n.desc === "" && !inside) unnamed.push(where);
+    if ((n.x2 - n.x1) / dp < 36 || (n.y2 - n.y1) / dp < 36)
+      small.push(`${n.text || n.desc || where}`);
+  }
+  return { unnamed, small };
+}
+
 /** @param {UiNode} n */
 export const center = (n) => ({
   x: Math.round((n.x1 + n.x2) / 2),
@@ -165,6 +196,20 @@ export class Device {
     }
   }
 
+  /** Presses and holds the control that matches. @param {Query} q */
+  async longPress(q) {
+    await this.waitFor(q);
+    const n = findWidest(await this.dump(), q); // the row, not the text inside it
+    if (!n) throw new Error(`nothing to press: ${JSON.stringify(q)}`);
+    const c = center(n);
+    // a swipe that does not move is not read as a long press; a held touch is
+    this.run([
+      "shell",
+      `input motionevent DOWN ${c.x} ${c.y}; sleep 1.2; input motionevent UP ${c.x} ${c.y}`,
+    ]);
+    await sleep(800);
+  }
+
   /** @param {string} text */
   async type(text) {
     this.run(["shell", "input", "text", text.replace(/ /g, "%s").replace(/&/g, "\\&")]);
@@ -221,6 +266,13 @@ export class Device {
     /** @type {unknown} */
     const png = this.run(["exec-out", "screencap", "-p"], { encoding: "buffer" });
     return import("node:fs").then((fs) => fs.writeFileSync(file, /** @type {Buffer} */ (png)));
+  }
+
+  /** The screen's density in dots per inch (160 = 1dp per pixel). */
+  density() {
+    const out = String(this.run(["shell", "wm", "density"]));
+    const m = /(?:Override|Physical) density: (\d+)/.exec(out);
+    return m ? Number(m[1]) : 160;
   }
 
   /** The visible texts and labels, for a failure message. */

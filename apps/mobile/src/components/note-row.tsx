@@ -14,7 +14,14 @@ export function noteTitle(note: Row, empty: string): string {
   return note.title.trim() || firstLine || empty;
 }
 
-export function NoteRow({ note }: { note: Row }) {
+/** Choosing several notes in a list: a long press starts, a press then ticks instead of opening. */
+export interface Pick {
+  active: boolean;
+  picked: boolean;
+  toggle: () => void;
+}
+
+export function NoteRow({ note, pick }: { note: Row; pick?: Pick }) {
   const { t, date } = useT();
   const p = usePalette();
   const style = useStoreQuery((s) => s.listStyles()[note.id]);
@@ -26,10 +33,25 @@ export function NoteRow({ note }: { note: Row }) {
     .join(" · ");
   return (
     <Pressable
-      style={pressable(styles.row)}
-      onPress={() => router.push(`/note/${note.id}`)}
-      accessibilityRole="button"
+      style={pressable([styles.row, pick?.picked && { backgroundColor: p.accentSoft }])}
+      onPress={() => (pick?.active ? pick.toggle() : router.push(`/note/${note.id}`))}
+      onLongPress={pick ? () => pick.toggle() : undefined}
+      accessibilityRole={pick?.active ? "checkbox" : "button"}
+      accessibilityState={pick?.active ? { checked: pick.picked } : undefined}
+      accessibilityHint={pick && !pick.active ? t("selectNote") : undefined}
     >
+      {pick?.active && (
+        <View
+          style={[
+            styles.pickBox,
+            pick.picked
+              ? { backgroundColor: p.accent, borderColor: p.accent }
+              : { borderColor: p.textFaint },
+          ]}
+        >
+          {pick.picked && <Icon name="check" size={13} color={p.onAccent} />}
+        </View>
+      )}
       <View style={[styles.tile, { backgroundColor: tint ? `${tint}33` : p.accentSoft }]}>
         {style?.icon ? (
           <Text style={{ fontSize: 19 }}>{style.icon}</Text>
@@ -68,7 +90,7 @@ export function NoteRow({ note }: { note: Row }) {
 }
 
 /** A pinned note as a card: two to a row, and a card alone in its row takes the whole row. */
-export function NoteCard({ note }: { note: Row }) {
+export function NoteCard({ note, pick }: { note: Row; pick?: Pick }) {
   const { t, date } = useT();
   const p = usePalette();
   const style = useStoreQuery((s) => s.listStyles()[note.id]);
@@ -80,9 +102,18 @@ export function NoteCard({ note }: { note: Row }) {
     .join("\n");
   return (
     <Pressable
-      onPress={() => router.push(`/note/${note.id}`)}
-      accessibilityRole="button"
-      style={pressable([styles.card, { backgroundColor: p.surface, borderColor: p.hairline }])}
+      onPress={() => (pick?.active ? pick.toggle() : router.push(`/note/${note.id}`))}
+      onLongPress={pick ? () => pick.toggle() : undefined}
+      accessibilityRole={pick?.active ? "checkbox" : "button"}
+      accessibilityState={pick?.active ? { checked: pick.picked } : undefined}
+      accessibilityHint={pick && !pick.active ? t("selectNote") : undefined}
+      style={pressable([
+        styles.card,
+        {
+          backgroundColor: pick?.picked ? p.accentSoft : p.surface,
+          borderColor: pick?.picked ? p.accent : p.hairline,
+        },
+      ])}
     >
       <View style={styles.top}>
         <View style={[styles.pin, { backgroundColor: tint ? `${tint}33` : p.accentSoft }]}>
@@ -107,6 +138,14 @@ export function NoteCard({ note }: { note: Row }) {
 }
 
 const styles = StyleSheet.create({
+  pickBox: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   row: {
     flexDirection: "row",
     alignItems: "flex-start",

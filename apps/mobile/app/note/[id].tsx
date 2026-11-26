@@ -402,6 +402,11 @@ function NoteEditorScreen() {
       try {
         store.deleteNote(id);
         router.back();
+        showToast({
+          message: t("noteDeleted"),
+          actionLabel: t("undo"),
+          onAction: () => store.restoreNote(id),
+        });
       } catch (e) {
         Alert.alert(t(errorKey(e)));
       }

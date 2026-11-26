@@ -85,7 +85,14 @@ export function CalendarPage() {
         </button>
       </div>
       <div className="card cal">
-        {weeks.map((week, wi) => (
+        <div className="cal-week cal-head" aria-hidden>
+          {(weeks[0] ?? []).map((d) => (
+            <span key={d} className="wd">
+              {weekdayShort(lang, d)}
+            </span>
+          ))}
+        </div>
+        {weeks.map((week) => (
           <div className="cal-week" key={week[0]}>
             {week.map((d) => {
               const on = d === selected;
@@ -110,9 +117,8 @@ export function CalendarPage() {
                   aria-pressed={on}
                   onClick={() => setSelected(d)}
                 >
-                  {wi === 0 && <span className="wd">{weekdayShort(lang, d)}</span>}
                   <span className="num">{Number(d.slice(8))}</span>
-                  <span className="dot" style={{ opacity: has ? 1 : 0 }} />
+                  <span className="dot" aria-hidden style={{ opacity: has ? 1 : 0 }} />
                 </button>
               );
             })}
