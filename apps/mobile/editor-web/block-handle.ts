@@ -74,7 +74,15 @@ export const BlockHandle = Extension.create<unknown, BlockHandleStorage>({
       const found = view.posAtCoords({ left: Math.min(Math.max(x, box.left + 4), box.right - 4), top: y });
       if (!found) return null;
       const $pos = view.state.doc.resolve(found.pos);
-      const pos = $pos.depth >= 1 ? $pos.before(1) : found.inside;
+      let pos = $pos.depth >= 1 ? $pos.before(1) : found.inside;
+      // in a list, the handle belongs to the item under the pointer (the deepest one), not the list
+      for (let d = $pos.depth; d >= 1; d--) {
+        const name = $pos.node(d).type.name;
+        if (name === "listItem" || name === "taskItem") {
+          pos = $pos.before(d);
+          break;
+        }
+      }
       if (pos < 0) return null;
       const node = view.state.doc.nodeAt(pos);
       const dom = view.nodeDOM(pos);
@@ -103,11 +111,15 @@ export const BlockHandle = Extension.create<unknown, BlockHandleStorage>({
       return b;
     };
 
-    const siblings = (view: EditorView): Block[] => {
+    /** The blocks beside this one: the page's blocks, or the items of the same list. */
+    const siblings = (view: EditorView, of: Block): Block[] => {
       const out: Block[] = [];
-      view.state.doc.forEach((node, offset) => {
-        const dom = view.nodeDOM(offset);
-        if (dom instanceof HTMLElement) out.push({ pos: offset, node, dom });
+      const $at = view.state.doc.resolve(of.pos);
+      const start = $at.start();
+      $at.parent.forEach((node, offset) => {
+        const pos = start + offset;
+        const dom = view.nodeDOM(pos);
+        if (dom instanceof HTMLElement) out.push({ pos, node, dom });
       });
       return out;
     };
@@ -120,7 +132,7 @@ export const BlockHandle = Extension.create<unknown, BlockHandleStorage>({
       } else if (what === "delete") {
         view.dispatch(state.tr.delete(block.pos, end));
       } else if (what === "up" || what === "down") {
-        const all = siblings(view);
+        const all = siblings(view, block);
         const i = all.findIndex((b) => b.pos === block.pos);
         const other = all[what === "up" ? i - 1 : i + 1];
         if (other) {
@@ -217,6 +229,17 @@ export const BlockHandle = Extension.create<unknown, BlockHandleStorage>({
         add.addEventListener("click", () => {
           if (!current) return;
           const at = current.pos + current.node.nodeSize;
+          const kind = current.node.type.name;
+          if (kind === "listItem" || kind === "taskItem") {
+            // an item of a list: "+" adds the next item of that list
+            editor
+              .chain()
+              .insertContentAt(at, { type: kind, content: [{ type: "paragraph" }] })
+              .focus(at + 2)
+              .run();
+            hide();
+            return;
+          }
           editor
             .chain()
             .insertContentAt(at, { type: "paragraph" })
@@ -247,7 +270,8 @@ export const BlockHandle = Extension.create<unknown, BlockHandleStorage>({
       current = block;
       const rect = block.dom.getBoundingClientRect();
       handle.style.top = rect.top + 2 + "px";
-      handle.style.left = Math.max(2, rect.left - 54) + "px";
+      // always in the left margin of the page, however deep the item is nested
+      handle.style.left = Math.max(2, view.dom.getBoundingClientRect().left - 54) + "px";
     };
 
     return [
@@ -285,7 +309,14 @@ export const BlockHandle = Extension.create<unknown, BlockHandleStorage>({
           storage.openForCursor = (anchor) => {
             const $from = view.state.selection.$from;
             if ($from.depth < 1) return;
-            const pos = $from.before(1);
+            let pos = $from.before(1);
+            for (let d = $from.depth; d >= 1; d--) {
+              const name = $from.node(d).type.name;
+              if (name === "listItem" || name === "taskItem") {
+                pos = $from.before(d);
+                break;
+              }
+            }
             const node = view.state.doc.nodeAt(pos);
             const dom = view.nodeDOM(pos);
             if (!node || !(dom instanceof HTMLElement)) return;

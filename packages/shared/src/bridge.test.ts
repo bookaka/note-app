@@ -218,6 +218,11 @@ describe("P14 bridge messages", () => {
     expect(parseBridgeMessage({ type: "locale", lang: "vi" }).ok).toBe(true);
     expect(parseBridgeMessage({ type: "locale", lang: "fr" }).ok).toBe(false);
     expect(parseBridgeMessage({ type: "getMarkdown" }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "pickImage" }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "noteTitles", titles: ["a", "b"] }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "noteTitles", titles: ["a", 3] }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "noteTitles", titles: ["x".repeat(201)] }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "noteTitles" }).ok).toBe(false);
     expect(parseBridgeMessage({ type: "markdown", markdown: "x" }).ok).toBe(true);
     expect(parseBridgeMessage({ type: "markdown", markdown: 3 }).ok).toBe(false);
   });

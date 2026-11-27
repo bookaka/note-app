@@ -362,6 +362,30 @@ function NoteEditorScreen() {
     send();
     return bridge.onMessage((m) => m.type === "ready" && send());
   }, [bridge, appLang]);
+  // The [[ menu lists the other notes by title.
+  const otherTitles = useStoreQuery((s) =>
+    s
+      .listNotes({ kind: "all" })
+      .filter((n) => n.id !== id)
+      .map((n) => n.title.trim())
+      .filter((x) => x !== "")
+      .slice(0, 2000),
+  );
+  const titlesKey = otherTitles.join("\u0001");
+  useEffect(() => {
+    const send = () => bridge.send({ type: "noteTitles", titles: titlesKey === "" ? [] : titlesKey.split("\u0001") });
+    send();
+    return bridge.onMessage((m) => m.type === "ready" && send());
+  }, [bridge, titlesKey]);
+  // "Image" in the / menu opens the same picker as the menu's Add image.
+  const attachRef = useRef<(kind: "image" | "file") => void>(() => undefined);
+  useEffect(
+    () =>
+      bridge.onMessage((m) => {
+        if (m.type === "pickImage") attachRef.current("image");
+      }),
+    [bridge],
+  );
   const { today, lang: taskLang } = useClock();
   const noteTasks = useStoreQuery((s) => effectiveTasks(s, s.tasksOfNote(id), today));
   useEffect(() => {
@@ -519,6 +543,7 @@ function NoteEditorScreen() {
         ),
       );
   };
+  attachRef.current = attach;
   // P8: a summary of this note by the AI service (plain text in a dialog).
   const summarize = () => {
     if ((note?.version ?? 0) === 0) {

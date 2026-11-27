@@ -457,6 +457,8 @@ export const vi = {
   shortcutGoCalendar: "Đến Lịch",
   shortcutGoNotes: "Đến Ghi chú",
   shortcutGoSearch: "Đến Tìm kiếm",
+  shortcutMoveTasks: "Di chuyển giữa các việc",
+  shortcutDeleteTask: "Xoá việc (có Hoàn tác ở thông báo)",
   shortcutHelp: "Danh sách này",
   webShortcutsText:
     "Nhấn ? ở bất kỳ đâu để xem tất cả. N ghi chú mới · T việc mới · / tìm kiếm · G rồi C, K, N",

@@ -55,6 +55,10 @@ export type BridgeMessage =
   | { type: "scheduleItem"; key: string; text: string }
   // App -> web view: the language of the slash menu ("vi" or "en").
   | { type: "locale"; lang: "vi" | "en" }
+  // App -> web view: the titles of the other notes, for the [[ menu that links to a note.
+  | { type: "noteTitles"; titles: string[] }
+  // Web view -> app: the person chose "Image" in the / menu (the app opens its own picker).
+  | { type: "pickImage" }
   // App -> web view: send the note as Markdown. Web view -> app: here it is.
   | { type: "getMarkdown" }
   | { type: "markdown"; markdown: string };
@@ -96,6 +100,8 @@ const THEME_COLORS = [
   "glass",
 ] as const;
 const MAX_BADGES = 500;
+const MAX_NOTE_TITLES = 2000;
+const MAX_TITLE_CHARS = 200;
 
 /** Another person's cursor shown in the editor (P11). */
 export interface RemoteCursor {
@@ -280,6 +286,19 @@ export function parseBridgeMessage(raw: unknown): ParseResult<BridgeMessage> {
     case "locale":
       if (raw.lang !== "vi" && raw.lang !== "en") return fail("locale needs vi or en");
       return { ok: true, message: { type: "locale", lang: raw.lang } };
+    case "pickImage":
+      return { ok: true, message: { type: "pickImage" } };
+    case "noteTitles": {
+      if (!Array.isArray(raw.titles) || raw.titles.length > MAX_NOTE_TITLES)
+        return fail("titles needs a list of titles");
+      const titles: string[] = [];
+      for (const title of raw.titles) {
+        if (typeof title !== "string" || title.length > MAX_TITLE_CHARS)
+          return fail("a title is too long or not text");
+        titles.push(title);
+      }
+      return { ok: true, message: { type: "noteTitles", titles } };
+    }
     case "getMarkdown":
       return { ok: true, message: { type: "getMarkdown" } };
     case "markdown":

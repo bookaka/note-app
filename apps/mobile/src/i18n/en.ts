@@ -460,6 +460,8 @@ export const en: Record<MessageKey, string> = {
   shortcutGoNotes: "Go to Notes",
   shortcutGoSearch: "Go to Search",
   shortcutHelp: "This list",
+  shortcutMoveTasks: "Move between tasks",
+  shortcutDeleteTask: "Delete the task (Undo in the message)",
   webInstall: "Install as an app",
   webInstallHint: "Open the browser menu and choose Install, so it opens in its own window.",
   webReminderLabel: "Reminder",

@@ -21,6 +21,7 @@ import { insertTextTransaction } from "./insert-text";
 import { jsonToMarkdown, looksLikeMarkdown, markdownToJson } from "./markdown";
 import { BlockHandle, setHandleLocale, type BlockHandleStorage } from "./block-handle";
 import { BubbleMenu, setBubbleLocale, toHref } from "./bubble-menu";
+import { NoteLinkMenu, setNoteLinkLocale, setNoteTitles } from "./note-link-menu";
 import { SlashMenu, setSlashLocale } from "./slash-menu";
 
 declare global {
@@ -124,6 +125,7 @@ const editor = new Editor({
       onSchedule: (itemKey, text) => post({ type: "scheduleItem", key: itemKey, text }),
     }),
     SlashMenu,
+    NoteLinkMenu,
     BubbleMenu,
     BlockHandle,
   ],
@@ -173,6 +175,18 @@ function sendFiles(files: FileList | null | undefined): boolean {
   }
   return taken;
 }
+// "Image" in the / menu: the phone app opens its own picker; in a browser the page asks for a file.
+window.addEventListener("editor:pick-image", () => {
+  if (window.ReactNativeWebView) {
+    post({ type: "pickImage" });
+    return;
+  }
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.addEventListener("change", () => sendFiles(input.files));
+  input.click();
+});
 editor.view.dom.addEventListener(
   "paste",
   (e) => {
@@ -266,7 +280,11 @@ function handle(message: BridgeMessage): void {
           .run();
       }
       break;
+    case "noteTitles":
+      setNoteTitles(message.titles);
+      break;
     case "locale":
+      setNoteLinkLocale(message.lang);
       setSlashLocale(message.lang);
       setBubbleLocale(message.lang);
       setHandleLocale(message.lang);

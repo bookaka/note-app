@@ -7,8 +7,11 @@ import type { EditorView } from "@tiptap/pm/view";
 
 type Lang = "vi" | "en";
 
+type Group = "basic" | "lists" | "insert";
+
 interface Item {
   id: string;
+  group: Group;
   label: Record<Lang, string>;
   hint: Record<Lang, string>;
   keys: string; // extra words that find it (lower case, without accents)
@@ -16,7 +19,7 @@ interface Item {
   run: (editor: Editor) => void;
 }
 
-export const SLASH_ITEMS: Item[] = [
+const BASE: Omit<Item, "group">[] = [
   {
     id: "text",
     label: { vi: "Văn bản", en: "Text" },
@@ -133,6 +136,78 @@ export const SLASH_ITEMS: Item[] = [
   },
 ];
 
+const GROUPS: { id: Group; label: Record<Lang, string> }[] = [
+  { id: "basic", label: { vi: "Cơ bản", en: "Basic" } },
+  { id: "lists", label: { vi: "Danh sách", en: "Lists" } },
+  { id: "insert", label: { vi: "Chèn", en: "Insert" } },
+];
+const GROUP_OF: Record<string, Group> = {
+  text: "basic",
+  h1: "basic",
+  h2: "basic",
+  h3: "basic",
+  quote: "basic",
+  divider: "basic",
+  bullets: "lists",
+  numbers: "lists",
+  todo: "lists",
+  toggle: "lists",
+  table: "insert",
+  code: "insert",
+  callout: "insert",
+  date: "insert",
+  notelink: "insert",
+  image: "insert",
+};
+
+/** What the "Date" item writes: today, long form, in the language of the menu. */
+export function todayText(now: Date, l: Lang): string {
+  return now.toLocaleDateString(l === "vi" ? "vi-VN" : "en-US", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+const MORE: Omit<Item, "group">[] = [
+  {
+    id: "date",
+    label: { vi: "Ngày hôm nay", en: "Today's date" },
+    hint: { vi: "Viết ngày hôm nay vào ghi chú", en: "Write today's date" },
+    keys: "date today time ngay hom nay",
+    icon: "📅",
+    run: (e) => e.chain().focus().insertContent(todayText(new Date(), lang) + " ").run(),
+  },
+  {
+    id: "notelink",
+    label: { vi: "Liên kết tới ghi chú", en: "Link to a note" },
+    hint: { vi: "Chọn một ghi chú khác để liên kết", en: "Pick another note to link to" },
+    keys: "link note page mention backlink lien ket ghi chu [[",
+    icon: "↗",
+    // typing the brackets opens the note picker (note-link-menu.ts)
+    run: (e) => e.chain().focus().insertContent("[[").run(),
+  },
+  {
+    id: "image",
+    label: { vi: "Ảnh", en: "Image" },
+    hint: { vi: "Chèn ảnh từ máy", en: "Add a picture from this device" },
+    keys: "image picture photo img anh hinh",
+    icon: "🖼",
+    run: () => {
+      window.dispatchEvent(new CustomEvent("editor:pick-image"));
+    },
+  },
+];
+
+/** Every item, grouped (Basic, Lists, Insert) in that order. */
+export const SLASH_ITEMS: Item[] = [...BASE, ...MORE]
+  .map((i) => ({ ...i, group: GROUP_OF[i.id] ?? "insert" }))
+  .sort(
+    (a, b) =>
+      GROUPS.findIndex((g) => g.id === a.group) - GROUPS.findIndex((g) => g.id === b.group),
+  );
+
 /** Lower case without accents, so "tieu" finds "Tiêu đề". */
 export function fold(s: string): string {
   return s
@@ -191,8 +266,18 @@ export const SlashMenu = Extension.create({
         menu.setAttribute("role", "listbox");
         document.body.appendChild(menu);
       }
+      let lastGroup: Group | null = null;
       menu.replaceChildren(
-        ...items.map((item, i) => {
+        ...items.flatMap((item, i) => {
+          const parts: HTMLElement[] = [];
+          if (item.group !== lastGroup) {
+            lastGroup = item.group;
+            const title = document.createElement("div");
+            title.className = "slash-group";
+            title.setAttribute("role", "presentation");
+            title.textContent = GROUPS.find((g) => g.id === item.group)?.label[lang] ?? "";
+            parts.push(title);
+          }
           const row = document.createElement("div");
           row.className = "slash-item" + (i === index ? " on" : "");
           row.setAttribute("role", "option");
@@ -206,7 +291,8 @@ export const SlashMenu = Extension.create({
             e.preventDefault();
             run(item);
           });
-          return row;
+          parts.push(row);
+          return parts;
         }),
       );
       const at = view.coordsAtPos(view.state.selection.from);

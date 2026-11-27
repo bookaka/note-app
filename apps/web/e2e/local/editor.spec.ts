@@ -9,7 +9,9 @@ test.describe("Editor: the / menu", () => {
     await page.keyboard.type("/");
     const menu = editor(page).locator(".slash-menu");
     await expect(menu).toBeVisible();
-    await expect(menu.locator(".slash-item")).toHaveCount(13);
+    await expect(menu.locator(".slash-item")).toHaveCount(16);
+    // grouped like Notion: Basic, Lists, Insert
+    await expect(menu.locator(".slash-group")).toHaveText(["Basic", "Lists", "Insert"]);
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
   });
@@ -284,5 +286,128 @@ test.describe("Editor: the toolbar", () => {
     }));
     expect(scrolls).toBe(true);
     expect(fits).toBe(true);
+  });
+});
+
+/** The rest of the / menu, and the [[ menu that links to another note. */
+test.describe("Editor: more in the / menu, and [[", () => {
+  test("Today's date writes the date in words", async ({ page }) => {
+    await newNote(page, "Slash date");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("/date");
+    await page.keyboard.press("Enter");
+    const year = String(new Date().getFullYear());
+    await expect(editor(page).locator(".ProseMirror p")).toContainText(year);
+  });
+
+  test("Image opens a file picker, and the picture lands in the note", async ({ page }) => {
+    await newNote(page, "Slash image");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("/image");
+    const chooser = page.waitForEvent("filechooser");
+    await page.keyboard.press("Enter");
+    const file = await chooser;
+    // a 1x1 PNG
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    await file.setFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+    await expect(editor(page).locator(".ProseMirror img")).toHaveCount(1);
+  });
+
+  test("[[ lists the other notes; typing narrows it and Enter writes the link", async ({ page }) => {
+    await newNote(page, "Quokka facts");
+    await newNote(page, "Koala facts");
+    await newNote(page, "Writing page");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("see [[");
+    const menu = editor(page).locator(".slash-menu");
+    await expect(menu.locator(".slash-item")).toHaveCount(2);
+    await page.keyboard.type("quo");
+    // the note that matches, then the typed words as a new title
+    await expect(menu.locator(".slash-item")).toHaveCount(2);
+    await expect(menu.locator(".slash-item").first()).toContainText("Quokka facts");
+    await page.keyboard.press("Enter");
+    await expect(editor(page).locator(".ProseMirror p")).toHaveText("see [[Quokka facts]]");
+    // and the note shows the link under its title
+    await expect(page.locator(".chip", { hasText: "Quokka facts" })).toBeVisible();
+  });
+
+  test("[[ with words that match no note offers to write them as a new title", async ({ page }) => {
+    await newNote(page, "Writing page two");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("[[A brand new idea");
+    const row = editor(page).locator(".slash-menu .slash-item");
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("A brand new idea");
+    await page.keyboard.press("Enter");
+    await expect(editor(page).locator(".ProseMirror p")).toHaveText("[[A brand new idea]]");
+  });
+
+  test("Link to a note in the / menu opens the [[ list", async ({ page }) => {
+    await newNote(page, "Other note");
+    await newNote(page, "From here");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("/link");
+    await page.keyboard.press("Enter");
+    await expect(editor(page).locator(".slash-menu")).toContainText("Other note");
+  });
+});
+
+/** The handle follows the item of a list, not just the whole list. */
+test.describe("Editor: the handle on list items", () => {
+  async function threeItems(page: import("@playwright/test").Page) {
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("- one");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("two");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("three");
+  }
+  const item = (page: import("@playwright/test").Page, text: string) =>
+    editor(page).locator(".ProseMirror li", { hasText: text }).first();
+  const grip = (page: import("@playwright/test").Page) =>
+    editor(page).locator(".block-handle").getByRole("button", { name: /Drag to move/ });
+
+  test("each item has its own handle: move one up, delete another", async ({ page }) => {
+    await newNote(page, "List items");
+    await threeItems(page);
+    await item(page, "three").hover();
+    await grip(page).click();
+    await editor(page).locator(".handle-menu").getByRole("menuitem", { name: "Move up" }).click();
+    await expect(editor(page).locator(".ProseMirror ul > li")).toHaveText(["one", "three", "two"]);
+
+    await item(page, "one").hover();
+    await grip(page).click();
+    await editor(page).locator(".handle-menu").getByRole("menuitem", { name: "Delete" }).click();
+    await expect(editor(page).locator(".ProseMirror ul > li")).toHaveText(["three", "two"]);
+  });
+
+  test("+ on an item adds the next item of the same list", async ({ page }) => {
+    await newNote(page, "List plus");
+    await threeItems(page);
+    await item(page, "two").hover();
+    await editor(page).locator(".block-handle").getByRole("button", { name: "Add a block below" }).click();
+    await page.keyboard.type("between");
+    await expect(editor(page).locator(".ProseMirror ul > li")).toHaveText([
+      "one",
+      "two",
+      "between",
+      "three",
+    ]);
+  });
+
+  test("a nested item has a handle too, kept in the left margin", async ({ page }) => {
+    await newNote(page, "List nested");
+    await threeItems(page);
+    await page.keyboard.press("Tab"); // "three" goes inside "two"
+    await item(page, "three").hover();
+    const handle = editor(page).locator(".block-handle");
+    await expect(handle).toBeVisible();
+    const margin = await handle.evaluate(
+      (el) => el.getBoundingClientRect().right <= document.querySelector(".ProseMirror")!.getBoundingClientRect().left + 1,
+    );
+    expect(margin).toBe(true);
   });
 });

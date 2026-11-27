@@ -142,6 +142,25 @@ export function NotePage({ id }: { id: string }) {
     send();
     return off;
   }, [bridge, lang, themeSetting]);
+  // The [[ menu lists the other notes by title.
+  const otherTitles = useStoreQuery((s) =>
+    s
+      .listNotes({ kind: "all" })
+      .filter((n) => n.id !== id)
+      .map((n) => n.title.trim())
+      .filter((x) => x !== "")
+      .slice(0, 2000),
+  );
+  const titlesKey = otherTitles.join("\u0001");
+  useEffect(() => {
+    const send = () =>
+      bridge.send({
+        type: "noteTitles",
+        titles: titlesKey === "" ? [] : titlesKey.split("\u0001"),
+      } as never);
+    send();
+    return bridge.onMessage((m) => m.type === "ready" && send());
+  }, [bridge, titlesKey]);
   // The editor asks for the images it shows and for files to open (att:<id>).
   useEffect(
     () =>
