@@ -163,11 +163,15 @@ export class Device {
   async tabOrder(want = [], max = 80) {
     /** @type {string[]} */
     const seen = [];
+    /** @type {string[]} */
+    const keys = []; // label and place, since a list repeats its labels (Restore, Restore, ...)
     for (let i = 0; i < max; i++) {
       await this.key(61); // KEYCODE_TAB
       const f = (await this.dump()).find((n) => n.focused);
       const label = f ? f.desc || f.text || `${f.cls} [${f.x1},${f.y1}][${f.x2},${f.y2}]` : "(nothing)";
-      if (seen.length > 0 && label === seen[0]) break;
+      const key = f ? `${label}@${f.x1},${f.y1},${f.x2},${f.y2}` : label;
+      if (keys.length > 0 && key === keys[0]) break;
+      keys.push(key);
       seen.push(label);
       if (want.length > 0 && want.every((w) => seen.includes(w))) break;
     }

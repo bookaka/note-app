@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { patchMainApplication } = require("./with-keyboard-focus.js") as {
+const { patchMainApplication, patchMainActivity } = require("./with-keyboard-focus.js") as {
   patchMainApplication: (source: string) => string;
+  patchMainActivity: (source: string) => string;
 };
 
 /** The relevant part of the MainApplication.kt that `expo prebuild` writes. */
@@ -20,6 +21,18 @@ class MainApplication : Application(), ReactApplication {
     loadReactNative(this)
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
   }
+}
+`;
+
+const ACTIVITY = `package dev.note.spike
+
+import android.os.Build
+import android.os.Bundle
+
+class MainActivity : ReactActivity() {
+  override fun getMainComponentName(): String = "main"
+
+  override fun invokeDefaultOnBackPressed() {}
 }
 `;
 
@@ -44,5 +57,14 @@ describe("with-keyboard-focus", () => {
 
   it("fails loudly when the file has another shape, instead of skipping the fix", () => {
     expect(() => patchMainApplication("class MainApplication {}")).toThrow(/does not look as expected/);
+  });
+
+  it("makes Esc act as Back, once", () => {
+    const out = patchMainActivity(ACTIVITY);
+    expect(out).toContain("import android.view.KeyEvent\n");
+    expect(out).toContain("keyCode == KeyEvent.KEYCODE_ESCAPE");
+    expect(out).toContain("onBackPressed()");
+    expect(patchMainActivity(out)).toBe(out);
+    expect(() => patchMainActivity("class MainActivity {}")).toThrow(/does not look as expected/);
   });
 });

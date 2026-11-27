@@ -242,6 +242,21 @@ await scenario("keyboard: Tab reaches the + button and the tab bar on every main
   await d.tap({ desc: "Checklist" });
 });
 
+await scenario("keyboard: Esc goes back from a screen, and Enter presses the focused control", async () => {
+  await d.tap({ desc: "Account" });
+  await d.tap({ contains: "Teams" });
+  await d.waitFor("Team name");
+  await d.key(111); // KEYCODE_ESCAPE
+  await d.waitFor({ desc: "Checklist" });
+  if (await d.see("Team name")) throw new Error("Esc did not leave the Teams screen");
+  // Tab to the Notes tab and press Enter
+  const order = await d.tabOrder(["Notes"], 80);
+  if (!order.includes("Notes")) throw new Error("Tab never reached the Notes tab");
+  await d.key(66); // KEYCODE_ENTER
+  await d.waitFor("New folder");
+  await d.tap({ desc: "Checklist" });
+});
+
 await scenario("calendar: a task is added on the chosen day from the + button", async () => {
   const name = `E2E cal ${run}`;
   await d.tap({ desc: "Calendar" });
