@@ -57,6 +57,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm api:fmt-check
       - run: pnpm api:vet
+      - name: Known vulnerabilities (Go standard library and dependencies)
+        working-directory: apps/api
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - run: pnpm api:test
       - run: pnpm api:test-int
       - name: Race detector (needs cgo, available on the runner)

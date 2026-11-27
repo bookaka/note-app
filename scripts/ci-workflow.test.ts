@@ -48,6 +48,10 @@ describe("CI workflow, Go API job", () => {
     expect(text).toMatch(/go test -race -tags integration/);
   });
 
+  it("scans the Go API for known vulnerabilities with a pinned govulncheck", () => {
+    expect(workflow()).toMatch(/govulncheck@v\d+\.\d+\.\d+ \.\/\.\.\./);
+  });
+
   it("gives the integration tests an admin URL without putting a password in the file", () => {
     const text = workflow();
     expect(text).toMatch(/TEST_DATABASE_ADMIN_URL:/);

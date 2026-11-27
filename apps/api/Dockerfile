@@ -1,6 +1,6 @@
 # Images are pinned by tag and digest (recorded in docs/vibebuild/p3a-api/build-log.md).
 # Build stage: static binary, no cgo.
-FROM golang:1.26-alpine@sha256:a2012b4a1d1f9f7e9f44e0d39b805a901e856b1dd80b4e6ee4338db547050308 AS build
+FROM golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 # go.mod replaces github.com/Deln0r/ygo with this copy (see third_party/ygo/NOTE-LOCAL-CHANGES.md).
