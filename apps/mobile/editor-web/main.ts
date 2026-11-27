@@ -19,6 +19,8 @@ import { CURSOR_CSS, localCursor, RemoteCursors, setRemoteCursors } from "./curs
 import { setTaskBadges, TaskSchedule } from "./task-schedule";
 import { insertTextTransaction } from "./insert-text";
 import { jsonToMarkdown, looksLikeMarkdown, markdownToJson } from "./markdown";
+import { BlockHandle, setHandleLocale } from "./block-handle";
+import { BubbleMenu, setBubbleLocale } from "./bubble-menu";
 import { SlashMenu, setSlashLocale } from "./slash-menu";
 
 declare global {
@@ -122,6 +124,8 @@ const editor = new Editor({
       onSchedule: (itemKey, text) => post({ type: "scheduleItem", key: itemKey, text }),
     }),
     SlashMenu,
+    BubbleMenu,
+    BlockHandle,
   ],
   editorProps: {
     // Pasting Markdown text (from a chat, a README, another note app) makes real blocks. Pasting
@@ -264,6 +268,8 @@ function handle(message: BridgeMessage): void {
       break;
     case "locale":
       setSlashLocale(message.lang);
+      setBubbleLocale(message.lang);
+      setHandleLocale(message.lang);
       break;
     case "getMarkdown":
       post({ type: "markdown", markdown: jsonToMarkdown(editor.getJSON()) });

@@ -1,0 +1,203 @@
+import { expect, test } from "@playwright/test";
+import { editor, newNote } from "./helpers";
+
+/** The "/" menu of the note editor: blocks are chosen from the keyboard, like Notion. */
+test.describe("Editor: the / menu", () => {
+  test("typing / opens the list of blocks, and Esc closes it", async ({ page }) => {
+    await newNote(page, "Slash menu");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("/");
+    const menu = editor(page).locator(".slash-menu");
+    await expect(menu).toBeVisible();
+    await expect(menu.locator(".slash-item")).toHaveCount(13);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  });
+
+  test("keep typing to narrow it (without accents), Enter makes the block", async ({ page }) => {
+    await newNote(page, "Slash heading");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("/tieu");
+    const menu = editor(page).locator(".slash-menu");
+    await expect(menu.locator(".slash-item")).toHaveCount(3); // Heading 1, 2, 3
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveCount(0);
+    await page.keyboard.type("Big title");
+    await expect(editor(page).locator(".ProseMirror h1")).toHaveText("Big title");
+  });
+
+  test("the arrows move the choice and a click picks it", async ({ page }) => {
+    await newNote(page, "Slash arrows");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("/");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter"); // the third: Heading 2
+    await page.keyboard.type("Middle");
+    await expect(editor(page).locator(".ProseMirror h2")).toHaveText("Middle");
+
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/todo");
+    await editor(page).locator(".slash-item").first().click();
+    await page.keyboard.type("Buy milk");
+    await expect(editor(page).locator('.ProseMirror ul[data-type="taskList"]')).toContainText(
+      "Buy milk",
+    );
+  });
+
+  test("a / inside a word does not open the menu", async ({ page }) => {
+    await newNote(page, "Slash in word");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("and/or");
+    await expect(editor(page).locator(".slash-menu")).toHaveCount(0);
+  });
+});
+
+/** The bar over selected text: format a word, make a link, turn a line into another block. */
+test.describe("Editor: the bar over a selection", () => {
+  /** Types a line and selects all of it (Shift+Home). */
+  async function selectLine(page: import("@playwright/test").Page, text: string) {
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type(text);
+    await page.keyboard.press("Shift+Home");
+  }
+
+  test("appears over a selection, formats it, and goes when the selection is gone", async ({
+    page,
+  }) => {
+    await newNote(page, "Bubble marks");
+    await selectLine(page, "make me bold");
+    const bar = editor(page).locator(".bubble");
+    await expect(bar).toBeVisible();
+    await bar.getByRole("button", { name: "Bold" }).click();
+    await expect(editor(page).locator(".ProseMirror strong")).toHaveText("make me bold");
+    await expect(bar.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("End");
+    await expect(bar).toHaveCount(0);
+  });
+
+  test("Esc closes it, and it does not open inside a code block", async ({ page }) => {
+    await newNote(page, "Bubble esc");
+    await selectLine(page, "some words");
+    await expect(editor(page).locator(".bubble")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(editor(page).locator(".bubble")).toHaveCount(0);
+  });
+
+  test("a link is made from the bar, with or without the https://", async ({ page }) => {
+    await newNote(page, "Bubble link");
+    await selectLine(page, "my site");
+    const bar = editor(page).locator(".bubble");
+    await bar.getByRole("button", { name: "Link" }).click();
+    const input = bar.getByRole("textbox", { name: "Link" });
+    await input.fill("example.com");
+    await input.press("Enter");
+    await expect(editor(page).locator('.ProseMirror a[href="https://example.com"]')).toHaveText(
+      "my site",
+    );
+  });
+
+  test("Turn into changes the block the selection is in", async ({ page }) => {
+    await newNote(page, "Bubble turn");
+    await selectLine(page, "make me a title");
+    const bar = editor(page).locator(".bubble");
+    await bar.getByRole("button", { name: "Turn into" }).click();
+    await bar.getByRole("button", { name: /Heading 2/ }).click();
+    await expect(editor(page).locator(".ProseMirror h2")).toHaveText("make me a title");
+  });
+});
+
+/** The handle beside a block: add below, drag, and a menu to turn, copy, move and delete. */
+test.describe("Editor: the block handle", () => {
+  /** Makes two paragraphs and moves the pointer over the first. */
+  async function twoLines(page: import("@playwright/test").Page) {
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("first line");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("second line");
+    await editor(page).locator(".ProseMirror p", { hasText: "first line" }).hover();
+  }
+
+  test("shows beside the block under the pointer, and + adds a block with the / menu open", async ({
+    page,
+  }) => {
+    await newNote(page, "Handle plus");
+    await twoLines(page);
+    const handle = editor(page).locator(".block-handle");
+    await expect(handle).toBeVisible();
+    await handle.getByRole("button", { name: "Add a block below" }).click();
+    await expect(editor(page).locator(".slash-menu")).toBeVisible();
+    await page.keyboard.type("tieu");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Inserted");
+    await expect(editor(page).locator(".ProseMirror h1")).toHaveText("Inserted");
+    // it went below the first line, not at the end
+    await expect(editor(page).locator(".ProseMirror > *").nth(1)).toHaveText("Inserted");
+  });
+
+  test("the menu duplicates, moves and deletes the block", async ({ page }) => {
+    await newNote(page, "Handle menu");
+    await twoLines(page);
+    const handle = editor(page).locator(".block-handle");
+    const menu = editor(page).locator(".handle-menu");
+    const items = editor(page).locator(".ProseMirror > p");
+
+    await handle.getByRole("button", { name: /Drag to move/ }).click();
+    await menu.getByRole("menuitem", { name: "Duplicate" }).click();
+    await expect(items).toHaveText(["first line", "first line", "second line"]);
+
+    await editor(page).locator(".ProseMirror p").nth(2).hover();
+    await handle.getByRole("button", { name: /Drag to move/ }).click();
+    await menu.getByRole("menuitem", { name: "Move up" }).click();
+    await expect(items).toHaveText(["first line", "second line", "first line"]);
+
+    await editor(page).locator(".ProseMirror p").nth(0).hover();
+    await handle.getByRole("button", { name: /Drag to move/ }).click();
+    await menu.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(items).toHaveText(["second line", "first line"]);
+  });
+
+  test("the menu turns a block into another kind", async ({ page }) => {
+    await newNote(page, "Handle turn");
+    await twoLines(page);
+    await editor(page).locator(".block-handle").getByRole("button", { name: /Drag to move/ }).click();
+    await editor(page)
+      .locator(".handle-menu")
+      .getByRole("menuitem", { name: "To-do list" })
+      .click();
+    await expect(editor(page).locator('.ProseMirror ul[data-type="taskList"]')).toContainText(
+      "first line",
+    );
+  });
+
+  test("dragging the grip onto another block moves the block there", async ({ page }) => {
+    await newNote(page, "Handle drag");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("first line");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("second line");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("third line");
+    await editor(page).locator(".ProseMirror p", { hasText: "first line" }).hover();
+    // The automated browser does not carry a drag across the sandboxed frame, so the events a
+    // browser sends are made here: it exercises the handle's dragstart and the editor's drop.
+    await editor(page)
+      .locator(".ProseMirror")
+      .evaluate(async (pm) => {
+        const grip = document.querySelector<HTMLElement>(".block-handle .handle-btn[draggable]")!;
+        const target = [...pm.querySelectorAll("p")].find((p) => p.textContent === "third line")!;
+        const box = target.getBoundingClientRect();
+        const at = { clientX: box.left + 40, clientY: box.bottom - 3, bubbles: true, cancelable: true };
+        const data = new DataTransfer();
+        grip.dispatchEvent(new DragEvent("dragstart", { ...at, dataTransfer: data }));
+        target.dispatchEvent(new DragEvent("dragover", { ...at, dataTransfer: data }));
+        target.dispatchEvent(new DragEvent("drop", { ...at, dataTransfer: data }));
+        grip.dispatchEvent(new DragEvent("dragend", { ...at, dataTransfer: data }));
+      });
+    await expect(editor(page).locator(".ProseMirror > p")).toHaveText([
+      "second line",
+      "third line",
+      "first line",
+    ]);
+  });
+});

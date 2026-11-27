@@ -51,6 +51,38 @@
         overflow-y: auto;
         padding: 6px 22px 110px;
       }
+      /* With a mouse, a margin on the left holds the block handle (block-handle.ts). */
+      @media (pointer: fine) {
+        #editor {
+          padding-left: 64px;
+        }
+      }
+      .block-handle {
+        position: fixed;
+        z-index: 19;
+        display: flex;
+        gap: 0;
+      }
+      .handle-btn {
+        width: 24px;
+        height: 26px;
+        padding: 0;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 15px;
+        line-height: 1;
+        cursor: grab;
+      }
+      .handle-btn:hover {
+        background: var(--fill);
+        color: var(--text);
+      }
+      .handle-menu {
+        padding: 6px;
+      }
       .ProseMirror {
         outline: none;
         min-height: 50vh;
@@ -267,6 +299,89 @@
         font-style: normal;
         font-size: 12px;
         color: var(--muted);
+      }
+
+      /* The bar over selected text (mouse and trackpad only). */
+      .bubble {
+        position: fixed;
+        z-index: 21;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 4px;
+        border-radius: 14px;
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        box-shadow: 0 10px 30px rgba(20, 20, 40, 0.2);
+        max-width: calc(100% - 16px);
+      }
+      .bubble-btn {
+        min-width: 32px;
+        height: 32px;
+        padding: 0 6px;
+        border: 0;
+        border-radius: 9px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .bubble-btn.wide {
+        padding: 0 10px;
+        margin-right: 2px;
+        border-right: 1px solid var(--hairline);
+        border-radius: 9px 0 0 9px;
+      }
+      .bubble-btn:hover {
+        background: var(--fill);
+      }
+      .bubble-btn.on {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .bubble-input {
+        width: 280px;
+        max-width: 100%;
+        height: 32px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--fill);
+        color: var(--text);
+        font: inherit;
+        font-size: 14px;
+        outline: none;
+      }
+      .bubble-list {
+        display: flex;
+        flex-direction: column;
+        min-width: 200px;
+        max-height: min(380px, 70vh);
+        overflow-y: auto;
+      }
+      .bubble-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-size: 14px;
+        text-align: left;
+        cursor: pointer;
+      }
+      .bubble-label {
+        padding: 8px 8px 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .bubble-row:hover {
+        background: var(--accent-soft);
       }
 
       /* Tables, callouts and toggles. */
