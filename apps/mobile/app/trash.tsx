@@ -28,9 +28,40 @@ export default function TrashScreen() {
           item.kind === "folder" ? store.purgeFolder(item.id) : store.purgeNote(item.id),
       },
     ]);
+  const emptyAll = () =>
+    Alert.alert(t("emptyTrash"), t("confirmEmptyTrash", { count: items.length }), [
+      { text: t("cancel"), style: "cancel" },
+      {
+        text: t("emptyTrash"),
+        style: "destructive",
+        onPress: () => {
+          for (const item of items) {
+            try {
+              // a folder's purge can already have taken a note listed after it
+              if (item.kind === "folder") store.purgeFolder(item.id);
+              else store.purgeNote(item.id);
+            } catch {
+              /* already gone */
+            }
+          }
+        },
+      },
+    ]);
   return (
     <FlatList
       data={items}
+      ListHeaderComponent={
+        items.length > 0 ? (
+          <Pressable
+            style={styles.emptyAll}
+            onPress={emptyAll}
+            accessibilityRole="button"
+            accessibilityLabel={t("emptyTrash")}
+          >
+            <Text style={styles.purge}>{t("emptyTrash")}</Text>
+          </Pressable>
+        ) : undefined
+      }
       keyExtractor={(i) => i.id}
       ListEmptyComponent={<Text style={styles.empty}>{t("trashEmpty")}</Text>}
       renderItem={({ item }) => (
@@ -53,7 +84,7 @@ export default function TrashScreen() {
             onPress={() => purge(item)}
             accessibilityLabel={t("deleteForever")}
           >
-            <Text style={styles.purge}>✕</Text>
+            <Text style={styles.purge}>{t("deleteForever")}</Text>
           </Pressable>
         </View>
       )}
@@ -77,7 +108,14 @@ const makeStyles = (p: Palette) =>
     detail: { fontSize: 13, opacity: 0.6, marginTop: 2 },
     button: { paddingHorizontal: 10, paddingVertical: 6 },
     restore: { color: p.accent, fontWeight: "600" },
-    purge: { color: p.danger, fontSize: 16 },
+    purge: { color: p.danger, fontWeight: "600" },
+    emptyAll: {
+      alignSelf: "flex-end",
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      minHeight: 44,
+      justifyContent: "center",
+    },
   });
 
 function useStyles() {

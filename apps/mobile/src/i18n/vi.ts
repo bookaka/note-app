@@ -49,6 +49,11 @@ export const vi = {
   confirmDeleteFolder:
     "Xoá thư mục “{name}” cùng {count} ghi chú bên trong? Bạn có thể khôi phục trong 30 ngày.",
   confirmDeleteForever: "Xoá vĩnh viễn? Không thể hoàn tác.",
+  emptyTrash: "Dọn sạch thùng rác",
+  settingsReminders: "Nhắc nhở",
+  settingsMore: "Thêm",
+  settingsSupport: "Hỗ trợ",
+  confirmEmptyTrash: "Xoá vĩnh viễn {count} mục trong thùng rác? Không thể hoàn tác.",
   cannotMoveIntoItself: "Không thể chuyển thư mục vào chính nó hoặc thư mục con của nó.",
   folderInTrash: "Thư mục này đang ở thùng rác.",
   nameTooLong: "Tên thư mục phải có từ 1 đến 200 ký tự.",
@@ -96,7 +101,7 @@ export const vi = {
   warningGone: "Một thay đổi bị bỏ: mục đó đã bị xóa vĩnh viễn.",
   warningOther: "Máy chủ từ chối một thay đổi ({code}).",
   notices: "Thông báo",
-  noNotices: "Không có thông báo mới.",
+  noNotices: "Không có thông báo mới. Khi ghi chú được chia sẻ thay đổi hoặc đồng đội thao tác trên việc của bạn, thông báo sẽ hiện ở đây.",
   noticeEditToDeleted:
     "Một chỉnh sửa đến “{title}” sau khi ghi chú đã bị xóa. Nội dung được giữ trong một bản khôi phục.",
   noticeEditToDeletedUntitled:

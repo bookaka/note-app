@@ -47,10 +47,17 @@ function patchMainApplication(source) {
 const ACTIVITY_IMPORT = "import android.view.KeyEvent\n";
 const ACTIVITY_IMPORT_ANCHOR = "import android.os.Bundle\n";
 const ACTIVITY_ANCHOR = `  override fun getMainComponentName(): String = "main"\n`;
+const BACK_ANCHOR = "  override fun invokeDefaultOnBackPressed() {\n";
+const BACK_GUARD = `    // Esc must not send the app to the background from the first screen (Back does).
+    if (android.os.SystemClock.uptimeMillis() - lastEscape < 1000) return
+`;
 const ESCAPE = `
+  private var lastEscape = -10_000L
+
   /** Esc goes back, like the Back key: a hardware keyboard has no other way to leave a screen. */
   override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
     if (keyCode == KeyEvent.KEYCODE_ESCAPE && event.repeatCount == 0) {
+      lastEscape = android.os.SystemClock.uptimeMillis()
       @Suppress("DEPRECATION") onBackPressed() // the same path as the Back key: React Native handles it there
       return true
     }
@@ -61,7 +68,11 @@ const ESCAPE = `
 /** Pure text change for MainActivity.kt: the Esc key acts as Back. Running it twice changes nothing more. */
 function patchMainActivity(source) {
   if (source.includes("KEYCODE_ESCAPE")) return source;
-  if (!source.includes(ACTIVITY_ANCHOR) || !source.includes(ACTIVITY_IMPORT_ANCHOR)) {
+  if (
+    !source.includes(ACTIVITY_ANCHOR) ||
+    !source.includes(ACTIVITY_IMPORT_ANCHOR) ||
+    !source.includes(BACK_ANCHOR)
+  ) {
     throw new Error(
       "with-keyboard-focus: MainActivity.kt does not look as expected (no getMainComponentName). " +
         "Update plugins/with-keyboard-focus.js for this Expo version.",
@@ -69,7 +80,8 @@ function patchMainActivity(source) {
   }
   return source
     .replace(ACTIVITY_IMPORT_ANCHOR, ACTIVITY_IMPORT_ANCHOR + ACTIVITY_IMPORT)
-    .replace(ACTIVITY_ANCHOR, ACTIVITY_ANCHOR + ESCAPE);
+    .replace(ACTIVITY_ANCHOR, ACTIVITY_ANCHOR + ESCAPE)
+    .replace(BACK_ANCHOR, BACK_ANCHOR + BACK_GUARD);
 }
 
 function withKeyboardFocus(config) {

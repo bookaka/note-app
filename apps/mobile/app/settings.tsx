@@ -116,6 +116,7 @@ export default function SettingsSheet() {
         />
       </View>
 
+      <SectionLabel>{t("settingsReminders")}</SectionLabel>
       <Card>
         {link(
           "bell",
@@ -130,7 +131,10 @@ export default function SettingsSheet() {
           () => store.setSetting("morningSummary", summaryOn ? "off" : "on"),
           summaryOn ? t("on") : t("off"),
         )}
-        <Divider inset={14} />
+      </Card>
+
+      <SectionLabel>{t("settingsMore")}</SectionLabel>
+      <Card>
         {link("link", t("connectedApps"), () => go("/connections"))}
         <Divider inset={14} />
         {link("users", t("teams"), () => go("/teams"))}
@@ -145,7 +149,10 @@ export default function SettingsSheet() {
         )}
         <Divider inset={14} />
         {link("trash-2", t("trash"), () => go("/trash"))}
-        <Divider inset={14} />
+      </Card>
+
+      <SectionLabel>{t("settingsSupport")}</SectionLabel>
+      <Card>
         {link(
           "life-buoy",
           t("diagnostics"),

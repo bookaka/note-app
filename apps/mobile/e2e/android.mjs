@@ -91,7 +91,8 @@ async function deleteTask(title, undo = false) {
     // instead), so the screen reader view cannot find the bin: it is the right-most 64dp of the row
     const row = findWidest(await d.dump(), { desc: title });
     if (!row) throw new Error(`no row for ${title}`);
-    await d.tapAt(Math.round(row.x2 - 32 * dp), Math.round((row.y1 + row.y2) / 2));
+    // low in the row: the developer build's floating Tools button can sit over the middle of it
+    await d.tapAt(Math.round(row.x2 - 32 * dp), Math.round(row.y1 + (row.y2 - row.y1) * 0.9));
     // what followed: the message with Undo (the bin was hit) or the task's own sheet (it was missed).
     // The message is on screen for five seconds, so it is pressed from the very screen that shows it.
     const end = Date.now() + 8000;
@@ -177,6 +178,35 @@ async function sweep() {
     if (!widest) return;
     await deleteTask(widest.desc);
   }
+}
+
+/**
+ * Deletes forever what the runs left in the Trash. Only rows named "E2E …" go: the Trash may hold
+ * things that are not ours. Leaves the app on the Checklist tab.
+ */
+async function sweepTrash() {
+  await recover(); // the developer menu can be open over the screen
+  await d.tap({ desc: "Account" });
+  await d.waitFor({ contains: "Appearance" });
+  await d.tap("Trash");
+  await d.waitFor({ contains: "days left" }, { ms: 8000 }).catch(() => undefined);
+  for (let i = 0; i < 60; i++) {
+    const nodes = await d.dump();
+    const label = nodes.find((n) => n.text.startsWith("E2E ") || n.text.startsWith("📁 E2E "));
+    if (!label) break;
+    // the row's own button: the "Delete forever" one level with its label
+    const mid = (label.y1 + label.y2) / 2;
+    const button = nodes
+      .filter((n) => n.desc === "Delete forever" && n.y1 <= mid && n.y2 >= mid)
+      .sort((a, b) => a.y1 - b.y1)[0];
+    if (!button) break;
+    await d.tapAt(Math.round((button.x1 + button.x2) / 2), Math.round((button.y1 + button.y2) / 2));
+    await d.tap({ text: "DELETE FOREVER" }, 4000).catch(() => d.tap({ text: "Delete forever" }, 2000));
+    await sleep(500);
+  }
+  await d.key(111); // Esc: back to the screen before
+  await d.waitFor({ desc: "Checklist" }, { ms: 8000 }).catch(() => undefined);
+  await d.tap({ desc: "Checklist" });
 }
 
 console.log("Android end-to-end run", run);
@@ -479,7 +509,9 @@ await scenario("settings: the appearance changes at once and is put back", async
 
 await recover().catch(() => undefined);
 // nothing of the run stays on the phone (a failure here is a note, not a failed scenario)
-await sweep().catch((e) => console.log(`  cleanup skipped: ${e instanceof Error ? e.message : e}`));
+await sweep()
+  .then(sweepTrash)
+  .catch((e) => console.log(`  cleanup skipped: ${e instanceof Error ? e.message : e}`));
 
 const failed = results.filter((r) => r.error);
 console.log(`\n${results.length - failed.length} passed, ${failed.length} failed`);

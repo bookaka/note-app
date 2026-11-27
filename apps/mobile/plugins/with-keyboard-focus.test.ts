@@ -32,7 +32,8 @@ import android.os.Bundle
 class MainActivity : ReactActivity() {
   override fun getMainComponentName(): String = "main"
 
-  override fun invokeDefaultOnBackPressed() {}
+  override fun invokeDefaultOnBackPressed() {
+  }
 }
 `;
 
@@ -64,6 +65,8 @@ describe("with-keyboard-focus", () => {
     expect(out).toContain("import android.view.KeyEvent\n");
     expect(out).toContain("keyCode == KeyEvent.KEYCODE_ESCAPE");
     expect(out).toContain("onBackPressed()");
+    // the first screen's Back would background the app: Esc does not
+    expect(out.indexOf("lastEscape < 1000")).toBeGreaterThan(out.indexOf("fun invokeDefaultOnBackPressed"));
     expect(patchMainActivity(out)).toBe(out);
     expect(() => patchMainActivity("class MainActivity {}")).toThrow(/does not look as expected/);
   });

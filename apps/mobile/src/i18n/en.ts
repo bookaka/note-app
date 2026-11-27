@@ -51,6 +51,11 @@ export const en: Record<MessageKey, string> = {
   confirmDeleteFolder:
     "Delete the folder “{name}” and the {count} notes in it? You can restore it within 30 days.",
   confirmDeleteForever: "Delete forever? This cannot be undone.",
+  emptyTrash: "Empty trash",
+  settingsReminders: "Reminders",
+  settingsMore: "More",
+  settingsSupport: "Support",
+  confirmEmptyTrash: "Delete the {count} items in the trash forever? This cannot be undone.",
   cannotMoveIntoItself: "A folder cannot be moved into itself or its own subfolder.",
   folderInTrash: "That folder is in the trash.",
   nameTooLong: "A folder name must be 1 to 200 characters.",
@@ -97,7 +102,7 @@ export const en: Record<MessageKey, string> = {
   warningGone: "A change was dropped: the item was deleted for good.",
   warningOther: "The server refused a change ({code}).",
   notices: "Notices",
-  noNotices: "No new notices.",
+  noNotices: "No new notices. When a shared note changes or a teammate acts on your work, it shows up here.",
   noticeEditToDeleted:
     "An edit reached “{title}” after it was deleted. It was kept in a recovered copy.",
   noticeEditToDeletedUntitled:
