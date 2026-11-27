@@ -54,6 +54,23 @@ const BACK_GUARD = `    // Esc must not send the app to the background from the 
 const ESCAPE = `
   private var lastEscape = -10_000L
 
+  /**
+   * The header of a native-stack screen is a Material AppBarLayout holding a Toolbar. Both mark
+   * themselves a keyboard navigation cluster that a touch screen cannot focus, so Tab never
+   * reaches the back button. Take the marks off; done when Tab is pressed, which also covers
+   * headers made later.
+   */
+  private fun letTabReachHeaders(view: android.view.View) {
+    if (view !is android.view.ViewGroup) return
+    val name = view.javaClass.name
+    if ((name.endsWith("AppBarLayout") || name.endsWith("Toolbar")) &&
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+      view.isKeyboardNavigationCluster = false
+      view.touchscreenBlocksFocus = false
+    }
+    for (i in 0 until view.childCount) letTabReachHeaders(view.getChildAt(i))
+  }
+
   /** Esc goes back, like the Back key: a hardware keyboard has no other way to leave a screen. */
   override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
     if (keyCode == KeyEvent.KEYCODE_ESCAPE && event.repeatCount == 0) {
@@ -61,6 +78,7 @@ const ESCAPE = `
       @Suppress("DEPRECATION") onBackPressed() // the same path as the Back key: React Native handles it there
       return true
     }
+    if (keyCode == KeyEvent.KEYCODE_TAB) letTabReachHeaders(window.decorView)
     return super.onKeyDown(keyCode, event)
   }
 `;

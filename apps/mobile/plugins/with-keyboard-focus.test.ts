@@ -65,6 +65,9 @@ describe("with-keyboard-focus", () => {
     expect(out).toContain("import android.view.KeyEvent\n");
     expect(out).toContain("keyCode == KeyEvent.KEYCODE_ESCAPE");
     expect(out).toContain("onBackPressed()");
+    // Tab must be able to reach the header's back button
+    expect(out).toContain("keyCode == KeyEvent.KEYCODE_TAB");
+    expect(out).toContain("touchscreenBlocksFocus = false");
     // the first screen's Back would background the app: Esc does not
     expect(out.indexOf("lastEscape < 1000")).toBeGreaterThan(out.indexOf("fun invokeDefaultOnBackPressed"));
     expect(patchMainActivity(out)).toBe(out);

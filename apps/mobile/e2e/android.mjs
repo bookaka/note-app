@@ -285,6 +285,18 @@ await scenario("keyboard: Esc goes back from a screen, and Enter presses the foc
   await d.key(66); // KEYCODE_ENTER
   await d.waitFor("New folder");
   await d.tap({ desc: "Checklist" });
+
+  // a screen with a header: Tab reaches its back button, and Enter on it goes back
+  // (the header is a Material AppBarLayout, a keyboard cluster that Tab skips unless the plugin lifts that)
+  await d.tap({ desc: "Account" });
+  await d.tap({ contains: "Teams" });
+  await d.waitFor("Team name");
+  const onTeams = await d.tabOrder(["Navigate up"], 40);
+  if (!onTeams.includes("Navigate up"))
+    throw new Error(`Tab never reached the back button: ${onTeams.join(" > ")}`);
+  await d.key(66);
+  await d.waitFor({ desc: "Checklist" });
+  if (await d.see("Team name")) throw new Error("Enter on the back button did not leave Teams");
 });
 
 await scenario("calendar: a task is added on the chosen day from the + button", async () => {
