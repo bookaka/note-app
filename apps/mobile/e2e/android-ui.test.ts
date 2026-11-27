@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditNodes, center, findNode, matches, parseNodes } from "./android-ui.mjs";
+import { auditNodes, center, findNode, matches, parseNodes, sticksOut } from "./android-ui.mjs";
 
 const XML = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">
 <node index="0" text="" resource-id="" class="android.widget.FrameLayout" content-desc="" checkable="false" checked="false" clickable="false" bounds="[0,0][1080,2400]">
@@ -53,5 +53,11 @@ describe("the Android screen reader", () => {
     const a = auditNodes(parseNodes(xml), 160);
     expect(a.unnamed).toEqual(["View [0,0][200,200]"]);
     expect(a.small).toEqual(["Tiny"]);
+  });
+  it("finds what sticks out of the screen sideways", () => {
+    const nodes = parseNodes(XML);
+    expect(sticksOut(nodes, 1080)).toEqual([]);
+    // the same screen on a narrower display: the text ending at 700 still fits, a wider one does not
+    expect(sticksOut(nodes, 600).map((n) => n.text)).toContain("Buy milk & eggs");
   });
 });

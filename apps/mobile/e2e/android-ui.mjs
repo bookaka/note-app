@@ -4,6 +4,7 @@
  * it. No extra tools are needed. The parsing is pure (android-ui.test.ts tests it).
  */
 import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 
 /**
  * @typedef {{ text: string, desc: string, cls: string, checked: boolean, checkable: boolean,
@@ -112,6 +113,15 @@ export function auditNodes(nodes, density = 160) {
       small.push(`${n.text || n.desc || where}`);
   }
   return { unnamed, small };
+}
+
+/**
+ * What sticks out of the screen sideways: a text or a labelled control that starts left of the
+ * screen or ends right of it (2 pixels of slack). A row cut off at the edge shows up here.
+ * @param {UiNode[]} nodes @param {number} width
+ */
+export function sticksOut(nodes, width) {
+  return nodes.filter((n) => (n.text !== "" || n.desc !== "") && (n.x2 > width + 2 || n.x1 < -2));
 }
 
 /** @param {UiNode} n */
@@ -291,6 +301,19 @@ export class Device {
     /** @type {unknown} */
     const png = this.run(["exec-out", "screencap", "-p"], { encoding: "buffer" });
     return import("node:fs").then((fs) => fs.writeFileSync(file, /** @type {Buffer} */ (png)));
+  }
+
+  /** Saves a picture of the screen. @param {string} file */
+  screenshot(file) {
+    const png = /** @type {Buffer} */ (this.run(["exec-out", "screencap", "-p"], { encoding: "buffer" }));
+    writeFileSync(file, png);
+  }
+
+  /** The screen's width in pixels. */
+  width() {
+    const out = String(this.run(["shell", "wm", "size"]));
+    const m = /(?:Override|Physical) size: (\d+)x(\d+)/.exec(out);
+    return m ? Number(m[1]) : 1080;
   }
 
   /** The screen's density in dots per inch (160 = 1dp per pixel). */

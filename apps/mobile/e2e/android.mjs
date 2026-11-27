@@ -11,7 +11,7 @@
  *   pnpm e2e:android            all scenarios
  *   pnpm e2e:android notes      the scenarios whose name contains "notes"
  */
-import { auditNodes, Device, findWidest } from "./android-ui.mjs";
+import { auditNodes, Device, findWidest, sticksOut } from "./android-ui.mjs";
 
 const d = new Device();
 const run = Date.now().toString(36).slice(-5);
@@ -164,20 +164,39 @@ async function deleteNote(part) {
   await d.tap({ desc: "Notes" });
 }
 
+/**
+ * Gives the keyboard focus a clean start: after touches, Android keeps the focus where a finger
+ * last put it and the first Tab can find nothing (found while running these scenarios one after
+ * another; on their own, from a fresh start, they passed). Home and back to the app resets it.
+ */
+async function freshKeyboardFocus() {
+  d.run(["shell", "input", "keyevent", "3"]); // KEYCODE_HOME
+  await sleep(1200);
+  d.run(["shell", "am", "start", "-n", "dev.note.spike/.MainActivity"]);
+  await d.waitFor({ desc: "Checklist" }, { ms: 20_000 });
+  await sleep(1500);
+}
+
 /** Deletes what an earlier run left behind (a run that stopped halfway). */
 async function sweep() {
   await d.tap({ desc: "Notes" });
   for (let i = 0; i < 10 && (await d.see({ contains: "E2E " })); i++) await deleteNote("E2E ");
   await d.tap({ desc: "Checklist" });
-  for (let i = 0; i < 10; i++) {
-    // a task row is named by its label (its text lives in a child), so look at labels only
-    const rows = (await d.dump()).filter(
-      (n) => n.desc.startsWith("E2E ") && n.cls.endsWith("Button"),
-    );
-    const widest = rows.sort((x, y) => y.x2 - y.x1 - (x.x2 - x.x1))[0];
-    if (!widest) return;
-    await deleteTask(widest.desc);
+  // a run may have left tasks under any of the three views
+  for (const view of ["Today", "Upcoming", "No date"]) {
+    await d.tap({ starts: view }).catch(() => undefined);
+    await sleep(500);
+    for (let i = 0; i < 12; i++) {
+      // a task row is named by its label (its text lives in a child), so look at labels only
+      const rows = (await d.dump()).filter(
+        (n) => n.desc.startsWith("E2E ") && n.cls.endsWith("Button"),
+      );
+      const widest = rows.sort((x, y) => y.x2 - y.x1 - (x.x2 - x.x1))[0];
+      if (!widest) break;
+      await deleteTask(widest.desc);
+    }
   }
+  await d.tap({ starts: "Today" }).catch(() => undefined);
 }
 
 /**
@@ -255,6 +274,7 @@ await scenario("checklist: the three views", async () => {
 });
 
 await scenario("keyboard: Tab reaches the + button and the tab bar on every main screen", async () => {
+  await freshKeyboardFocus();
   // React Native 0.88 made a ScrollView wrap Tab round inside itself (plugins/with-keyboard-focus.js)
   for (const [tab, mustReach] of /** @type {const} */ ([
     ["Checklist", ["Search", "Add a task"]],
@@ -273,6 +293,7 @@ await scenario("keyboard: Tab reaches the + button and the tab bar on every main
 });
 
 await scenario("keyboard: Esc goes back from a screen, and Enter presses the focused control", async () => {
+  await freshKeyboardFocus();
   await d.tap({ desc: "Account" });
   await d.tap({ contains: "Teams" });
   await d.waitFor("Team name");
@@ -297,6 +318,40 @@ await scenario("keyboard: Esc goes back from a screen, and Enter presses the foc
   await d.key(66);
   await d.waitFor({ desc: "Checklist" });
   if (await d.see("Team name")) throw new Error("Enter on the back button did not leave Teams");
+});
+
+await scenario("layout: awkward titles stay inside the screen on the main screens", async () => {
+  // very long words and addresses, many words: nothing may stick out of the screen sideways
+  const word = "Pneumonoultramicroscopicsilicovolcanoconiosis".repeat(2);
+  const address = `https://example.com/a/very/long/address/${"segment-".repeat(10)}end`;
+  const names = [
+    `E2E ${word} ${run}`,
+    `E2E ${address} ${run}`,
+    `E2E ${"many words in one task title ".repeat(6)}${run}`,
+  ];
+  for (const name of names) await addTask(name); // no day: they are under "No date"
+  const width = d.width();
+  const shots = process.env.LAYOUT_SHOTS;
+  try {
+    for (const tab of ["Checklist", "Calendar", "Notes"]) {
+      await d.tap({ desc: tab });
+      await sleep(1200);
+      // the new tasks have no day, so they are under "No date"
+      if (tab === "Checklist") {
+        await d.tap({ starts: "No date" });
+        await sleep(800);
+        if (!(await d.see({ contains: "Pneumonoultra" })))
+          throw new Error("the long task is not on the list: the check would prove nothing");
+      }
+      if (shots) d.screenshot(`${shots}/layout-${tab}.png`);
+      const out = sticksOut(await d.dump(), width).map((n) => n.text || n.desc);
+      if (out.length > 0) throw new Error(`on ${tab}, sticking out of the screen: ${out.join(" | ")}`);
+    }
+  } finally {
+    await d.tap({ desc: "Checklist" });
+    for (const name of names) await deleteTask(name).catch(() => undefined);
+    await d.tap({ starts: "Today" }).catch(() => undefined);
+  }
 });
 
 await scenario("calendar: a task is added on the chosen day from the + button", async () => {

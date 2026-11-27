@@ -136,8 +136,8 @@ export function Glass({
             backgroundColor:
               Platform.OS === "android" && !raised
                 ? p.dark
-                  ? `rgba(34,36,46,${dense ? 0.98 : 0.9})`
-                  : `rgba(252,252,254,${dense ? 0.98 : 0.86})`
+                  ? `rgba(34,36,46,${dense ? 0.98 : 0.96})`
+                  : `rgba(252,252,254,${dense ? 0.98 : 0.94})`
                 : tint,
           },
         ]}
