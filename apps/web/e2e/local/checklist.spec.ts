@@ -91,4 +91,25 @@ test.describe("Checklist", () => {
     await page.getByRole("tab", { name: /Upcoming/ }).click();
     await expect(page.getByRole("button", { name: /Report/ }).first()).toBeVisible();
   });
+
+  test("from the keyboard: the arrows move between tasks and Delete removes one, with Undo", async ({
+    page,
+  }) => {
+    await open(page);
+    for (const name of ["Alpha", "Beta", "Gamma"]) await quickAdd(page, `${name} today`);
+    const tickOf = (name: string) => page.locator(`button.tick[aria-label="${name}"]`);
+    await tickOf("Alpha").focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(tickOf("Beta")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(tickOf("Gamma")).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(tickOf("Beta")).toBeFocused();
+
+    await page.keyboard.press("Delete");
+    await expect(tickOf("Beta")).toHaveCount(0);
+    await expect(tickOf("Gamma")).toBeFocused(); // typing can go on from the next task
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(tickOf("Beta")).toHaveCount(1);
+  });
 });

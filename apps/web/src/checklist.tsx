@@ -96,6 +96,7 @@ export function TaskLine({
   return (
     <div
       className={`row${over ? " drop-over" : ""}${picking && select.picked ? " picked" : ""}`}
+      data-task-id={task.id}
       draggable={(drag !== undefined || source === true) && !picking}
       onDragStart={(e) => {
         e.dataTransfer.setData("text/plain", task.id);
@@ -320,8 +321,51 @@ export function ChecklistPage() {
       run: () => store.deleteTask(created.id),
     });
   };
+  /** One task deleted from the keyboard; the message offers Undo, which brings it and its steps back. */
+  const deleteOne = (id: string) => {
+    const task = all.find((x) => x.id === id);
+    if (!task) return;
+    const steps = store.subtasksOf(id);
+    store.deleteTask(id);
+    showToast(t("taskDeleted"), {
+      label: t("undo"),
+      run: () => {
+        store.restoreTask(task);
+        for (const st of steps) store.restoreTask(st);
+      },
+    });
+  };
+  /**
+   * The list from the keyboard: the arrows move between tasks, Delete removes the one that has the
+   * focus (Undo in the message), and Space or Enter on the circle ticks it, as buttons do.
+   */
+  const listKeys = (e: React.KeyboardEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement;
+    if (selecting || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!target.matches("button.tick, button.row-open")) return;
+    const row = target.closest<HTMLElement>(".row");
+    if (!row) return;
+    const ticks = [...e.currentTarget.querySelectorAll<HTMLElement>(".row button.tick")];
+    const at = ticks.indexOf(row.querySelector<HTMLElement>("button.tick")!);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      ticks[at + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+    } else if ((e.key === "Delete" || e.key === "Backspace") && row.dataset.taskId) {
+      e.preventDefault();
+      const nextFocus = ticks[at + 1] ?? ticks[at - 1];
+      const label = nextFocus?.getAttribute("aria-label");
+      deleteOne(row.dataset.taskId);
+      // the list re-draws without the task: put the focus on its neighbour, so typing can go on
+      requestAnimationFrame(() => {
+        const again = [...document.querySelectorAll<HTMLElement>(".row button.tick")].find(
+          (b) => b.getAttribute("aria-label") === label,
+        );
+        again?.focus();
+      });
+    }
+  };
   return (
-    <div className="page">
+    <div className="page" onKeyDown={listKeys}>
       <div className="hero">
         <Ring done={prog.done} total={prog.total} />
         <div className="grow">
