@@ -607,8 +607,10 @@ select.field {
   font-size: 16px;
 }
 .titleinput {
+  font: inherit;
   font-size: 32px;
   font-weight: 700;
+  line-height: 1.15;
   letter-spacing: -0.02em;
   border: 0;
   background: none;
@@ -616,6 +618,9 @@ select.field {
   outline: none;
   color: var(--text);
   min-width: 0;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 iframe.editor {
   flex: 1;
@@ -1002,15 +1007,27 @@ iframe.editor {
   }
   .nav > a {
     flex-direction: column;
+    align-items: center;
     gap: 2px;
-    padding: 6px 12px;
+    /* six items share the width, so none may keep a size of its own (320px phones) */
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 2px;
     font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .account {
     margin-top: 0;
   }
   .page {
     padding: 18px 14px 40px;
+  }
+  /* the note fills the screen above the bottom bar, so the editor's own toolbar is not under it */
+  .page.editor {
+    min-height: calc(100vh - 64px - env(safe-area-inset-bottom));
+    min-height: calc(100dvh - 64px - env(safe-area-inset-bottom));
   }
   .title {
     font-size: 28px;
@@ -1274,6 +1291,9 @@ iframe.editor {
 
 .toast {
   position: fixed;
+  /* width of its own text, not squeezed to what is left of the 50% it starts from */
+  width: max-content;
+  max-width: calc(100vw - 32px);
   left: 50%;
   bottom: 28px;
   transform: translateX(-50%);

@@ -1,5 +1,5 @@
 /** One note: title, trail, sub-pages, the editor and an actions sheet. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
 import { DocHost } from "../../mobile/src/doc-host";
 import { errorKey } from "../../mobile/src/errors";
@@ -51,6 +51,19 @@ export function NotePage({ id }: { id: string }) {
   const links = useStoreQuery((s) => s.noteLinks(id));
   const noteStyle = useStoreQuery((s) => s.listStyles()[id]);
   const [title, setTitle] = useState(note?.title ?? "");
+  // the title wraps onto more lines instead of being cut off at the edge of a phone
+  const titleBox = useRef<HTMLTextAreaElement>(null);
+  const fitTitle = () => {
+    const el = titleBox.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  };
+  useLayoutEffect(fitTitle, [title]);
+  useEffect(() => {
+    window.addEventListener("resize", fitTitle);
+    return () => window.removeEventListener("resize", fitTitle);
+  }, []);
   const [panel, setPanel] = useState<
     | "menu"
     | "tags"
@@ -355,11 +368,17 @@ export function NotePage({ id }: { id: string }) {
             {noteStyle.icon}
           </span>
         )}
-        <input
+        <textarea
+          ref={titleBox}
+          rows={1}
           className="titleinput grow"
           value={title}
           placeholder={t("titlePlaceholder")}
-          onChange={(e) => setTitle(e.target.value)}
+          aria-label={t("titlePlaceholder")}
+          onChange={(e) => setTitle(e.target.value.replace(/\r?\n/g, " "))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault(); // one title, however many lines it wraps to
+          }}
         />
         <button
           className="icon-btn round"
