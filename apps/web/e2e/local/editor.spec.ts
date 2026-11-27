@@ -201,3 +201,88 @@ test.describe("Editor: the block handle", () => {
     ]);
   });
 });
+
+/** The toolbar at the bottom: the buttons a phone relies on, since it has no mouse bar or handle. */
+test.describe("Editor: the toolbar", () => {
+  const bar = (page: import("@playwright/test").Page) => editor(page).locator("#toolbar");
+
+  test("quote and code buttons change the block and the text, and show as pressed", async ({
+    page,
+  }) => {
+    await newNote(page, "Toolbar quote");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("said by someone");
+    await bar(page).getByRole("button", { name: "Quote" }).click();
+    await expect(editor(page).locator(".ProseMirror blockquote")).toHaveText("said by someone");
+    await expect(bar(page).getByRole("button", { name: "Quote" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.keyboard.press("Shift+Home");
+    await bar(page).getByRole("button", { name: "Code" }).click();
+    await expect(editor(page).locator(".ProseMirror code")).toHaveText("said by someone");
+  });
+
+  test("the link button opens a box; the address makes a link, and with nothing selected it is the text", async ({
+    page,
+  }) => {
+    await newNote(page, "Toolbar link");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("read this");
+    await page.keyboard.press("Shift+Home");
+    await bar(page).getByRole("button", { name: "Link" }).click();
+    const box = editor(page).locator("#linkinput");
+    await expect(box).toBeVisible();
+    await box.fill("example.com/page");
+    await box.press("Enter");
+    await expect(editor(page).locator('.ProseMirror a[href="https://example.com/page"]')).toHaveText(
+      "read this",
+    );
+    await expect(box).toBeHidden();
+
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await bar(page).getByRole("button", { name: "Link" }).click();
+    await editor(page).locator("#linkinput").fill("https://a.example.org");
+    await editor(page).locator("#linkinput").press("Enter");
+    await expect(editor(page).locator('.ProseMirror a[href="https://a.example.org"]')).toHaveText(
+      "https://a.example.org",
+    );
+  });
+
+  test("indent and outdent move a list item in and out", async ({ page }) => {
+    await newNote(page, "Toolbar indent");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("- one");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("two");
+    await bar(page).getByRole("button", { name: "Indent" }).click();
+    await expect(editor(page).locator(".ProseMirror ul ul li")).toHaveText("two");
+    await bar(page).getByRole("button", { name: "Outdent" }).click();
+    await expect(editor(page).locator(".ProseMirror ul ul")).toHaveCount(0);
+  });
+
+  test("the Block button opens the block menu for the line the cursor is in", async ({ page }) => {
+    await newNote(page, "Toolbar block");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("first");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("second");
+    await bar(page).getByRole("button", { name: "Block" }).click();
+    const menu = editor(page).locator(".handle-menu");
+    await expect(menu).toBeVisible();
+    await menu.getByRole("menuitem", { name: "Move up" }).click();
+    await expect(editor(page).locator(".ProseMirror > p")).toHaveText(["second", "first"]);
+  });
+
+  test("the bar slides sideways on a narrow screen instead of being cut", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await newNote(page, "Toolbar narrow");
+    const { scrolls, fits } = await bar(page).evaluate((el) => ({
+      scrolls: el.scrollWidth > el.clientWidth,
+      fits: el.getBoundingClientRect().right <= window.innerWidth,
+    }));
+    expect(scrolls).toBe(true);
+    expect(fits).toBe(true);
+  });
+});

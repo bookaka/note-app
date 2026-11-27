@@ -19,8 +19,8 @@ import { CURSOR_CSS, localCursor, RemoteCursors, setRemoteCursors } from "./curs
 import { setTaskBadges, TaskSchedule } from "./task-schedule";
 import { insertTextTransaction } from "./insert-text";
 import { jsonToMarkdown, looksLikeMarkdown, markdownToJson } from "./markdown";
-import { BlockHandle, setHandleLocale } from "./block-handle";
-import { BubbleMenu, setBubbleLocale } from "./bubble-menu";
+import { BlockHandle, setHandleLocale, type BlockHandleStorage } from "./block-handle";
+import { BubbleMenu, setBubbleLocale, toHref } from "./bubble-menu";
 import { SlashMenu, setSlashLocale } from "./slash-menu";
 
 declare global {
@@ -386,7 +386,60 @@ tableTools?.querySelectorAll<HTMLButtonElement>("button[data-table]").forEach((b
   });
 });
 
-const actions: Record<string, () => void> = {
+// ---- Link box: the toolbar's link button opens a one-line box above it ---------------------------
+const linkBar = document.getElementById("linkbar") as HTMLDivElement;
+const linkInput = document.getElementById("linkinput") as HTMLInputElement;
+function openLinkBar(): void {
+  linkInput.value = (editor.getAttributes("link").href as string | undefined) ?? "";
+  linkBar.hidden = false;
+  linkInput.focus();
+}
+function closeLinkBar(): void {
+  linkBar.hidden = true;
+  editor.commands.focus();
+}
+function applyLink(): void {
+  const href = toHref(linkInput.value);
+  const chain = editor.chain().focus();
+  if (href === "") {
+    chain.extendMarkRange("link").unsetLink().run();
+  } else if (editor.state.selection.empty && !editor.isActive("link")) {
+    // nothing selected: the address itself becomes the text of the link
+    chain.insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] }).run();
+  } else {
+    chain.extendMarkRange("link").setLink({ href }).run();
+  }
+  linkBar.hidden = true;
+}
+linkInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    applyLink();
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    closeLinkBar();
+  }
+});
+document.getElementById("linkok")?.addEventListener("click", applyLink);
+
+/** Indents (or lifts) the list item or checklist item the cursor is in. */
+function shift(direction: "in" | "out"): void {
+  const chain = editor.chain().focus();
+  for (const type of ["taskItem", "listItem"] as const) {
+    if (!editor.isActive(type)) continue;
+    if (direction === "in") chain.sinkListItem(type).run();
+    else chain.liftListItem(type).run();
+    return;
+  }
+}
+
+const actions: Record<string, (button: HTMLButtonElement) => void> = {
+  block: (button) => (editor.storage as unknown as { blockHandle: BlockHandleStorage }).blockHandle.openForCursor?.(button),
+  code: () => editor.chain().focus().toggleCode().run(),
+  quote: () => editor.chain().focus().toggleBlockquote().run(),
+  link: openLinkBar,
+  indent: () => shift("in"),
+  outdent: () => shift("out"),
   h2: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
   bold: () => editor.chain().focus().toggleBold().run(),
   italic: () => editor.chain().focus().toggleItalic().run(),
@@ -402,8 +455,32 @@ const actions: Record<string, () => void> = {
 document.querySelectorAll<HTMLButtonElement>("button[data-action]").forEach((button) => {
   // mousedown + preventDefault keeps the editor focused (and the keyboard open) on touch.
   button.addEventListener("mousedown", (event) => event.preventDefault());
-  button.addEventListener("click", () => actions[button.dataset.action ?? ""]?.());
+  button.addEventListener("click", () => actions[button.dataset.action ?? ""]?.(button));
 });
+
+// The buttons that are on (the cursor is in bold text, in a list, ...) look pressed.
+const ACTIVE: Record<string, () => boolean> = {
+  h2: () => editor.isActive("heading"),
+  bold: () => editor.isActive("bold"),
+  italic: () => editor.isActive("italic"),
+  code: () => editor.isActive("code"),
+  link: () => editor.isActive("link"),
+  bullets: () => editor.isActive("bulletList"),
+  numbers: () => editor.isActive("orderedList"),
+  tasks: () => editor.isActive("taskList"),
+  quote: () => editor.isActive("blockquote"),
+};
+function showActive(): void {
+  document.querySelectorAll<HTMLButtonElement>("#toolbar button[data-action]").forEach((button) => {
+    const on = ACTIVE[button.dataset.action ?? ""]?.() ?? false;
+    button.classList.toggle("on", on);
+    if (button.dataset.action && button.dataset.action in ACTIVE)
+      button.setAttribute("aria-pressed", String(on));
+  });
+}
+editor.on("selectionUpdate", showActive);
+editor.on("transaction", showActive);
+showActive();
 
 // The page may finish loading before the app is listening, so a startup message can be lost.
 // The app calls this again from the web view's onLoadEnd; it is safe to call repeatedly.

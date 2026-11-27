@@ -5,8 +5,8 @@
  * deletion are the owner's.
  */
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Alert, Share, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { type ComponentRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Alert, Keyboard, Share, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../../src/ui/text";
 import { WebView } from "react-native-webview";
 import * as Y from "yjs";
@@ -123,6 +123,25 @@ function NoteEditorScreen() {
   // the page behind the editor stays hidden until it says it is ready, so a blank white box never
   // shows in the dark theme (and it is shown anyway after a moment, whatever happens)
   const [editorReady, setEditorReady] = useState(false);
+  // On a recent Android the window does not shrink for the keyboard, so the keyboard sits over the
+  // bottom of the screen, formatting toolbar and all. Leave room for exactly the part it covers
+  // (nothing when the window did shrink).
+  const screenBox = useRef<ComponentRef<typeof View>>(null);
+  const [covered, setCovered] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", (e) => {
+      setTimeout(() => {
+        screenBox.current?.measureInWindow((_x, y, _w, h) => {
+          setCovered(Math.max(0, Math.round(y + h - e.endCoordinates.screenY)));
+        });
+      }, 60);
+    });
+    const hide = Keyboard.addListener("keyboardDidHide", () => setCovered(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   useEffect(() => {
     const late = setTimeout(() => setEditorReady(true), 3000);
     const off = bridge.onMessage((m) => {
@@ -696,7 +715,7 @@ function NoteEditorScreen() {
       ];
 
   return (
-    <View style={[styles.screen, { backgroundColor: p.bg }]}>
+    <View ref={screenBox} style={[styles.screen, { backgroundColor: p.bg, paddingBottom: covered }]}>
       {trail.length > 0 && (
         <View style={styles.crumbs}>
           {trail.map((a) => (

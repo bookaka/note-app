@@ -48,9 +48,18 @@ interface Block {
 
 const key = new PluginKey("blockHandle");
 
-export const BlockHandle = Extension.create({
+export interface BlockHandleStorage {
+  /** Opens the block menu for the block the cursor is in, beside the given button (the toolbar's). */
+  openForCursor: ((anchor: HTMLElement) => void) | null;
+}
+
+export const BlockHandle = Extension.create<unknown, BlockHandleStorage>({
   name: "blockHandle",
+  addStorage() {
+    return { openForCursor: null };
+  },
   addProseMirrorPlugins() {
+    const storage = this.storage;
     const editor = this.editor;
     let handle: HTMLDivElement | null = null;
     let menu: HTMLDivElement | null = null;
@@ -171,8 +180,15 @@ export const BlockHandle = Extension.create({
       document.body.appendChild(menu);
       const a = anchor.getBoundingClientRect();
       const h = menu.offsetHeight;
-      menu.style.left = Math.min(a.right + 6, window.innerWidth - menu.offsetWidth - 8) + "px";
-      menu.style.top = Math.max(8, Math.min(a.top, window.innerHeight - h - 8)) + "px";
+      const w = menu.offsetWidth;
+      if (a.top > window.innerHeight / 2) {
+        // an anchor in the lower half (the toolbar): open upwards and keep inside the screen
+        menu.style.left = Math.max(8, Math.min(a.left, window.innerWidth - w - 8)) + "px";
+        menu.style.top = Math.max(8, a.top - h - 10) + "px";
+      } else {
+        menu.style.left = Math.min(a.right + 6, window.innerWidth - w - 8) + "px";
+        menu.style.top = Math.max(8, Math.min(a.top, window.innerHeight - h - 8)) + "px";
+      }
     };
 
     const show = (view: EditorView, block: Block) => {
@@ -266,12 +282,23 @@ export const BlockHandle = Extension.create({
           };
           document.addEventListener("mousemove", move);
           document.addEventListener("mousedown", outside, true);
+          storage.openForCursor = (anchor) => {
+            const $from = view.state.selection.$from;
+            if ($from.depth < 1) return;
+            const pos = $from.before(1);
+            const node = view.state.doc.nodeAt(pos);
+            const dom = view.nodeDOM(pos);
+            if (!node || !(dom instanceof HTMLElement)) return;
+            if (menu) closeMenu();
+            else openMenu(view, { pos, node, dom }, anchor);
+          };
           return {
             // typing moves blocks around: forget the one the handle was on
             update: () => {
               if (current && !view.state.doc.nodeAt(current.pos)) hide();
             },
             destroy: () => {
+              storage.openForCursor = null;
               document.removeEventListener("mousemove", move);
               document.removeEventListener("mousedown", outside, true);
               hide();
