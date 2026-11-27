@@ -35,6 +35,11 @@ describe("the Android screen reader", () => {
     expect(matches(nodes[3]!, { text: "Add a task" })).toBe(true);
   });
 
+  it("reads which control has the focus", () => {
+    const xml = `<hierarchy><node text="" content-desc="New note" class="android.view.View" clickable="true" checkable="false" checked="false" focused="true" bounds="[10,10][110,110]" /><node text="x" content-desc="" class="android.view.View" clickable="false" checkable="false" checked="false" focused="false" bounds="[0,200][50,250]" /></hierarchy>`;
+    expect(parseNodes(xml).map((n: { focused: boolean }) => n.focused)).toEqual([true, false]);
+  });
+
   it("taps in the middle of a control", () => {
     expect(center(findNode(nodes, "Add a task")!)).toEqual({ x: 280, y: 2070 });
   });

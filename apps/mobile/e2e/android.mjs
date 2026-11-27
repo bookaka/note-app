@@ -224,6 +224,24 @@ await scenario("checklist: the three views", async () => {
   await d.waitFor({ contains: "left today" }).catch(async () => d.waitFor("All done today"));
 });
 
+await scenario("keyboard: Tab reaches the + button and the tab bar on every main screen", async () => {
+  // React Native 0.88 made a ScrollView wrap Tab round inside itself (plugins/with-keyboard-focus.js)
+  for (const [tab, mustReach] of /** @type {const} */ ([
+    ["Checklist", ["Search", "Add a task"]],
+    ["Calendar", ["Search", "Add a task"]],
+    ["Notes", ["Search", "New note"]],
+  ])) {
+    await d.tap({ desc: tab });
+    await sleep(800);
+    const order = await d.tabOrder([...mustReach]);
+    for (const want of mustReach) {
+      if (!order.includes(want))
+        throw new Error(`on ${tab}, Tab never reached "${want}": ${order.join(" > ")}`);
+    }
+  }
+  await d.tap({ desc: "Checklist" });
+});
+
 await scenario("calendar: a task is added on the chosen day from the + button", async () => {
   const name = `E2E cal ${run}`;
   await d.tap({ desc: "Calendar" });

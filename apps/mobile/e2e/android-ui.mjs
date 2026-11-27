@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 
 /**
  * @typedef {{ text: string, desc: string, cls: string, checked: boolean, checkable: boolean,
- *   clickable: boolean, x1: number, y1: number, x2: number, y2: number }} UiNode
+ *   clickable: boolean, focused: boolean, x1: number, y1: number, x2: number, y2: number }} UiNode
  */
 
 const attr = (/** @type {string} */ node, /** @type {string} */ name) =>
@@ -39,6 +39,7 @@ export function parseNodes(xml) {
       checked: attr(n, "checked") === "true",
       checkable: attr(n, "checkable") === "true",
       clickable: attr(n, "clickable") === "true",
+    focused: attr(n, "focused") === "true",
       x1,
       y1,
       x2,
@@ -151,6 +152,26 @@ export class Device {
       if (attempt >= 5) throw new Error("could not read the screen");
       await sleep(600);
     }
+  }
+
+  /**
+   * Presses Tab on a hardware keyboard and returns the label (or text) of what has the focus after
+   * each press, until every label in `want` has had it, the first one comes round again, or `max`
+   * presses have been made.
+   * @param {string[]} [want] @param {number} [max]
+   */
+  async tabOrder(want = [], max = 80) {
+    /** @type {string[]} */
+    const seen = [];
+    for (let i = 0; i < max; i++) {
+      await this.key(61); // KEYCODE_TAB
+      const f = (await this.dump()).find((n) => n.focused);
+      const label = f ? f.desc || f.text || `${f.cls} [${f.x1},${f.y1}][${f.x2},${f.y2}]` : "(nothing)";
+      if (seen.length > 0 && label === seen[0]) break;
+      seen.push(label);
+      if (want.length > 0 && want.every((w) => seen.includes(w))) break;
+    }
+    return seen;
   }
 
   /** @param {Query} q */
