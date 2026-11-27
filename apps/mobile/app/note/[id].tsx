@@ -120,6 +120,19 @@ function NoteEditorScreen() {
     syncNow,
   } = useSession();
   const saveKey = saveStateKey(useSyncStatus());
+  // the page behind the editor stays hidden until it says it is ready, so a blank white box never
+  // shows in the dark theme (and it is shown anyway after a moment, whatever happens)
+  const [editorReady, setEditorReady] = useState(false);
+  useEffect(() => {
+    const late = setTimeout(() => setEditorReady(true), 3000);
+    const off = bridge.onMessage((m) => {
+      if (m.type === "ready") setEditorReady(true);
+    });
+    return () => {
+      clearTimeout(late);
+      off();
+    };
+  }, [bridge]);
   const host = useMemo(
     () =>
       new DocHost({
@@ -683,20 +696,7 @@ function NoteEditorScreen() {
       ];
 
   return (
-    <View style={styles.screen}>
-      <TextInput
-        style={styles.title}
-        value={title}
-        onChangeText={(v) => {
-          setTitle(v);
-          pendingTitle.current = v;
-        }}
-        onBlur={saveTitle}
-        placeholder={t("titlePlaceholder")}
-        maxLength={500}
-        autoFocus={isNew === "1"}
-        returnKeyType="next"
-      />
+    <View style={[styles.screen, { backgroundColor: p.bg }]}>
       {trail.length > 0 && (
         <View style={styles.crumbs}>
           {trail.map((a) => (
@@ -714,13 +714,78 @@ function NoteEditorScreen() {
           ))}
         </View>
       )}
-      {(links.outgoing.length > 0 || links.backlinks.length > 0) && (
+      <TextInput
+        style={[styles.title, { color: p.text }]}
+        value={title}
+        onChangeText={(v) => {
+          // one title: a line break from the keyboard ends the title instead of adding a line
+          const clean = v.replace(/\n/g, "");
+          setTitle(clean);
+          pendingTitle.current = clean;
+        }}
+        onBlur={saveTitle}
+        placeholder={t("titlePlaceholder")}
+        placeholderTextColor={p.textFaint}
+        maxLength={500}
+        autoFocus={isNew === "1"}
+        multiline
+        submitBehavior="blurAndSubmit"
+        returnKeyType="next"
+      />
+      {(saveKey !== null || note.tags.length > 0 || others(present, session.userId).length > 0) && (
+        <View style={styles.meta}>
+          {saveKey !== null && (
+            <Text
+              style={[styles.metaText, { color: p.textMuted }]}
+              accessibilityLiveRegion="polite"
+            >
+              {t(saveKey)}
+            </Text>
+          )}
+          {note.tags.length > 0 && (
+            <Pressable onPress={() => setPanel("tags")} disabled={note.shared} hitSlop={6}>
+              <Text style={[styles.metaText, { color: p.accent, fontWeight: "600" }]} numberOfLines={1}>
+                {note.tags.map((tag) => `#${tag}`).join("  ")}
+              </Text>
+            </Pressable>
+          )}
+          {others(present, session.userId).length > 0 && (
+            <Text
+              style={[styles.metaText, { color: p.success }]}
+              numberOfLines={1}
+              accessibilityLiveRegion="polite"
+            >
+              {t("alsoHere", { names: others(present, session.userId).join(", ") })}
+            </Text>
+          )}
+        </View>
+      )}
+      {(links.outgoing.length > 0 ||
+        links.backlinks.length > 0 ||
+        subPages.length > 0 ||
+        !note.shared) && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={{ flexGrow: 0 }}
+          style={styles.chipsScroll}
           contentContainerStyle={styles.subPages}
         >
+          {subPages.map((c) => (
+            <Pressable
+              key={c.id}
+              onPress={() => router.push(`/note/${c.id}`)}
+              accessibilityRole="button"
+              style={[styles.subChip, { backgroundColor: p.accentSoft }]}
+            >
+              <Icon name="file-text" size={14} color={p.accent} />
+              <Text style={{ fontSize: 13.5, fontWeight: "600" }} numberOfLines={1}>
+                {c.title.trim() || t("emptyNote")}
+              </Text>
+              {c.childCount > 0 && (
+                <Text style={{ fontSize: 12, color: p.textMuted }}>{c.childCount}</Text>
+              )}
+            </Pressable>
+          ))}
           {links.outgoing.map((l) => (
             <Pressable
               key={`o${l.title}`}
@@ -729,9 +794,7 @@ function NoteEditorScreen() {
               accessibilityRole="button"
               style={[
                 styles.subChip,
-                l.id
-                  ? { backgroundColor: p.accentSoft }
-                  : { borderWidth: 1, borderColor: p.border },
+                l.id ? { backgroundColor: p.fill } : { borderWidth: 1, borderColor: p.border },
               ]}
             >
               <Icon name="link" size={14} color={l.id ? p.accent : p.textMuted} />
@@ -753,69 +816,33 @@ function NoteEditorScreen() {
               </Text>
             </Pressable>
           ))}
-        </ScrollView>
-      )}
-      {(subPages.length > 0 || !note.shared) && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ flexGrow: 0 }}
-          contentContainerStyle={styles.subPages}
-        >
-          {subPages.map((c) => (
-            <Pressable
-              key={c.id}
-              onPress={() => router.push(`/note/${c.id}`)}
-              accessibilityRole="button"
-              style={[styles.subChip, { backgroundColor: p.accentSoft }]}
-            >
-              <Icon name="file-text" size={14} color={p.accent} />
-              <Text style={{ fontSize: 13.5, fontWeight: "600" }} numberOfLines={1}>
-                {c.title.trim() || t("emptyNote")}
-              </Text>
-              {c.childCount > 0 && (
-                <Text style={{ fontSize: 12, color: p.textMuted }}>{c.childCount}</Text>
-              )}
-            </Pressable>
-          ))}
           {!note.shared && (
             <Pressable
               onPress={addSubPage}
               accessibilityRole="button"
               accessibilityLabel={t("addSubPage")}
-              style={[styles.subChip, { borderWidth: 1, borderColor: p.border }]}
+              hitSlop={6}
+              style={styles.addSub}
             >
-              <Icon name="plus" size={14} color={p.textMuted} />
+              <Icon name="plus" size={15} color={p.textMuted} />
               <Text style={{ fontSize: 13.5, color: p.textMuted }}>{t("addSubPage")}</Text>
             </Pressable>
           )}
         </ScrollView>
       )}
       {voice.listening && (
-        <Text style={styles.listening} numberOfLines={2} accessibilityLiveRegion="polite">
-          {voice.heard || t("listening")}
-        </Text>
-      )}
-      {saveKey !== null && (
-        <Text style={[styles.saveState, { color: p.textMuted }]} accessibilityLiveRegion="polite">
-          {t(saveKey)}
-        </Text>
-      )}
-      {others(present, session.userId).length > 0 && (
-        <Text style={styles.presence} numberOfLines={1} accessibilityLiveRegion="polite">
-          {t("alsoHere", { names: others(present, session.userId).join(", ") })}
-        </Text>
-      )}
-      {note.tags.length > 0 && (
-        <Pressable onPress={() => setPanel("tags")} disabled={note.shared}>
-          <Text style={styles.tags} numberOfLines={1}>
-            {note.tags.map((tag) => `#${tag}`).join("  ")}
+        <View style={[styles.listening, { backgroundColor: p.accentSoft }]}>
+          <Icon name="mic" size={16} color={p.danger} />
+          <Text style={{ flex: 1, fontSize: 14 }} numberOfLines={2} accessibilityLiveRegion="polite">
+            {voice.heard || t("listening")}
           </Text>
-        </Pressable>
+        </View>
       )}
+      <View style={[styles.rule, { backgroundColor: p.hairline }]} />
       <WebView
         ref={webView}
-        style={styles.editor}
+        style={[styles.editor, { backgroundColor: p.bg, opacity: editorReady ? 1 : 0 }]}
+        containerStyle={{ backgroundColor: p.bg }}
         originWhitelist={["*"]}
         source={{ html: EDITOR_HTML }}
         onMessage={(event) => bridge.handleRawMessage(event.nativeEvent.data)}
@@ -894,17 +921,35 @@ function NoteEditorScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  title: {
-    fontSize: 30,
-    fontWeight: "700",
-    letterSpacing: -0.6,
+  crumbs: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     paddingHorizontal: 22,
-    paddingTop: 14,
-    paddingBottom: 6,
+    paddingTop: 6,
   },
-  crumbs: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 22, paddingBottom: 2 },
   crumb: { flexDirection: "row", alignItems: "center", gap: 4, marginRight: 4, maxWidth: 160 },
-  subPages: { paddingHorizontal: 22, paddingBottom: 8, gap: 8 },
+  title: {
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: "700",
+    letterSpacing: -0.7,
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  // what is true of the note, in one quiet line: saved, tags, who else is here
+  meta: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 14,
+    rowGap: 2,
+    paddingHorizontal: 22,
+    paddingBottom: 8,
+  },
+  metaText: { fontSize: 12.5 },
+  chipsScroll: { flexGrow: 0 },
+  subPages: { paddingHorizontal: 22, paddingBottom: 10, gap: 8, alignItems: "center" },
   subChip: {
     flexDirection: "row",
     alignItems: "center",
@@ -914,14 +959,23 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     maxWidth: 220,
   },
-  tags: { paddingHorizontal: 22, paddingBottom: 8, opacity: 0.75 },
-  saveState: { paddingHorizontal: 22, paddingBottom: 2, fontSize: 12 },
-  presence: { paddingHorizontal: 22, paddingBottom: 4, color: "#2e7d32", fontSize: 13 },
+  // adding a page is a quiet action, not a chip: it should not be the loudest thing on the screen
+  addSub: { flexDirection: "row", alignItems: "center", gap: 5, height: 34 },
+  listening: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginHorizontal: 22,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+  },
+  rule: { height: StyleSheet.hairlineWidth, marginHorizontal: 22, marginBottom: 2 },
   editor: { flex: 1 },
   more: { fontSize: 22, paddingHorizontal: 8 },
   header: { flexDirection: "row", alignItems: "center" },
   live: { color: "#c62828" },
-  listening: { paddingHorizontal: 22, paddingBottom: 4, fontStyle: "italic", opacity: 0.8 },
 });
 
 /** The names of the other people present (not this account), by email. */
