@@ -26,5 +26,6 @@ local.properties
 
 # End-to-end runs: the builds they serve and Playwright's output
 dist-e2e-*/
+dist-preview/
 test-results/
 playwright-report/

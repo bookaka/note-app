@@ -126,8 +126,9 @@ test.describe("Notes", () => {
     await newNote(page, "Stay C");
     await settle(page);
     await open(page, "notes");
-    await page.getByRole("button", { name: "Select", exact: true }).click();
-    await page.getByRole("checkbox", { name: "Del A" }).click();
+    // a right-click starts the selection; there is no Select button
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveCount(0);
+    await page.getByRole("link", { name: /Del A/ }).click({ button: "right" });
     await page.getByRole("checkbox", { name: "Del B" }).click();
     await expect(page.getByText("2 selected")).toBeVisible();
     await page.getByRole("button", { name: "Delete selected" }).click();
@@ -144,13 +145,27 @@ test.describe("Notes", () => {
     await newNote(page, "Carry A");
     await settle(page);
     await open(page, "notes");
-    await page.getByRole("button", { name: "Select", exact: true }).click();
-    await page.getByRole("checkbox", { name: "Carry A" }).click();
+    await page.getByRole("link", { name: /Carry A/ }).click({ button: "right" });
     await expect(page.getByText("1 selected")).toBeVisible();
     await page.goto("/#/tag/nothing");
     await page.goto("/#/notes");
-    await expect(page.getByRole("button", { name: "Select", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "New note", exact: true })).toBeVisible();
     await expect(page.getByText("1 selected")).toHaveCount(0);
+  });
+
+  test("Ctrl-click and Space also pick a note, and Esc puts the picking away", async ({ page }) => {
+    await newNote(page, "Pick A");
+    await newNote(page, "Pick B");
+    await settle(page);
+    await open(page, "notes");
+    await page.getByRole("link", { name: /Pick A/ }).click({ modifiers: ["Control"] });
+    await expect(page.getByText("1 selected")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("1 selected")).toHaveCount(0);
+    await page.getByRole("link", { name: /Pick B/ }).focus();
+    await page.keyboard.press("Space");
+    await expect(page.getByText("1 selected")).toBeVisible();
+    await expect(page).toHaveURL(/#\/notes$/); // picking did not open the note
   });
 
   test("deleting one note offers Undo", async ({ page }) => {

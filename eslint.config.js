@@ -8,6 +8,7 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/dist/**",
       "apps/web/dist-e2e-*/**",
+      "apps/web/dist-preview/**",
       "test-results/**",
       "playwright-report/**",
       "**/build/**",

@@ -58,7 +58,30 @@ export function NoteLine({ n, pick }: { n: NoteRow; pick?: Pick }) {
           }
         },
       }
-    : { href: `#/note/${n.id}` };
+    : {
+        href: `#/note/${n.id}`,
+        // a selection starts with a right-click, Ctrl- or Cmd-click, or Space on the row
+        ...(pick
+          ? {
+              onClick: (e: MouseEvent) => {
+                if (e.ctrlKey || e.metaKey) {
+                  e.preventDefault();
+                  pick.toggle();
+                }
+              },
+              onContextMenu: (e: MouseEvent) => {
+                e.preventDefault();
+                pick.toggle();
+              },
+              onKeyDown: (e: KeyboardEvent) => {
+                if (e.key === " ") {
+                  e.preventDefault();
+                  pick.toggle();
+                }
+              },
+            }
+          : {}),
+      };
   return (
     <Row className={`row link-row${pick?.picked ? " picked" : ""}`} {...rowProps}>
       {pick?.active && (
@@ -107,8 +130,9 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
       : s.listNotes(folderId ? { kind: "folder", id: folderId } : { kind: "all" }),
   );
   const [sheet, setSheet] = useState<"folder" | "rename" | "template" | "style" | null>(null);
-  const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // Several notes are picked with a right-click (or Ctrl-click, or Space): no separate mode button.
+  const selecting = picked.size > 0;
   const pickOf = (id: string): Pick => ({
     active: selecting,
     picked: picked.has(id),
@@ -121,13 +145,15 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
   });
   // another folder or tag is another list: what was ticked in the last one is not on screen now
   useEffect(() => {
-    setSelecting(false);
     setPicked(new Set());
   }, [folderId, tag]);
-  const endSelecting = () => {
-    setSelecting(false);
-    setPicked(new Set());
-  };
+  const endSelecting = () => setPicked(new Set());
+  useEffect(() => {
+    if (!selecting) return;
+    const on = (e: globalThis.KeyboardEvent) => e.key === "Escape" && setPicked(new Set());
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [selecting]);
   const deleteSelected = () => {
     const ids = [...picked];
     if (ids.length === 0) return;
@@ -212,7 +238,7 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
             <span className="sub" role="status" aria-live="polite">
               {t("selectedNotes", { count: picked.size })}
             </span>
-            <button className="btn danger" disabled={picked.size === 0} onClick={deleteSelected}>
+            <button className="btn danger" onClick={deleteSelected}>
               {t("deleteSelected")}
             </button>
             <button className="btn ghost" onClick={endSelecting}>
@@ -220,16 +246,9 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
             </button>
           </>
         ) : (
-          <>
-            {notes.length > 0 && (
-              <button className="btn ghost" onClick={() => setSelecting(true)}>
-                {t("selectNotes")}
-              </button>
-            )}
-            <button className="btn" onClick={newNote}>
-              <Icon name="plus" size={16} /> {t("newNote")}
-            </button>
-          </>
+          <button className="btn" onClick={newNote}>
+            <Icon name="plus" size={16} /> {t("newNote")}
+          </button>
         )}
       </div>
 
@@ -285,7 +304,18 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
                         pickOf(n.id).toggle();
                       },
                     }
-                  : {})}
+                  : {
+                      onClick: (e: MouseEvent) => {
+                        if (e.ctrlKey || e.metaKey) {
+                          e.preventDefault();
+                          pickOf(n.id).toggle();
+                        }
+                      },
+                      onContextMenu: (e: MouseEvent) => {
+                        e.preventDefault();
+                        pickOf(n.id).toggle();
+                      },
+                    })}
                 style={
                   itemStyles[n.id]?.color
                     ? { borderColor: tintOf(itemStyles[n.id]!.color) ?? undefined }
