@@ -1,5 +1,5 @@
 /** Create or edit a task: title, day, time range, reminder, repeat, list, priority, steps. */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { errorKey } from "../../mobile/src/errors";
 import { translate } from "../../mobile/src/i18n";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
@@ -15,6 +15,8 @@ import {
 } from "../../mobile/src/tasks/edit";
 import type { Repeat, Task } from "../../mobile/src/tasks/model";
 import { toDay } from "../../mobile/src/tasks/dates";
+import { relativeDay } from "../../mobile/src/tasks/format";
+import { parseQuickAdd } from "../../mobile/src/tasks/parse";
 import { showToast } from "./toast";
 import { Icon, Sheet } from "./ui";
 
@@ -28,22 +30,35 @@ const toMin = (v: string): number | null => {
 };
 
 const REMINDS = [0, 5, 10, 15, 30, 60, 1440];
+const REPEAT_KEY = {
+  none: "repeatNone",
+  daily: "repeatDaily",
+  weekdays: "repeatWeekdays",
+  weekly: "repeatWeekly",
+  monthly: "repeatMonthly",
+} as const;
 
 export function TaskSheet({
   task,
   day,
+  initialTitle,
+  onSaved,
   onClose,
 }: {
   task?: Task;
   /** The day a new task starts on. */
   day?: string | null;
+  /** The words a new task starts with. */
+  initialTitle?: string;
+  /** Called with the task that was just made (not when an existing one is edited). */
+  onSaved?: (task: Task) => void;
   onClose: () => void;
 }) {
   const { t, lang } = useT();
   const store = useStore();
   const today = toDay(new Date());
   const remindDefault = defaultRemind(useStoreQuery((s) => s.getSetting("defaultRemind")));
-  const [title, setTitle] = useState(task?.title ?? "");
+  const [title, setTitle] = useState(task?.title ?? initialTitle ?? "");
   const [list, setList] = useState(task?.list ?? "");
   const [priority, setPriority] = useState(task?.priority ?? false);
   const [when, setWhen] = useState<TimeValue>(
@@ -64,11 +79,45 @@ export function TaskSheet({
     task?.noteId ? s.getNote(task.noteId)?.title : undefined,
   );
 
+  // A new task understands what the title says ("call mom tomorrow 9am #family !"): the day, time,
+  // repeat, list and priority fill the fields that the person has not touched themselves.
+  const [touched, setTouched] = useState({ when: false, list: false, priority: false });
+  const parsed = useMemo(() => (task ? null : parseQuickAdd(title, today)), [task, title, today]);
+  const reads = parsed !== null && parsed.spans.length > 0 && parsed.title.trim() !== "";
+  const eff = useMemo(() => {
+    let w = when;
+    if (reads && !touched.when) {
+      if (parsed.day) w = setDay(w, parsed.day);
+      if (parsed.startMin !== null) w = setStart(w, parsed.startMin, today, remindDefault);
+      if (parsed.endMin !== null) w = setEnd(w, parsed.endMin);
+      if (parsed.repeat !== "none") w = setRepeat(w, parsed.repeat, today);
+    }
+    return {
+      when: w,
+      list: reads && !touched.list && parsed.list ? parsed.list : list,
+      priority: reads && !touched.priority && parsed.priority ? true : priority,
+      title: reads ? parsed.title.trim() : title.trim(),
+    };
+  }, [reads, parsed, touched, when, list, priority, title, today, remindDefault]);
+  const editWhen = (next: TimeValue) => {
+    setWhen(next);
+    setTouched((c) => ({ ...c, when: true }));
+  };
+
   const save = () => {
     try {
-      const patch = { title: title.trim(), list: list.trim(), priority, ...when };
+      const patch = {
+        title: eff.title,
+        list: eff.list.trim(),
+        priority: eff.priority,
+        ...eff.when,
+      };
       if (task) store.updateTask(task.id, patch);
-      else store.createTask(patch);
+      else {
+        // (the call is not folded into onSaved?.(...): without onSaved it would never run)
+        const made = store.createTask(patch);
+        onSaved?.(made);
+      }
       onClose();
     } catch (e) {
       setError(translate(lang, errorKey(e)));
@@ -80,33 +129,61 @@ export function TaskSheet({
     setStep("");
   };
 
+  const w = eff.when;
+  /** What the title says, in words, so the person sees what will be made before saving. */
+  const understood = reads
+    ? [
+        parsed.day ? relativeDay(lang, parsed.day, today) : "",
+        parsed.startMin !== null
+          ? `${hhmm(parsed.startMin)}${parsed.endMin !== null ? `–${hhmm(parsed.endMin)}` : ""}`
+          : "",
+        parsed.repeat !== "none" ? t(REPEAT_KEY[parsed.repeat]) : "",
+        parsed.list ? `#${parsed.list}` : "",
+        parsed.priority ? t("priorityLabel") : "",
+      ].filter(Boolean)
+    : [];
+
   return (
-    <Sheet title={task ? t("taskDetails") : t("quickAddTitle")} onClose={onClose}>
-      <div className="form">
-        <input
-          className="field"
-          autoFocus
-          value={title}
-          placeholder={t("taskTitlePlaceholder")}
-          onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && title.trim() && save()}
-        />
+    <Sheet title={task ? t("taskDetails") : t("quickAddTitle")} onClose={onClose} wide>
+      <div className="form task-form">
+        <div>
+          <input
+            className="field title-field"
+            autoFocus
+            value={title}
+            aria-label={t("taskTitlePlaceholder")}
+            placeholder={t("taskTitlePlaceholder")}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && eff.title && save()}
+          />
+          {understood.length > 0 && (
+            <div className="understood" aria-live="polite">
+              <span>{t("taskWillBe")}</span>
+              <b>{eff.title}</b>
+              {understood.map((x) => (
+                <span className="chip" key={x}>
+                  {x}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="two">
           <label>
-            <span className="label-s">{t("today")}</span>
+            <span className="label-s">{t("dateLabel")}</span>
             <input
               className="field"
               type="date"
-              value={when.day ?? ""}
-              onChange={(e) => setWhen(setDay(when, e.target.value || null))}
+              value={w.day ?? ""}
+              onChange={(e) => editWhen(setDay(w, e.target.value || null))}
             />
           </label>
           <label>
             <span className="label-s">{t("repeatLabel")}</span>
             <select
               className="field"
-              value={when.repeat}
-              onChange={(e) => setWhen(setRepeat(when, e.target.value as Repeat, today))}
+              value={w.repeat}
+              onChange={(e) => editWhen(setRepeat(w, e.target.value as Repeat, today))}
             >
               <option value="none">{t("repeatNone")}</option>
               <option value="daily">{t("repeatDaily")}</option>
@@ -122,8 +199,8 @@ export function TaskSheet({
             <input
               className="field"
               type="time"
-              value={hhmm(when.startMin)}
-              onChange={(e) => setWhen(setStart(when, toMin(e.target.value), today, remindDefault))}
+              value={hhmm(w.startMin)}
+              onChange={(e) => editWhen(setStart(w, toMin(e.target.value), today, remindDefault))}
             />
           </label>
           <label>
@@ -131,9 +208,9 @@ export function TaskSheet({
             <input
               className="field"
               type="time"
-              disabled={when.startMin === null}
-              value={hhmm(when.endMin)}
-              onChange={(e) => setWhen(setEnd(when, toMin(e.target.value)))}
+              disabled={w.startMin === null}
+              value={hhmm(w.endMin)}
+              onChange={(e) => editWhen(setEnd(w, toMin(e.target.value)))}
             />
           </label>
         </div>
@@ -141,10 +218,10 @@ export function TaskSheet({
           <span className="label-s">{t("webReminderLabel")}</span>
           <select
             className="field"
-            disabled={when.startMin === null}
-            value={when.remindMin === null ? "none" : String(when.remindMin)}
+            disabled={w.startMin === null}
+            value={w.remindMin === null ? "none" : String(w.remindMin)}
             onChange={(e) =>
-              setWhen(setRemind(when, e.target.value === "none" ? null : Number(e.target.value)))
+              editWhen(setRemind(w, e.target.value === "none" ? null : Number(e.target.value)))
             }
           >
             <option value="none">{t("remindNone")}</option>
@@ -166,18 +243,30 @@ export function TaskSheet({
             <span className="label-s">{t("listLabel")}</span>
             <input
               className="field"
-              value={list}
+              value={eff.list}
               placeholder={t("listPlaceholder")}
-              onChange={(e) => setList(e.target.value)}
+              onChange={(e) => {
+                setList(e.target.value);
+                setTouched((c) => ({ ...c, list: true }));
+              }}
             />
           </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={priority}
-              onChange={(e) => setPriority(e.target.checked)}
-            />
-            <span>{t("priorityLabel")}</span>
+          <label>
+            <span className="label-s">{t("priorityLabel")}</span>
+            <span className="field switch">
+              <Icon name="flag" size={16} />
+              <span className="grow">{eff.priority ? t("priorityOn") : t("priorityOff")}</span>
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label={t("priorityLabel")}
+                checked={eff.priority}
+                onChange={(e) => {
+                  setPriority(e.target.checked);
+                  setTouched((c) => ({ ...c, priority: true }));
+                }}
+              />
+            </span>
           </label>
         </div>
 
@@ -259,7 +348,7 @@ export function TaskSheet({
           <button className="btn ghost" onClick={onClose}>
             {t("cancel")}
           </button>
-          <button className="btn" onClick={save} disabled={title.trim() === ""}>
+          <button className="btn" onClick={save} disabled={eff.title === ""}>
             {t("save")}
           </button>
         </div>

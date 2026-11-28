@@ -33,10 +33,41 @@ test.describe("Checklist", () => {
     await expect(page.getByRole("button", { name: "Call the bank" })).toHaveCount(0);
   });
 
-  test("the empty day offers ideas that fill the line", async ({ page }) => {
+  test("the empty day offers ideas that start a new task with those words", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "Team meeting 9-10am" }).click();
-    await expect(page.locator("form.add input")).toHaveValue("Team meeting 9-10am");
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByPlaceholder("What needs doing?")).toHaveValue("Team meeting 9-10am");
+    // and the dialog says what it understood: the time was read out of the words
+    await expect(sheet.locator('input[type="time"]').first()).toHaveValue("09:00");
+  });
+
+  test("there is no quick line and no Select tasks button: New task is the way in", async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(page.locator("form.add")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Select tasks" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "New task", exact: true })).toBeVisible();
+  });
+
+  test("the New task dialog starts on today, and reads the title for the rest", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.getByRole("button", { name: "New task", exact: true }).click();
+    const sheet = page.getByRole("dialog");
+    const date = sheet.locator('input[type="date"]');
+    await expect(date).not.toHaveValue("");
+    await sheet.getByPlaceholder("What needs doing?").fill("Call mom tomorrow 9am #family !");
+    await expect(sheet.getByText("Will be added as")).toBeVisible();
+    await expect(sheet.locator('input[type="time"]').first()).toHaveValue("09:00");
+    await expect(sheet.getByPlaceholder("List (for example Work)")).toHaveValue("Family");
+    await expect(sheet.getByRole("switch", { name: "Priority" })).toBeChecked();
+    // what the person sets themselves is not overwritten by the words
+    await sheet.locator('input[type="time"]').first().fill("14:30");
+    await sheet.getByPlaceholder("What needs doing?").fill("Call mom tomorrow 9am #family !!");
+    await expect(sheet.locator('input[type="time"]').first()).toHaveValue("14:30");
   });
 
   test("a task is edited in its sheet: title, steps and priority", async ({ page }) => {
@@ -57,8 +88,7 @@ test.describe("Checklist", () => {
     await open(page);
     await quickAdd(page, "Task one");
     await quickAdd(page, "Task two");
-    await page.getByRole("button", { name: "Select tasks" }).click();
-    await tick(page, "Task one").click();
+    await page.locator(".row-open", { hasText: "Task one" }).click({ button: "right" });
     await tick(page, "Task two").click();
     await expect(page.getByText("2 selected")).toBeVisible();
     // after 18:00 the page offers the same move for what is left of the day: use the selection bar
@@ -73,8 +103,7 @@ test.describe("Checklist", () => {
     await open(page);
     await quickAdd(page, "Tick one");
     await quickAdd(page, "Tick two");
-    await page.getByRole("button", { name: "Select tasks" }).click();
-    await tick(page, "Tick one").click();
+    await page.locator(".row-open", { hasText: "Tick one" }).click({ button: "right" });
     await tick(page, "Tick two").click();
     await page.getByRole("button", { name: "Done", exact: true }).click();
     await expect(page.getByText("2 marked done")).toBeVisible();

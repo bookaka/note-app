@@ -1,4 +1,5 @@
 /** The command palette (Ctrl+K or Cmd+K): find a note, a task or a folder, or run a command. */
+import { openNewTask } from "./checklist";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { fold } from "../../mobile/src/store/text";
@@ -34,10 +35,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
         icon: "task",
         run: () => {
           go("#/");
-          setTimeout(
-            () => document.querySelector<HTMLInputElement>("form.add input")?.focus(),
-            120,
-          );
+          setTimeout(openNewTask, 120);
         },
       },
       { key: "tabChecklist", icon: "task", run: () => go("#/") },

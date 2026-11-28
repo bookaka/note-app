@@ -144,7 +144,9 @@
         gap: 10px;
       }
       ul[data-type="taskList"] li > label {
-        margin-top: 5px;
+        /* the box is centred on the first line of text: the paragraph's own top margin (0.35em)
+           plus half of what is left of the line (1.55em) after the 20px box */
+        margin-top: calc(0.35em + (1.55em - 20px) / 2);
         flex: none;
         display: flex;
       }

@@ -75,7 +75,8 @@ test.describe("Notes", () => {
     await page.getByRole("button", { name: "More" }).click();
     await page.getByRole("button", { name: "Make a top-level page" }).click();
     await expect(page.getByText("Note moved")).toBeVisible();
-    await expect(page.locator(".crumbs")).toHaveCount(0);
+    // a top-level page still shows where it is (just "Notes"), but no parent
+    await expect(page.locator(".crumbs li")).toHaveCount(1);
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(page.locator(".crumbs")).toContainText("Keeps its child");
   });

@@ -1969,3 +1969,311 @@ kbd {
 .link-box .field {
   min-width: 0;
 }
+
+/* ---- the screen does not jump when a scrollbar comes or goes ----------------------------------
+   A page that grows past the window gets a scrollbar, which takes about 15px from its width and
+   moves everything sideways: going between a short screen and a long one made the page shake. The
+   space for the bar is always kept (the window, the dialogs and the lists that scroll). */
+html {
+  scrollbar-gutter: stable;
+}
+@supports not (scrollbar-gutter: stable) {
+  html {
+    overflow-y: scroll;
+  }
+}
+.modal,
+.sheet {
+  scrollbar-gutter: stable;
+}
+
+/* ---- the task dialog: every control the same height, the same spacing --------------------------- */
+.task-form {
+  gap: 16px;
+}
+.task-form > div,
+.task-form label {
+  min-width: 0;
+}
+.task-form label {
+  display: block;
+}
+.task-form .field {
+  height: 46px;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1.2;
+}
+.task-form .field:disabled {
+  opacity: 0.55;
+}
+.task-form .title-field {
+  height: 52px;
+  font-size: 17px;
+  font-weight: 500;
+}
+.task-form .two {
+  align-items: start;
+}
+.field.switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.field.switch .grow {
+  flex: 1;
+}
+.field.switch:has(input:checked) {
+  color: var(--text);
+}
+.field.switch input {
+  appearance: none;
+  flex: none;
+  width: 42px;
+  height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--hair);
+  position: relative;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease);
+}
+.field.switch input::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s var(--ease);
+}
+.field.switch input:checked {
+  background: var(--accent);
+}
+.field.switch input:checked::before {
+  transform: translateX(16px);
+}
+.field.switch:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.understood {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 2px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.understood b {
+  color: var(--text);
+}
+
+/* ---- breadcrumbs: always there, the arrows centred on the words ----------------------------- */
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin-bottom: 2px;
+}
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.crumbs li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.2;
+}
+.crumbs li + li::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  opacity: 0.55;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.crumbs li a {
+  display: block;
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crumbs li:last-child a {
+  color: var(--text);
+  font-weight: 600;
+}
+.crumb-back {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--fill);
+}
+.crumb-back:hover {
+  color: var(--text);
+}
+
+/* ---- the calendar's month and year: a button that opens the choice of both -------------------- */
+.cal-pick {
+  position: relative;
+}
+.cal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 0;
+  margin-left: -2px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cal-title:hover,
+.cal-title[aria-expanded="true"] {
+  background: var(--fill);
+  padding-left: 10px;
+  margin-left: -12px;
+}
+.cal-title .grow {
+  display: block;
+}
+.cal-title .sub,
+.cal-title .title {
+  display: block;
+}
+.cal-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+  box-shadow: var(--shadow);
+}
+.cal-year {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cal-year .field {
+  text-align: center;
+  font-weight: 700;
+  font-size: 16px;
+  height: 40px;
+  padding: 0 8px;
+}
+.cal-months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.cal-month {
+  height: 40px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.cal-month:hover {
+  background: var(--accent-soft);
+}
+.cal-month.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* ---- focus: the length of a session is the person's choice ----------------------------------- */
+.focus-plan {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  width: 100%;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.plan-row {
+  display: grid;
+  grid-template-columns: 96px 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+.plan-label {
+  font-weight: 600;
+}
+.plan-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plan-presets .chip {
+  min-width: 44px;
+  justify-content: center;
+}
+.plan-presets .chip[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.plan-custom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.plan-custom .field {
+  color: var(--text);
+  width: 72px;
+  height: 40px;
+  padding: 0 10px;
+  text-align: center;
+}
+.plan-custom .field[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.plan-note {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .plan-row {
+    grid-template-columns: 1fr auto;
+  }
+  .plan-label {
+    grid-column: 1 / -1;
+  }
+}
+
+/* the month and year choice opens over the controls below it, not under them */
+.hero.cal-hero {
+  position: relative;
+  z-index: 20;
+}

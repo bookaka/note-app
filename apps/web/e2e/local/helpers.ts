@@ -16,12 +16,16 @@ export async function open(page: Page, hash = ""): Promise<void> {
   await expect(page.locator("nav.nav")).toBeVisible();
 }
 
-/** Adds a task with the quick-add line of the Checklist. */
+/**
+ * Adds a task with the New task dialog of the Checklist. The words are read like the quick-add of
+ * the phone ("Call mom tomorrow 9am #family !"): the day, time and list fill the fields.
+ */
 export async function quickAdd(page: Page, text: string): Promise<void> {
-  const input = page.locator("form.add input");
-  await input.fill(text);
-  await page.locator("form.add button").click();
-  await expect(input).toHaveValue("");
+  await page.getByRole("button", { name: "New task", exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByPlaceholder("What needs doing?").fill(text);
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toHaveCount(0);
 }
 
 /** Makes a new note from the Notes screen, gives it a title and leaves the page on the note. */

@@ -71,11 +71,12 @@ test.describe("Accessibility (axe: WCAG 2.1 A and AA)", () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test("the whole app can be used from the keyboard: Tab reaches the add field, Enter adds", async ({
+  test("the whole app can be used from the keyboard: New task opens, Enter adds", async ({
     page,
   }) => {
     await open(page);
-    await page.locator("form.add input").focus();
+    await page.getByRole("button", { name: "New task", exact: true }).focus();
+    await page.keyboard.press("Enter");
     await page.keyboard.type("Keyboard only");
     await page.keyboard.press("Enter");
     await expect(page.locator('button.tick[aria-label="Keyboard only"]')).toBeVisible();

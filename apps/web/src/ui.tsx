@@ -17,6 +17,7 @@ const PATHS: Record<string, string> = {
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
   chevron: "M9 5l7 7-7 7",
   chevronLeft: "M15 5l-7 7 7 7",
+  chevronDown: "M5 9l7 7 7-7",
   bookmark: "M7 4h10v17l-5-4-5 4z",
   clock: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8.5V13l3 2",
   flag: "M5 21V4h12l-2 5 2 5H5",

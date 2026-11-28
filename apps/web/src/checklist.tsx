@@ -1,5 +1,5 @@
 /** Checklist: today's tasks with a progress ring, the next task, quick add and the three views. */
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useStore, useT } from "../../mobile/src/store/provider";
 import { addDays, isDoneOn, rangeLabel } from "../../mobile/src/tasks/dates";
 import { longDate, relativeDay } from "../../mobile/src/tasks/format";
@@ -15,7 +15,6 @@ import {
 } from "../../mobile/src/tasks/groups";
 import { completeTask } from "../../mobile/src/tasks/link";
 import type { Task } from "../../mobile/src/tasks/model";
-import { parseQuickAdd } from "../../mobile/src/tasks/parse";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
 import { GettingStarted } from "./getting-started";
 import { go } from "./ui";
@@ -166,6 +165,16 @@ export function TaskLine({
   );
 }
 
+/** Anything in the app can ask the Checklist to open its New task dialog (the T key, the palette). */
+const NEW_TASK = "note:new-task";
+let checklistShown = false;
+let newTaskWaiting = false;
+export const openNewTask = () => {
+  // asked from another screen: the dialog opens as soon as the Checklist is on screen
+  if (checklistShown) window.dispatchEvent(new Event(NEW_TASK));
+  else newTaskWaiting = true;
+};
+
 export function ChecklistPage() {
   const { t, lang } = useT();
   const store = useStore();
@@ -173,16 +182,30 @@ export function ChecklistPage() {
   const { email } = useSession();
   const [filter, setFilter] = useState<Filter>("today");
   const [list, setList] = useState<string | null>(null);
-  const [text, setText] = useState("");
   const [open, setOpen] = useState<Task | "new" | null>(null);
+  /** Words the New task dialog starts with (from the suggestions of an empty day). */
+  const [seed, setSeed] = useState("");
+  useEffect(() => {
+    const on = () => {
+      setSeed("");
+      setOpen("new");
+    };
+    window.addEventListener(NEW_TASK, on);
+    checklistShown = true;
+    if (newTaskWaiting) {
+      newTaskWaiting = false;
+      on();
+    }
+    return () => {
+      checklistShown = false;
+      window.removeEventListener(NEW_TASK, on);
+    };
+  }, []);
   const [triage, setTriage] = useState<Task[] | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [mode, setMode] = useState(false);
-  const selecting = mode || picked.size > 0;
-  const clearSelection = () => {
-    setPicked(new Set());
-    setMode(false);
-  };
+  // Several tasks are picked with a right-click (or Ctrl-click); there is no separate mode button.
+  const selecting = picked.size > 0;
+  const clearSelection = () => setPicked(new Set());
   const toggle = (id: string) =>
     setPicked((cur) => {
       const next = new Set(cur);
@@ -293,32 +316,16 @@ export function ChecklistPage() {
     done: t("groupDone"),
     nodate: t("groupNoDate"),
   };
-  const add = (e: FormEvent) => {
-    e.preventDefault();
-    const parsed = parseQuickAdd(text, today);
-    if (parsed.title === "") return;
-    // A task without a day lands where the person is looking: today (or tomorrow when looking ahead).
-    const day =
-      parsed.day ??
-      (filter === "nodate" ? null : filter === "upcoming" ? addDays(today, 1) : today);
-    const created = store.createTask({
-      title: parsed.title,
-      day,
-      startMin: parsed.startMin,
-      endMin: parsed.endMin,
-      remindMin: parsed.startMin !== null ? 15 : null,
-      repeat: parsed.repeat,
-      list: parsed.list,
-      priority: parsed.priority,
-    });
-    setText("");
-    // Show where it went: switch to that view when it is not the current one.
-    const landed: Filter = day === null ? "nodate" : day <= today ? "today" : "upcoming";
+  /** The day a new task starts on: where the person is looking (today, tomorrow, or no day). */
+  const startDay = filter === "nodate" ? null : filter === "upcoming" ? addDays(today, 1) : today;
+  /** After the New task dialog saved one: show where it went, with Undo. */
+  const created = (task: Task) => {
+    const landed: Filter = task.day === null ? "nodate" : task.day <= today ? "today" : "upcoming";
     setFilter(landed);
-    const where = day === null ? t("groupNoDate") : relativeDay(lang, day, today);
+    const where = task.day === null ? t("groupNoDate") : relativeDay(lang, task.day, today);
     showToast(t("webAdded", { where }), {
       label: t("undo"),
-      run: () => store.deleteTask(created.id),
+      run: () => store.deleteTask(task.id),
     });
   };
   /** One task deleted from the keyboard; the message offers Undo, which brings it and its steps back. */
@@ -380,13 +387,12 @@ export function ChecklistPage() {
           </div>
         </div>
         <button
-          className="btn ghost"
-          aria-pressed={selecting}
-          onClick={() => (selecting ? clearSelection() : setMode(true))}
+          className="btn"
+          onClick={() => {
+            setSeed("");
+            setOpen("new");
+          }}
         >
-          <Icon name="check" size={16} /> {t("selecting")}
-        </button>
-        <button className="btn" onClick={() => setOpen("new")}>
           <Icon name="plus" size={16} /> {t("quickAddTitle")}
         </button>
       </div>
@@ -438,19 +444,6 @@ export function ChecklistPage() {
           <Icon name="chevron" size={18} />
         </button>
       )}
-
-      <form className="add" onSubmit={add}>
-        <input
-          className="field"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={t("quickAddHint").replace(/[“”]/g, "")}
-          aria-label={t("addTask")}
-        />
-        <button className="btn" disabled={text.trim() === ""} aria-label={t("addTaskAction")}>
-          <Icon name="plus" size={18} />
-        </button>
-      </form>
 
       <div className="seg" role="tablist">
         {(["today", "upcoming", "nodate"] as const).map((f) => (
@@ -504,7 +497,7 @@ export function ChecklistPage() {
       <GettingStarted
         tasks={all}
         signedIn={email !== null}
-        onAddTask={() => document.querySelector<HTMLInputElement>("form.add input")?.focus()}
+        onAddTask={openNewTask}
         onNewNote={() => {
           const n = store.createNote({});
           go(`#/note/${n.id}`);
@@ -534,8 +527,8 @@ export function ChecklistPage() {
               <button
                 key={x}
                 onClick={() => {
-                  setText(x);
-                  document.querySelector<HTMLInputElement>("form.add input")?.focus();
+                  setSeed(x);
+                  setOpen("new");
                 }}
               >
                 {x}
@@ -587,7 +580,15 @@ export function ChecklistPage() {
         </section>
       ))}
       {triage && <TriageSheet tasks={triage} today={today} onClose={() => setTriage(null)} />}
-      {open && <TaskSheet task={open === "new" ? undefined : open} onClose={() => setOpen(null)} />}
+      {open && (
+        <TaskSheet
+          task={open === "new" ? undefined : open}
+          day={startDay}
+          initialTitle={open === "new" ? seed : undefined}
+          onSaved={created}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { quickAdd } from "../local/helpers";
 
 const EMAIL = process.env.E2E_EMAIL ?? "";
 const PASSWORD = process.env.E2E_PASSWORD ?? "";
@@ -98,8 +99,7 @@ test.describe("Two devices of one person", () => {
   test("a task added on one shows on the other", async ({ browser }) => {
     const a = await device(browser);
     const b = await device(browser);
-    await a.locator("form.add input").fill("Sync task from A");
-    await a.locator("form.add button").click();
+    await quickAdd(a, "Sync task from A");
     await expect(a.locator("button.tick", { hasText: "" }).first()).toBeVisible();
     await expect
       .poll(
@@ -207,8 +207,7 @@ test.describe("Without a connection", () => {
     await a.reload();
     await a.context().setOffline(true);
 
-    await a.locator("form.add input").fill("Made while offline");
-    await a.locator("form.add button").click();
+    await quickAdd(a, "Made while offline");
     await expect(a.locator('button.tick[aria-label="Made while offline"]')).toBeVisible();
     // the banner says so, with how many changes wait, and offers a retry
     const bar = a.locator(".sync-bar");

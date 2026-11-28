@@ -25,7 +25,7 @@ test.describe("Calendar", () => {
     await open(page);
     await quickAdd(page, "Pay rent");
     await open(page, "calendar");
-    await page.getByRole("button", { name: "Month" }).click();
+    await page.getByRole("button", { name: "Month", exact: true }).click();
     expect(await page.locator(".cal-day").count()).toBeGreaterThanOrEqual(28);
     await expect(page.locator(".cal-day.today .dot")).toHaveCSS("opacity", "1");
   });

@@ -101,6 +101,6 @@ test.describe("Finding things", () => {
     await page.keyboard.press("g");
     await page.keyboard.press("c");
     await page.keyboard.press("t");
-    await expect(page.locator("form.add input")).toBeFocused();
+    await expect(page.getByRole("dialog").getByPlaceholder("What needs doing?")).toBeFocused();
   });
 });

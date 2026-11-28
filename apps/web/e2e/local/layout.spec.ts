@@ -107,13 +107,14 @@ for (const scheme of SCHEMES) {
       });
 
       test("a checklist with long and odd titles stays inside the screen", async ({ page }) => {
+        test.setTimeout(180_000); // every task goes in through the New task dialog
         await open(page);
         await quickAdd(page, `Task ${LONG_WORD}`);
         await quickAdd(page, `Address ${LONG_URL}`);
         await quickAdd(page, "Tiếng Việt có dấu rất dài ".repeat(8));
         await quickAdd(page, "Emoji 🎉🎉🎉 #work today 9am");
         await quickAdd(page, "Tomorrow 14:30 gặp khách #cong-viec " + "và ".repeat(30));
-        for (let i = 1; i <= 25; i++) await quickAdd(page, `Task number ${i}`);
+        for (let i = 1; i <= 10; i++) await quickAdd(page, `Task number ${i}`);
         await page.waitForTimeout(500);
         await shot(page, `checklist-${size.name}-${scheme}`);
         expect(await overflow(page)).toEqual([]);

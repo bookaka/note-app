@@ -45,6 +45,17 @@ export function NotePage({ id }: { id: string }) {
   const note = useStoreQuery((s) => s.getNote(id));
   const prefs = useStoreQuery((s) => s.notePrefs(id));
   const trail = useStoreQuery((s) => s.ancestorsOf(id));
+  const folder = useStoreQuery((s) => {
+    const f = s.getNote(id)?.folderId;
+    return f ? s.getFolder(f) : undefined;
+  });
+  /** One step back: the parent note, else its folder, else all the notes. */
+  const parentNote = trail[trail.length - 1];
+  const backHref = parentNote
+    ? `#/note/${parentNote.id}`
+    : folder
+      ? `#/notes/${folder.id}`
+      : "#/notes";
   const subPages = useStoreQuery((s) => s.listChildNotes(id));
   const folderTree = useStoreQuery((s) => s.folderTree());
   const nestTargets = useStoreQuery((s) => s.recentNotes(30)).filter((n) => n.id !== id);
@@ -371,16 +382,27 @@ export function NotePage({ id }: { id: string }) {
 
   return (
     <div className="page editor">
-      {trail.length > 0 && (
-        <div className="crumbs">
+      {/* where this note is, always: Notes, its folder and its parents, with a way back one step */}
+      <nav className="crumbs" aria-label={t("webBreadcrumb")}>
+        <a className="crumb-back" href={backHref} aria-label={t("webBack")} title={t("webBack")}>
+          <Icon name="chevronLeft" size={18} />
+        </a>
+        <ol>
+          <li>
+            <a href="#/notes">{t("tabNotes")}</a>
+          </li>
+          {folder && (
+            <li>
+              <a href={`#/notes/${folder.id}`}>{folder.name}</a>
+            </li>
+          )}
           {trail.map((a) => (
-            <span key={a.id}>
-              <a href={`#/note/${a.id}`}>{a.title.trim() || t("emptyNote")}</a>{" "}
-              <Icon name="chevron" size={12} />
-            </span>
+            <li key={a.id}>
+              <a href={`#/note/${a.id}`}>{a.title.trim() || t("emptyNote")}</a>
+            </li>
           ))}
-        </div>
-      )}
+        </ol>
+      </nav>
       <div className="hero">
         {noteStyle?.icon && (
           <span className="title-icon" style={tileStyle(noteStyle.color)}>

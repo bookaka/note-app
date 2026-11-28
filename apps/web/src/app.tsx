@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { CalendarPage } from "./calendar";
-import { ChecklistPage } from "./checklist";
+import { ChecklistPage, openNewTask } from "./checklist";
 import { Landing, Login } from "./landing";
 import { NotePage } from "./note";
 import { NotesPage } from "./notes";
@@ -100,7 +100,7 @@ function useShortcuts(openPalette: () => void, openHelp: () => void): void {
       } else if (k === "t") {
         e.preventDefault();
         location.hash = "#/";
-        setTimeout(() => document.querySelector<HTMLInputElement>("form.add input")?.focus(), 80);
+        setTimeout(openNewTask, 80);
       } else if (k === "n") {
         e.preventDefault();
         location.hash = `#/note/${store.createNote({}).id}`;

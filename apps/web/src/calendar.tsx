@@ -1,5 +1,5 @@
 /** Calendar: a week or a month, and the tasks of the chosen day. */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore, useT } from "../../mobile/src/store/provider";
 import {
   addDays,
@@ -17,6 +17,121 @@ import { TaskLine } from "./checklist";
 import { TaskSheet } from "./task-sheet";
 import { showToast } from "./toast";
 import { Icon } from "./ui";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const YEARS = { min: 1900, max: 2200 };
+
+/** The same day of another month and year (the last day of that month when it has no such day). */
+function inMonth(day: string, year: number, month: number): string {
+  const last = new Date(year, month + 1, 0).getDate();
+  return `${String(year).padStart(4, "0")}-${pad(month + 1)}-${pad(Math.min(Number(day.slice(8)), last))}`;
+}
+
+/** The month and year in the header, as a button that opens a choice of both. */
+function MonthYear({ selected, onPick }: { selected: string; onPick: (day: string) => void }) {
+  const { t, lang } = useT();
+  const [open, setOpen] = useState(false);
+  const [year, setYear] = useState(Number(selected.slice(0, 4)));
+  const [typed, setTyped] = useState(String(year));
+  const box = useRef<HTMLDivElement>(null);
+  const month = Number(selected.slice(5, 7)) - 1;
+  const goYear = (y: number) => {
+    const next = Math.min(YEARS.max, Math.max(YEARS.min, y));
+    setYear(next);
+    setTyped(String(next));
+  };
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpen(false);
+      box.current?.querySelector<HTMLButtonElement>("button.cal-title")?.focus();
+    };
+    document.addEventListener("pointerdown", out);
+    document.addEventListener("keydown", key, true);
+    return () => {
+      document.removeEventListener("pointerdown", out);
+      document.removeEventListener("keydown", key, true);
+    };
+  }, [open]);
+  return (
+    <div className="cal-pick" ref={box}>
+      <button
+        className="cal-title"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title={t("pickMonth")}
+        onClick={() => {
+          goYear(Number(selected.slice(0, 4)));
+          setOpen(!open);
+        }}
+      >
+        <span className="grow">
+          <span className="sub">{selected.slice(0, 4)}</span>
+          <span className="title">{monthName(lang, selected)}</span>
+        </span>
+        <Icon name="chevronDown" size={18} />
+      </button>
+      {open && (
+        <div className="card cal-popover" role="dialog" aria-label={t("pickMonth")}>
+          <div className="cal-year">
+            <button
+              className="icon-btn"
+              aria-label={t("previousYear")}
+              onClick={() => goYear(year - 1)}
+            >
+              <Icon name="chevronLeft" size={18} />
+            </button>
+            <input
+              className="field"
+              inputMode="numeric"
+              maxLength={4}
+              aria-label={t("yearLabel")}
+              value={typed}
+              onChange={(e) => {
+                const v = e.target.value.replace(/\D/g, "");
+                setTyped(v);
+                const n = Number(v);
+                if (v.length === 4 && n >= YEARS.min && n <= YEARS.max) setYear(n);
+              }}
+              onBlur={() => setTyped(String(year))}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowUp") goYear(year + 1);
+                if (e.key === "ArrowDown") goYear(year - 1);
+              }}
+            />
+            <button
+              className="icon-btn"
+              aria-label={t("nextYear")}
+              onClick={() => goYear(year + 1)}
+            >
+              <Icon name="chevron" size={18} />
+            </button>
+          </div>
+          <div className="cal-months">
+            {Array.from({ length: 12 }, (_, m) => (
+              <button
+                key={m}
+                className={`cal-month${m === month && year === Number(selected.slice(0, 4)) ? " on" : ""}`}
+                aria-pressed={m === month && year === Number(selected.slice(0, 4))}
+                onClick={() => {
+                  onPick(inMonth(selected, year, m));
+                  setOpen(false);
+                }}
+              >
+                {monthName(lang, `${String(year).padStart(4, "0")}-${pad(m + 1)}-01`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function tasksOn(tasks: Task[], day: string, today: string): Task[] {
   if (day === today) return todayGroups(tasks, today).flatMap((g) => g.tasks);
@@ -56,11 +171,9 @@ export function CalendarPage() {
   const dayTasks = tasksOn(tasks, selected, today);
   return (
     <div className="page">
-      <div className="hero">
-        <div className="grow">
-          <div className="sub">{selected.slice(0, 4)}</div>
-          <h2 className="title">{monthName(lang, selected)}</h2>
-        </div>
+      <div className="hero cal-hero">
+        <MonthYear selected={selected} onPick={setSelected} />
+        <span className="grow" />
         <button
           className="icon-btn round"
           aria-label={mode === "week" ? t("previousWeek") : t("previousMonth")}
