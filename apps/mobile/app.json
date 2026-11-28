@@ -8,7 +8,13 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "dev.note.spike",
-      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"]
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundImage": "./assets/adaptive-background.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "backgroundColor": "#4651d2"
+      }
     },
     "plugins": [
       "expo-router",
@@ -63,7 +69,9 @@
       [
         "expo-notifications",
         {
-          "defaultChannel": "reminders"
+          "defaultChannel": "reminders",
+          "icon": "./assets/notification-icon.png",
+          "color": "#5b67e0"
         }
       ],
       [
@@ -81,6 +89,20 @@
       "entitlements": {
         "com.apple.security.application-groups": ["group.dev.note.spike"]
       }
+    },
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "imageWidth": 200,
+      "backgroundColor": "#f5f5fa",
+      "dark": {
+        "image": "./assets/splash-icon.png",
+        "backgroundColor": "#0e0f13"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
     }
   }
 }

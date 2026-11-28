@@ -514,7 +514,7 @@ export function ChecklistPage() {
           </span>
           <div>
             {filter === "today"
-              ? t("emptyToday")
+              ? t("webEmptyToday")
               : filter === "upcoming"
                 ? t("emptyUpcoming")
                 : t("emptyNoDate")}

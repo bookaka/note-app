@@ -240,6 +240,7 @@ export const en: Record<MessageKey, string> = {
   priorityOff: "Normal",
   taskWillBe: "Will be added as",
   webBreadcrumb: "Where this note is",
+  webEmptyToday: "Nothing planned for today. Add a task with New task.",
   focusLengths: "Lengths of a session",
   focusLength: "Focus",
   restLength: "Break",

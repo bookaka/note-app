@@ -124,10 +124,7 @@ export function Landing() {
     <div className="landing">
       <header className="l-nav">
         <a className="brand" href="#/">
-          <span className="logo">
-            <Icon name="check" size={18} />
-          </span>{" "}
-          Notes
+          <img className="logo" src="icon.svg" alt="" width={32} height={32} /> Notes
         </a>
         <nav>
           <a href="#features">{t("webNavFeatures")}</a>
@@ -261,9 +258,7 @@ export function Login() {
         <LanguageSwitch />
       </div>
       <form className="login" onSubmit={submit}>
-        <span className="logo big">
-          <Icon name="check" size={26} />
-        </span>
+        <img className="logo big" src="icon.svg" alt="" width={52} height={52} />
         <h1>{t("webLoginTitle")}</h1>
         <p className="sub">{t("webLoginHint")}</p>
         <label>

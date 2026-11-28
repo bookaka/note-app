@@ -9,6 +9,7 @@ export default tseslint.config(
       "**/dist/**",
       "apps/web/dist-e2e-*/**",
       "apps/web/dist-preview/**",
+      "assets/brand/tools/**",
       "test-results/**",
       "playwright-report/**",
       "**/build/**",

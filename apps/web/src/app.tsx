@@ -178,10 +178,7 @@ function Shell({ route }: { route: string[] }) {
     <div className="shell">
       <nav className="nav" aria-label="Main">
         <a className="brand" href="#/">
-          <span className="logo">
-            <Icon name="check" size={18} />
-          </span>{" "}
-          Notes
+          <img className="logo" src="icon.svg" alt="" width={32} height={32} /> Notes
         </a>
         {TABS.map((tab) => (
           <a

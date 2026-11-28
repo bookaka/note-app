@@ -241,6 +241,7 @@ export const vi = {
   priorityOff: "Bình thường",
   taskWillBe: "Sẽ thêm thành",
   webBreadcrumb: "Vị trí của ghi chú",
+  webEmptyToday: "Hôm nay chưa có việc nào. Bấm “Việc mới” để thêm.",
   focusLengths: "Thời lượng mỗi phiên",
   focusLength: "Tập trung",
   restLength: "Nghỉ",

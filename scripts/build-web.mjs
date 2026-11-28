@@ -59,7 +59,17 @@ await build({
 });
 
 copyFileSync(join(web, "src", "styles.css"), join(dist, "styles.css"));
-for (const f of ["index.html", "manifest.webmanifest", "icon.svg"]) {
+for (const f of [
+  "index.html",
+  "manifest.webmanifest",
+  "icon.svg",
+  "icon-192.png",
+  "icon-512.png",
+  "maskable-512.png",
+  "apple-touch-icon.png",
+  "favicon-32.png",
+  "og.png",
+]) {
   copyFileSync(join(web, "public", f), join(dist, f));
 }
 writeFileSync(
