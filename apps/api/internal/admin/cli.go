@@ -21,7 +21,7 @@ import (
 	"note/api/internal/teams"
 )
 
-const usage = "usage: api admin <bootstrap|reset-password|account-limit|remove-user|replay-audit|migrate|vapid|diagnostics> ..."
+const usage = "usage: api admin <bootstrap|reset-password|account-limit|remove-user|replay-audit|migrate|vapid|diagnostics|storage-check> ..."
 
 // BootstrapArgs are the parsed flags of "api admin bootstrap".
 type BootstrapArgs struct{ Email string }

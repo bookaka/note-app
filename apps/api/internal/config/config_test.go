@@ -298,3 +298,71 @@ func TestConfigHidesJWTSigningKey(t *testing.T) {
 		t.Errorf("config text leaked the signing key: %s", text)
 	}
 }
+
+func TestAttachmentStoreDefaultsToFiles(t *testing.T) {
+	cfg, err := Load(env(map[string]string{"DATABASE_URL": "postgres://u:p@h/db"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Attachments.Kind != "fs" {
+		t.Errorf("the default store is %q, want fs", cfg.Attachments.Kind)
+	}
+}
+
+func TestAttachmentStoreR2NeedsItsSettingsAndNamesTheMissingOnes(t *testing.T) {
+	_, err := LoadAttachmentStore(env(map[string]string{"ATTACHMENTS_STORE": "r2"}))
+	if err == nil {
+		t.Fatal("r2 without settings should be refused")
+	}
+	for _, name := range []string{"R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_ACCOUNT_ID"} {
+		if !strings.Contains(err.Error(), name) {
+			t.Errorf("the error should name %s: %v", name, err)
+		}
+	}
+	if _, err := LoadAttachmentStore(env(map[string]string{"ATTACHMENTS_STORE": "s3"})); err == nil || !strings.Contains(err.Error(), "ATTACHMENTS_STORE") {
+		t.Errorf("an unknown store: %v", err)
+	}
+}
+
+func TestAttachmentStoreR2BuildsItsEndpointFromTheAccount(t *testing.T) {
+	s, err := LoadAttachmentStore(env(map[string]string{
+		"ATTACHMENTS_STORE": "R2", "R2_ACCOUNT_ID": "abc123", "R2_BUCKET": "media",
+		"R2_ACCESS_KEY_ID": "key", "R2_SECRET_ACCESS_KEY": "shh-secret",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Kind != "r2" || s.Endpoint != "https://abc123.r2.cloudflarestorage.com" || s.Bucket != "media" {
+		t.Errorf("got %+v", s)
+	}
+	// an explicit endpoint wins (an EU bucket, or a test service)
+	s, err = LoadAttachmentStore(env(map[string]string{
+		"ATTACHMENTS_STORE": "r2", "R2_ENDPOINT": "https://abc123.eu.r2.cloudflarestorage.com/", "R2_BUCKET": "media",
+		"R2_ACCESS_KEY_ID": "key", "R2_SECRET_ACCESS_KEY": "shh-secret",
+	}))
+	if err != nil || s.Endpoint != "https://abc123.eu.r2.cloudflarestorage.com" {
+		t.Errorf("explicit endpoint: %+v %v", s, err)
+	}
+	if _, err := LoadAttachmentStore(env(map[string]string{
+		"ATTACHMENTS_STORE": "r2", "R2_ENDPOINT": "https://x.example/bucket", "R2_BUCKET": "m",
+		"R2_ACCESS_KEY_ID": "k", "R2_SECRET_ACCESS_KEY": "s",
+	})); err == nil {
+		t.Error("an endpoint with a path should be refused")
+	}
+}
+
+func TestAttachmentStoreKeysNeverShowInLogsOrFormatting(t *testing.T) {
+	cfg, err := Load(env(map[string]string{
+		"DATABASE_URL": "postgres://u:p@h/db", "ATTACHMENTS_STORE": "r2", "R2_ACCOUNT_ID": "abc123",
+		"R2_BUCKET": "media", "R2_ACCESS_KEY_ID": "AKIDVISIBLE", "R2_SECRET_ACCESS_KEY": "SECRETVISIBLE",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, out := range []string{fmt.Sprintf("%v", cfg), fmt.Sprintf("%+v", cfg), fmt.Sprintf("%#v", cfg),
+		fmt.Sprintf("%v", cfg.Attachments), fmt.Sprintf("%+v", cfg.Attachments), fmt.Sprintf("%#v", cfg.Attachments), cfg.LogValue().String()} {
+		if strings.Contains(out, "AKIDVISIBLE") || strings.Contains(out, "SECRETVISIBLE") {
+			t.Errorf("a key leaked into %q", out)
+		}
+	}
+}

@@ -45,6 +45,13 @@ x-api: &api
     # Attachment bytes (P6): back this volume up together with the database.
     ATTACHMENTS_DIR: /var/lib/note/attachments
     ATTACHMENT_QUOTA_BYTES: ${ATTACHMENT_QUOTA_BYTES:-1073741824}
+    # fs (the volume above) or r2 (a Cloudflare R2 bucket; the volume then holds uploads on their way).
+    ATTACHMENTS_STORE: ${ATTACHMENTS_STORE:-fs}
+    R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+    R2_ENDPOINT: ${R2_ENDPOINT:-}
+    R2_BUCKET: ${R2_BUCKET:-}
+    R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+    R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
     AI_PROVIDER: ${AI_PROVIDER:-}
     AI_DAILY_REQUESTS: ${AI_DAILY_REQUESTS:-20}
     AI_DAILY_TOKENS: ${AI_DAILY_TOKENS:-200000}

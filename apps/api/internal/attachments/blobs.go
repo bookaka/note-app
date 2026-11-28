@@ -18,8 +18,9 @@ type BlobStore interface {
 	// Put stores what r yields, at most max bytes (more is ErrTooLarge), and returns its hash and
 	// size and the first bytes (for type sniffing).
 	Put(ctx context.Context, r io.Reader, max int64) (sum [32]byte, size int64, head []byte, err error)
-	// Open opens the blob with that hash.
-	Open(sum [32]byte) (*os.File, error)
+	// Open opens the blob with that hash. A blob that is not there is an error that satisfies
+	// errors.Is(err, fs.ErrNotExist).
+	Open(ctx context.Context, sum [32]byte) (io.ReadCloser, error)
 	// Sweep deletes blobs older than before for which keep returns false.
 	Sweep(ctx context.Context, before time.Time, keep func(sum [32]byte) (bool, error)) (int, error)
 }
@@ -37,51 +38,71 @@ func NewFSStore(dir string) (*FSStore, error) {
 
 const sniffBytes = 3072
 
-// Put streams r into a temporary file while hashing it, then moves it to its content address.
-func (s *FSStore) Put(ctx context.Context, r io.Reader, max int64) (sum [32]byte, size int64, head []byte, err error) {
-	tmp, err := os.CreateTemp(filepath.Join(s.dir, "tmp"), "up-*")
+// spool streams r into a new file in dir while hashing it and keeping the first bytes, and
+// returns the file's name (closed, synced) and what it holds. At most max bytes are taken (more is
+// ErrTooLarge), none is ErrEmpty. The caller moves or removes the file; on any error it is gone.
+func spool(ctx context.Context, dir string, r io.Reader, max int64) (name string, sum [32]byte, size int64, head []byte, err error) {
+	tmp, err := os.CreateTemp(dir, "up-*")
 	if err != nil {
-		return sum, 0, nil, err
+		return "", sum, 0, nil, err
 	}
 	defer func() {
 		tmp.Close()
-		os.Remove(tmp.Name()) // gone after the rename; removed on any failure
+		if err != nil {
+			os.Remove(tmp.Name())
+		}
 	}()
 	h := sha256.New()
 	headBuf := &limitedBuffer{max: sniffBytes}
 	n, err := io.Copy(io.MultiWriter(tmp, h, headBuf), io.LimitReader(contextReader{ctx, r}, max+1))
 	if err != nil {
-		return sum, 0, nil, err
+		return "", sum, 0, nil, err
 	}
 	if n > max {
-		return sum, 0, nil, ErrTooLarge
+		err = ErrTooLarge
+		return "", sum, 0, nil, err
 	}
 	if n == 0 {
-		return sum, 0, nil, ErrEmpty
+		err = ErrEmpty
+		return "", sum, 0, nil, err
 	}
-	if err := tmp.Sync(); err != nil {
-		return sum, 0, nil, err
+	if err = tmp.Sync(); err != nil {
+		return "", sum, 0, nil, err
 	}
-	if err := tmp.Close(); err != nil {
-		return sum, 0, nil, err
+	if err = tmp.Close(); err != nil {
+		return "", sum, 0, nil, err
 	}
 	copy(sum[:], h.Sum(nil))
+	return tmp.Name(), sum, n, headBuf.b, nil
+}
+
+// Put streams r into a temporary file while hashing it, then moves it to its content address.
+func (s *FSStore) Put(ctx context.Context, r io.Reader, max int64) (sum [32]byte, size int64, head []byte, err error) {
+	name, sum, n, head, err := spool(ctx, filepath.Join(s.dir, "tmp"), r, max)
+	if err != nil {
+		return sum, 0, nil, err
+	}
+	defer os.Remove(name) // gone after the rename; removed when the bytes were already stored
 	final := filepath.Join(s.dir, hex.EncodeToString(sum[:]))
 	if _, err := os.Stat(final); err == nil {
 		// Same bytes already stored. Touch it so a sweep running now does not take it.
 		now := time.Now()
 		_ = os.Chtimes(final, now, now)
-		return sum, n, headBuf.b, nil
+		return sum, n, head, nil
 	}
-	if err := os.Rename(tmp.Name(), final); err != nil {
+	if err := os.Rename(name, final); err != nil {
 		return sum, 0, nil, err
 	}
-	return sum, n, headBuf.b, nil
+	return sum, n, head, nil
 }
 
 // Open opens a stored blob.
-func (s *FSStore) Open(sum [32]byte) (*os.File, error) {
-	return os.Open(filepath.Join(s.dir, hex.EncodeToString(sum[:])))
+func (s *FSStore) Open(_ context.Context, sum [32]byte) (io.ReadCloser, error) {
+	f, err := os.Open(filepath.Join(s.dir, hex.EncodeToString(sum[:])))
+	if err != nil {
+		return nil, err // not a nil *os.File inside the interface
+	}
+	return f, nil
 }
 
 var blobName = regexp.MustCompile(`^[0-9a-f]{64}$`)

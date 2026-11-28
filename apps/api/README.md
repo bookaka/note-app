@@ -87,26 +87,27 @@ separate process (through the `session_revoked` notification). Passwords are not
 
 ### Settings
 
-| Variable                                                                                                  | Default            | Meaning                                                                                                            |
-| --------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                                                                                            | (required)         | Postgres connection string                                                                                         |
-| `JWT_SIGNING_KEY`                                                                                         | (required)         | signs access tokens (HS256): base64 of at least 32 random bytes; keep it secret, the same on every server instance |
-| `API_ADDR`                                                                                                | `127.0.0.1:8080`   | listen address                                                                                                     |
-| `MIGRATE_ON_START`                                                                                        | `false`            | apply migrations at start                                                                                          |
-| `LOG_LEVEL`                                                                                               | `info`             | `debug`, `info`, `warn`, `error`                                                                                   |
-| `CORS_ALLOWED_ORIGINS`                                                                                    | empty              | browser origins allowed (HTTP and the socket's `Origin`)                                                           |
-| `TRUSTED_PROXIES`                                                                                         | empty              | proxies whose `X-Forwarded-For` is believed                                                                        |
-| `MIN_APP_VERSION`                                                                                         | empty              | older clients get 426 (HTTP) or 4426 (socket)                                                                      |
-| `PURGE_INTERVAL`                                                                                          | `1h`               | how often deleted notes past their 30 days are purged                                                              |
-| `OAUTH_ALLOWED_REDIRECTS`, `PUBLIC_BASE_URL`, `GOOGLE_ISSUER`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty              | Google link-only sign-in (off when unset)                                                                          |
-| `WEB_URL`                                                                                                 | empty              | Where the web version is served; note links are built from it (https://notes.example.com)                          |
-| `MCP_ENABLED`                                                                                             | `false`            | AI agents (Claude…) may sign in and use `/mcp`; needs `PUBLIC_BASE_URL` (https); see `docs/agents.md`              |
-| `AUDIT_LOG_PATH`                                                                                          | empty              | also append audit lines to this file (compose: `/var/log/note/audit.log` on the `auditlog` volume)                 |
-| `ATTACHMENTS_DIR`                                                                                         | `data/attachments` | where attachment bytes are stored (compose: the `attachments` volume)                                              |
-| `ATTACHMENT_QUOTA_BYTES`                                                                                  | `1073741824`       | the most attachment bytes one account may upload                                                                   |
-| `AI_PROVIDER`                                                                                             | empty (off)        | the AI service (`disabled`, `echo` for tests; real providers are added in `internal/ai/provider.go`)               |
-| `AI_DAILY_REQUESTS`, `AI_DAILY_TOKENS`                                                                    | `20`, `200000`     | AI caps per user per UTC day                                                                                       |
-| `TEST_DATABASE_ADMIN_URL`                                                                                 | empty              | tests only: admin connection used to create one database per test                                                  |
+| Variable                                                                                                     | Default            | Meaning                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                                               | (required)         | Postgres connection string                                                                                            |
+| `JWT_SIGNING_KEY`                                                                                            | (required)         | signs access tokens (HS256): base64 of at least 32 random bytes; keep it secret, the same on every server instance    |
+| `API_ADDR`                                                                                                   | `127.0.0.1:8080`   | listen address                                                                                                        |
+| `MIGRATE_ON_START`                                                                                           | `false`            | apply migrations at start                                                                                             |
+| `LOG_LEVEL`                                                                                                  | `info`             | `debug`, `info`, `warn`, `error`                                                                                      |
+| `CORS_ALLOWED_ORIGINS`                                                                                       | empty              | browser origins allowed (HTTP and the socket's `Origin`)                                                              |
+| `TRUSTED_PROXIES`                                                                                            | empty              | proxies whose `X-Forwarded-For` is believed                                                                           |
+| `MIN_APP_VERSION`                                                                                            | empty              | older clients get 426 (HTTP) or 4426 (socket)                                                                         |
+| `PURGE_INTERVAL`                                                                                             | `1h`               | how often deleted notes past their 30 days are purged                                                                 |
+| `OAUTH_ALLOWED_REDIRECTS`, `PUBLIC_BASE_URL`, `GOOGLE_ISSUER`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`    | empty              | Google link-only sign-in (off when unset)                                                                             |
+| `WEB_URL`                                                                                                    | empty              | Where the web version is served; note links are built from it (https://notes.example.com)                             |
+| `MCP_ENABLED`                                                                                                | `false`            | AI agents (Claude…) may sign in and use `/mcp`; needs `PUBLIC_BASE_URL` (https); see `docs/agents.md`                 |
+| `AUDIT_LOG_PATH`                                                                                             | empty              | also append audit lines to this file (compose: `/var/log/note/audit.log` on the `auditlog` volume)                    |
+| `ATTACHMENTS_DIR`                                                                                            | `data/attachments` | where attachment bytes are stored (compose: the `attachments` volume)                                                 |
+| `ATTACHMENTS_STORE`, `R2_ACCOUNT_ID`, `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `fs`, empty        | `fs` keeps attachment bytes in `ATTACHMENTS_DIR`; `r2` keeps them in a Cloudflare R2 bucket (see "Attachments on R2") |
+| `ATTACHMENT_QUOTA_BYTES`                                                                                     | `1073741824`       | the most attachment bytes one account may upload                                                                      |
+| `AI_PROVIDER`                                                                                                | empty (off)        | the AI service (`disabled`, `echo` for tests; real providers are added in `internal/ai/provider.go`)                  |
+| `AI_DAILY_REQUESTS`, `AI_DAILY_TOKENS`                                                                       | `20`, `200000`     | AI caps per user per UTC day                                                                                          |
+| `TEST_DATABASE_ADMIN_URL`                                                                                    | empty              | tests only: admin connection used to create one database per test                                                     |
 
 A missing or malformed setting stops the server with a message that names the variable, never its value.
 
@@ -148,7 +149,7 @@ the password of accounts that changed it after the backup (the operator runs `re
 Accounts, teams and notes created after the backup cannot come back; the report lists them.
 
 Attachment bytes are not in the database: back up the `attachments` volume (or `ATTACHMENTS_DIR`)
-at the same time as the database. A restore with older files than rows shows missing images; one with
+at the same time as the database (with `ATTACHMENTS_STORE=r2` they are in the bucket: see below). A restore with older files than rows shows missing images; one with
 newer files only keeps unreferenced bytes until the hourly sweep.
 
 Rules for real use: keep backups and the audit file on a different machine from the database, run a
@@ -207,6 +208,27 @@ there is no repository yet.
   `revoked` feed row means your access ended: delete the local copy and its queued edits. A
   `tombstone` for a shared note means the owner deleted it (it is not in your trash); an `upsert`
   brings it back.
+
+## Attachments on R2
+
+With `ATTACHMENTS_STORE=r2` the bytes of images and files go to a Cloudflare R2 bucket (any
+S3-compatible bucket works) instead of the server's disk. Nothing else changes: the API still checks
+who may read a note before it streams a file, so a link to a file is never public. Each blob is one
+object named by the SHA-256 of its bytes, the same bytes are stored once, and the hourly sweep deletes
+objects no attachment row points at (after a grace period).
+
+1. In Cloudflare create a bucket, then an R2 API token limited to that bucket with Object Read & Write.
+2. Put `ATTACHMENTS_STORE=r2`, `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and
+   `R2_SECRET_ACCESS_KEY` in the server's environment (never in the repository).
+3. Try it: `api admin storage-check` stores a small file of its own, reads it back and deletes it,
+   and needs no database.
+4. At start the server asks the bucket once. Keys or a bucket it refuses stop the start; a service it
+   cannot reach only logs a warning.
+
+An upload is written to a file in `ATTACHMENTS_DIR/tmp` while it is hashed, then sent, so keep that
+directory on a disk with room for a few 25 MB files. Moving existing files to R2: copy every file of
+the old directory into the bucket under its own name (they are already named by their hash), then switch
+the setting.
 
 ## Known limits
 

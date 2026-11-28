@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"os"
 	"path"
 	"regexp"
 	"strings"
@@ -211,8 +210,8 @@ func (s *Service) List(ctx context.Context, scope permission.Scope, noteID strin
 }
 
 // Open returns an attachment's metadata and its bytes (Read permission on the note). The caller
-// closes the file.
-func (s *Service) Open(ctx context.Context, scope permission.Scope, noteID, id string) (Attachment, *os.File, error) {
+// closes the reader.
+func (s *Service) Open(ctx context.Context, scope permission.Scope, noteID, id string) (Attachment, io.ReadCloser, error) {
 	id = strings.ToLower(id)
 	if !uuidShape.MatchString(id) || !scope.Valid() {
 		return Attachment{}, nil, permission.ErrForbiddenOrMissing
@@ -237,7 +236,7 @@ func (s *Service) Open(ctx context.Context, scope permission.Scope, noteID, id s
 	a.CreatedAt = a.CreatedAt.UTC()
 	var key [32]byte
 	copy(key[:], sum)
-	f, err := s.blobs.Open(key)
+	f, err := s.blobs.Open(ctx, key)
 	if err != nil {
 		return Attachment{}, nil, err
 	}

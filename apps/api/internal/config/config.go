@@ -33,7 +33,8 @@ type Config struct {
 	WebURL                string // where the web version is served (WEB_URL); note links are built from it. Empty = the answer carries no address
 	JWTSigningKey         []byte // secret; HMAC key for access tokens, decoded from base64
 	AuditLogPath          string // optional file the audit lines are also appended to (kept outside the database)
-	AttachmentsDir        string // where attachment bytes are stored
+	AttachmentsDir        string // where attachment bytes are stored (with the object store: only uploads on their way)
+	Attachments           AttachmentStore
 	AttachmentQuotaBytes  int64  // the most attachment bytes one account may upload
 	AIProvider            string // "" or "disabled": AI answers off; see internal/ai
 	AIDailyRequests       int    // AI requests per user per UTC day
@@ -47,6 +48,76 @@ type Config struct {
 	VAPIDPrivateKey string
 	VAPIDSubject    string
 }
+
+// AttachmentStore says where the bytes of attachments are kept: files in AttachmentsDir ("fs", the
+// default) or an S3-compatible bucket ("r2", Cloudflare R2). The keys are secrets.
+type AttachmentStore struct {
+	Kind            string // "fs" or "r2"
+	Endpoint        string // r2: https://<account>.r2.cloudflarestorage.com, or R2_ENDPOINT
+	Bucket          string // r2
+	AccessKeyID     string // r2; secret
+	SecretAccessKey string // r2; secret
+}
+
+// LoadAttachmentStore reads ATTACHMENTS_STORE and the R2_* variables. Load uses it, and so does
+// "api admin storage-check", which needs no database. Messages name variables, never values.
+//
+//	ATTACHMENTS_STORE      fs (default) or r2
+//	R2_ACCOUNT_ID          the Cloudflare account (builds the endpoint)
+//	R2_ENDPOINT            optional: the endpoint itself (an EU bucket, or a test service)
+//	R2_BUCKET              the bucket's name
+//	R2_ACCESS_KEY_ID       an R2 API token's access key id
+//	R2_SECRET_ACCESS_KEY   its secret
+func LoadAttachmentStore(getenv func(string) string) (AttachmentStore, error) {
+	var errs []error
+	bad := func(name, why string) { errs = append(errs, fmt.Errorf("%s: %s", name, why)) }
+	s := AttachmentStore{Kind: "fs"}
+	switch v := strings.ToLower(strings.TrimSpace(getenv("ATTACHMENTS_STORE"))); v {
+	case "", "fs":
+	case "r2":
+		s.Kind = "r2"
+	default:
+		bad("ATTACHMENTS_STORE", "must be fs or r2")
+	}
+	if s.Kind == "r2" {
+		s.Bucket = strings.TrimSpace(getenv("R2_BUCKET"))
+		s.AccessKeyID = strings.TrimSpace(getenv("R2_ACCESS_KEY_ID"))
+		s.SecretAccessKey = strings.TrimSpace(getenv("R2_SECRET_ACCESS_KEY"))
+		if s.Bucket == "" {
+			bad("R2_BUCKET", "is required when ATTACHMENTS_STORE=r2")
+		}
+		if s.AccessKeyID == "" {
+			bad("R2_ACCESS_KEY_ID", "is required when ATTACHMENTS_STORE=r2")
+		}
+		if s.SecretAccessKey == "" {
+			bad("R2_SECRET_ACCESS_KEY", "is required when ATTACHMENTS_STORE=r2")
+		}
+		if v := strings.TrimSpace(getenv("R2_ENDPOINT")); v != "" {
+			if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") {
+				bad("R2_ENDPOINT", "must be an http or https address without a path")
+			} else {
+				s.Endpoint = strings.TrimRight(v, "/")
+			}
+		} else if id := strings.TrimSpace(getenv("R2_ACCOUNT_ID")); id == "" {
+			bad("R2_ACCOUNT_ID", "is required when ATTACHMENTS_STORE=r2 (or set R2_ENDPOINT)")
+		} else if strings.ContainsAny(id, "/:. ") {
+			bad("R2_ACCOUNT_ID", "must be the account id only")
+		} else {
+			s.Endpoint = "https://" + id + ".r2.cloudflarestorage.com"
+		}
+	}
+	if len(errs) > 0 {
+		return AttachmentStore{}, errors.Join(errs...)
+	}
+	return s, nil
+}
+
+// LogValue and String keep the keys out of logs and of fmt output.
+func (s AttachmentStore) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("kind", s.Kind), slog.String("bucket", s.Bucket))
+}
+func (s AttachmentStore) String() string   { return s.LogValue().String() }
+func (s AttachmentStore) GoString() string { return s.LogValue().String() }
 
 // GoogleCallbackURL is the redirect URL registered with Google.
 func (c Config) GoogleCallbackURL() string {
@@ -174,6 +245,11 @@ func Load(getenv func(string) string) (Config, error) {
 	if v := strings.TrimSpace(getenv("ATTACHMENTS_DIR")); v != "" {
 		cfg.AttachmentsDir = v
 	}
+	if store, err := LoadAttachmentStore(getenv); err != nil {
+		errs = append(errs, err)
+	} else {
+		cfg.Attachments = store
+	}
 	cfg.AIProvider = strings.TrimSpace(getenv("AI_PROVIDER"))
 	if v := getenv("AI_DAILY_REQUESTS"); v != "" {
 		n, err := strconv.Atoi(v)
@@ -263,6 +339,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Int("trusted_proxies", len(c.TrustedProxies)),
 		slog.Bool("audit_file", c.AuditLogPath != ""),
 		slog.Int64("attachment_quota_bytes", c.AttachmentQuotaBytes),
+		slog.Any("attachment_store", c.Attachments),
 		slog.String("ai_provider", c.AIProvider),
 	)
 }

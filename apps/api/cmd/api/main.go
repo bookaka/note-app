@@ -1,6 +1,6 @@
 // Command api is the note server: the HTTP API (api/openapi.yaml), the live socket (api/live-protocol.md),
 // the compaction worker, the purge job and the cleanup loop, plus the operator subcommands
-// `api admin bootstrap|reset-password|account-limit|remove-user|replay-audit` and `api healthcheck` (used by the container probe). See README.md.
+// `api admin bootstrap|reset-password|account-limit|remove-user|replay-audit|storage-check` and `api healthcheck` (used by the container probe). See README.md.
 package main
 
 import (
@@ -54,6 +54,9 @@ var version = "dev"
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		os.Exit(healthcheck())
+	}
+	if len(os.Args) > 2 && os.Args[1] == "admin" && os.Args[2] == "storage-check" {
+		os.Exit(runStorageCheck(os.Args[3:], os.Stdout, os.Stderr)) // needs no database
 	}
 	if len(os.Args) > 1 && os.Args[1] == "admin" {
 		os.Exit(runAdmin(os.Args[2:]))
@@ -157,7 +160,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 	teamSvc.SetShareNotifier(hub)
 	shareSvc := shares.New(pool, authz, auditLog)
 	shareSvc.SetNotifier(hub)
-	blobs, err := attachments.NewFSStore(cfg.AttachmentsDir)
+	blobs, err := openBlobStore(ctx, cfg, log)
 	if err != nil {
 		return err
 	}
