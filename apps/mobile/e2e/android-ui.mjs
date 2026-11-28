@@ -40,7 +40,7 @@ export function parseNodes(xml) {
       checked: attr(n, "checked") === "true",
       checkable: attr(n, "checkable") === "true",
       clickable: attr(n, "clickable") === "true",
-    focused: attr(n, "focused") === "true",
+      focused: attr(n, "focused") === "true",
       x1,
       y1,
       x2,
@@ -178,7 +178,9 @@ export class Device {
     for (let i = 0; i < max; i++) {
       await this.key(61); // KEYCODE_TAB
       const f = (await this.dump()).find((n) => n.focused);
-      const label = f ? f.desc || f.text || `${f.cls} [${f.x1},${f.y1}][${f.x2},${f.y2}]` : "(nothing)";
+      const label = f
+        ? f.desc || f.text || `${f.cls} [${f.x1},${f.y1}][${f.x2},${f.y2}]`
+        : "(nothing)";
       const key = f ? `${label}@${f.x1},${f.y1},${f.x2},${f.y2}` : label;
       if (keys.length > 0 && key === keys[0]) break;
       keys.push(key);
@@ -296,17 +298,11 @@ export class Device {
     );
   }
 
-  /** @param {string} file */
+  /** Saves a picture of the screen. @param {string} file */
   screenshot(file) {
     /** @type {unknown} */
     const png = this.run(["exec-out", "screencap", "-p"], { encoding: "buffer" });
-    return import("node:fs").then((fs) => fs.writeFileSync(file, /** @type {Buffer} */ (png)));
-  }
-
-  /** Saves a picture of the screen. @param {string} file */
-  screenshot(file) {
-    const png = /** @type {Buffer} */ (this.run(["exec-out", "screencap", "-p"], { encoding: "buffer" }));
-    writeFileSync(file, png);
+    writeFileSync(file, /** @type {Buffer} */ (png));
   }
 
   /** The screen's width in pixels. */

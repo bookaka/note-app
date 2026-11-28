@@ -177,7 +177,12 @@ const MORE: Omit<Item, "group">[] = [
     hint: { vi: "Viết ngày hôm nay vào ghi chú", en: "Write today's date" },
     keys: "date today time ngay hom nay",
     icon: "📅",
-    run: (e) => e.chain().focus().insertContent(todayText(new Date(), lang) + " ").run(),
+    run: (e) =>
+      e
+        .chain()
+        .focus()
+        .insertContent(todayText(new Date(), lang) + " ")
+        .run(),
   },
   {
     id: "notelink",
@@ -204,8 +209,7 @@ const MORE: Omit<Item, "group">[] = [
 export const SLASH_ITEMS: Item[] = [...BASE, ...MORE]
   .map((i) => ({ ...i, group: GROUP_OF[i.id] ?? "insert" }))
   .sort(
-    (a, b) =>
-      GROUPS.findIndex((g) => g.id === a.group) - GROUPS.findIndex((g) => g.id === b.group),
+    (a, b) => GROUPS.findIndex((g) => g.id === a.group) - GROUPS.findIndex((g) => g.id === b.group),
   );
 
 /** Lower case without accents, so "tieu" finds "Tiêu đề". */

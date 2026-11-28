@@ -71,7 +71,10 @@ export const BlockHandle = Extension.create<unknown, BlockHandleStorage>({
     /** The top-level block under a point; the left margin (where the handle sits) counts too. */
     const blockAt = (view: EditorView, x: number, y: number): Block | null => {
       const box = view.dom.getBoundingClientRect();
-      const found = view.posAtCoords({ left: Math.min(Math.max(x, box.left + 4), box.right - 4), top: y });
+      const found = view.posAtCoords({
+        left: Math.min(Math.max(x, box.left + 4), box.right - 4),
+        top: y,
+      });
       if (!found) return null;
       const $pos = view.state.doc.resolve(found.pos);
       let pos = $pos.depth >= 1 ? $pos.before(1) : found.inside;

@@ -220,7 +220,9 @@ async function sweepTrash() {
       .sort((a, b) => a.y1 - b.y1)[0];
     if (!button) break;
     await d.tapAt(Math.round((button.x1 + button.x2) / 2), Math.round((button.y1 + button.y2) / 2));
-    await d.tap({ text: "DELETE FOREVER" }, 4000).catch(() => d.tap({ text: "Delete forever" }, 2000));
+    await d
+      .tap({ text: "DELETE FOREVER" }, 4000)
+      .catch(() => d.tap({ text: "Delete forever" }, 2000));
     await sleep(500);
   }
   await d.key(111); // Esc: back to the screen before
@@ -273,52 +275,58 @@ await scenario("checklist: the three views", async () => {
   await d.waitFor({ contains: "left today" }).catch(async () => d.waitFor("All done today"));
 });
 
-await scenario("keyboard: Tab reaches the + button and the tab bar on every main screen", async () => {
-  await freshKeyboardFocus();
-  // React Native 0.88 made a ScrollView wrap Tab round inside itself (plugins/with-keyboard-focus.js)
-  for (const [tab, mustReach] of /** @type {const} */ ([
-    ["Checklist", ["Search", "Add a task"]],
-    ["Calendar", ["Search", "Add a task"]],
-    ["Notes", ["Search", "New note"]],
-  ])) {
-    await d.tap({ desc: tab });
-    await sleep(800);
-    const order = await d.tabOrder([...mustReach]);
-    for (const want of mustReach) {
-      if (!order.includes(want))
-        throw new Error(`on ${tab}, Tab never reached "${want}": ${order.join(" > ")}`);
+await scenario(
+  "keyboard: Tab reaches the + button and the tab bar on every main screen",
+  async () => {
+    await freshKeyboardFocus();
+    // React Native 0.88 made a ScrollView wrap Tab round inside itself (plugins/with-keyboard-focus.js)
+    for (const [tab, mustReach] of /** @type {const} */ ([
+      ["Checklist", ["Search", "Add a task"]],
+      ["Calendar", ["Search", "Add a task"]],
+      ["Notes", ["Search", "New note"]],
+    ])) {
+      await d.tap({ desc: tab });
+      await sleep(800);
+      const order = await d.tabOrder([...mustReach]);
+      for (const want of mustReach) {
+        if (!order.includes(want))
+          throw new Error(`on ${tab}, Tab never reached "${want}": ${order.join(" > ")}`);
+      }
     }
-  }
-  await d.tap({ desc: "Checklist" });
-});
+    await d.tap({ desc: "Checklist" });
+  },
+);
 
-await scenario("keyboard: Esc goes back from a screen, and Enter presses the focused control", async () => {
-  await freshKeyboardFocus();
-  await d.tap({ desc: "Account" });
-  await d.tap({ contains: "Teams" });
-  await d.waitFor("Team name");
-  await d.key(111); // KEYCODE_ESCAPE
-  await d.waitFor({ desc: "Checklist" });
-  if (await d.see("Team name")) throw new Error("Esc did not leave the Teams screen");
-  // Tab to the Notes tab and press Enter
-  const order = await d.tabOrder(["Notes"], 80);
-  if (!order.includes("Notes")) throw new Error("Tab never reached the Notes tab");
-  await d.key(66); // KEYCODE_ENTER
-  await d.waitFor("New folder");
-  await d.tap({ desc: "Checklist" });
+await scenario(
+  "keyboard: Esc goes back from a screen, and Enter presses the focused control",
+  async () => {
+    await freshKeyboardFocus();
+    await d.tap({ desc: "Account" });
+    await d.tap({ contains: "Teams" });
+    await d.waitFor("Team name");
+    await d.key(111); // KEYCODE_ESCAPE
+    await d.waitFor({ desc: "Checklist" });
+    if (await d.see("Team name")) throw new Error("Esc did not leave the Teams screen");
+    // Tab to the Notes tab and press Enter
+    const order = await d.tabOrder(["Notes"], 80);
+    if (!order.includes("Notes")) throw new Error("Tab never reached the Notes tab");
+    await d.key(66); // KEYCODE_ENTER
+    await d.waitFor("New folder");
+    await d.tap({ desc: "Checklist" });
 
-  // a screen with a header: Tab reaches its back button, and Enter on it goes back
-  // (the header is a Material AppBarLayout, a keyboard cluster that Tab skips unless the plugin lifts that)
-  await d.tap({ desc: "Account" });
-  await d.tap({ contains: "Teams" });
-  await d.waitFor("Team name");
-  const onTeams = await d.tabOrder(["Navigate up"], 40);
-  if (!onTeams.includes("Navigate up"))
-    throw new Error(`Tab never reached the back button: ${onTeams.join(" > ")}`);
-  await d.key(66);
-  await d.waitFor({ desc: "Checklist" });
-  if (await d.see("Team name")) throw new Error("Enter on the back button did not leave Teams");
-});
+    // a screen with a header: Tab reaches its back button, and Enter on it goes back
+    // (the header is a Material AppBarLayout, a keyboard cluster that Tab skips unless the plugin lifts that)
+    await d.tap({ desc: "Account" });
+    await d.tap({ contains: "Teams" });
+    await d.waitFor("Team name");
+    const onTeams = await d.tabOrder(["Navigate up"], 40);
+    if (!onTeams.includes("Navigate up"))
+      throw new Error(`Tab never reached the back button: ${onTeams.join(" > ")}`);
+    await d.key(66);
+    await d.waitFor({ desc: "Checklist" });
+    if (await d.see("Team name")) throw new Error("Enter on the back button did not leave Teams");
+  },
+);
 
 await scenario("layout: awkward titles stay inside the screen on the main screens", async () => {
   // very long words and addresses, many words: nothing may stick out of the screen sideways
@@ -345,7 +353,8 @@ await scenario("layout: awkward titles stay inside the screen on the main screen
       }
       if (shots) d.screenshot(`${shots}/layout-${tab}.png`);
       const out = sticksOut(await d.dump(), width).map((n) => n.text || n.desc);
-      if (out.length > 0) throw new Error(`on ${tab}, sticking out of the screen: ${out.join(" | ")}`);
+      if (out.length > 0)
+        throw new Error(`on ${tab}, sticking out of the screen: ${out.join(" | ")}`);
     }
   } finally {
     await d.tap({ desc: "Checklist" });
@@ -366,6 +375,67 @@ await scenario("calendar: a task is added on the chosen day from the + button", 
   await deleteTask(name);
   await recover(); // back on the Checklist tab
 });
+
+await scenario(
+  "editor: / writes the date, [[ links to a note, also inside a pair of brackets, Image opens the picker",
+  async () => {
+    const target = `E2E tgt ${run}`;
+    const page = `E2E writer ${run}`;
+    const w = await d.width();
+    await d.tap({ desc: "Notes" });
+    for (const title of [target, page]) {
+      await d.tap({ desc: "New note" });
+      await d.tap("Title");
+      await d.type(title);
+      await sleep(900);
+      if (title === target) {
+        await d.tap({ desc: "Navigate up" });
+        await d.waitFor({ desc: "New note" });
+      }
+    }
+    await d.tapAt(Math.round(w / 2), Math.round(w * 0.65)); // into the body of the note
+    await sleep(800);
+    // "/date" and Enter writes today's date in words
+    await d.type("/date");
+    await sleep(500);
+    await d.enter();
+    const today = new Date().toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+    await d.waitFor({ contains: today });
+    // "[[" and the words of a title, Enter writes the link
+    await d.enter();
+    await d.type(`[[tgt ${run}`);
+    await sleep(600);
+    await d.enter();
+    await d.waitFor({ contains: `[[${target}]]` });
+    // the cursor put inside a pair that is already there: no ]] is left over
+    await d.enter();
+    await d.type(`[[tgt ${run}]]`);
+    await d.key(21);
+    await d.key(21);
+    await sleep(600);
+    await d.enter();
+    await sleep(800);
+    const text = (await d.dump()).map((n) => n.text).join("\n");
+    if (text.includes("]]]]")) throw new Error("the closing brackets were written twice");
+    if (text.split(`[[${target}]]`).length < 3) throw new Error("the second link was not written");
+    // Image opens the phone's own picture picker
+    await d.enter();
+    await d.type("/ima");
+    await sleep(700);
+    await d.tap({ contains: "Add a picture from this device" }); // the Image row of the menu
+    await d.waitFor({ contains: "only access the photos you select" }, { ms: 8000 });
+    await d.back(); // out of the picker
+    await d.waitFor({ desc: "Navigate up" });
+    await d.back(); // the keyboard
+    await leaveNote();
+    await sweep();
+  },
+);
 
 await scenario(
   "notes: a note is made, pinned, coloured, given a sub-page and deleted",

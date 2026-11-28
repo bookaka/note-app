@@ -102,7 +102,8 @@ export const en: Record<MessageKey, string> = {
   warningGone: "A change was dropped: the item was deleted for good.",
   warningOther: "The server refused a change ({code}).",
   notices: "Notices",
-  noNotices: "No new notices. When a shared note changes or a teammate acts on your work, it shows up here.",
+  noNotices:
+    "No new notices. When a shared note changes or a teammate acts on your work, it shows up here.",
   noticeEditToDeleted:
     "An edit reached “{title}” after it was deleted. It was kept in a recovered copy.",
   noticeEditToDeletedUntitled:

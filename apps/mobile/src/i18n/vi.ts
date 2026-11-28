@@ -101,7 +101,8 @@ export const vi = {
   warningGone: "Một thay đổi bị bỏ: mục đó đã bị xóa vĩnh viễn.",
   warningOther: "Máy chủ từ chối một thay đổi ({code}).",
   notices: "Thông báo",
-  noNotices: "Không có thông báo mới. Khi ghi chú được chia sẻ thay đổi hoặc đồng đội thao tác trên việc của bạn, thông báo sẽ hiện ở đây.",
+  noNotices:
+    "Không có thông báo mới. Khi ghi chú được chia sẻ thay đổi hoặc đồng đội thao tác trên việc của bạn, thông báo sẽ hiện ở đây.",
   noticeEditToDeleted:
     "Một chỉnh sửa đến “{title}” sau khi ghi chú đã bị xóa. Nội dung được giữ trong một bản khôi phục.",
   noticeEditToDeletedUntitled:

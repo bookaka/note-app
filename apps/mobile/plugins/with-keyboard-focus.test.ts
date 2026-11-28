@@ -42,7 +42,9 @@ describe("with-keyboard-focus", () => {
     const out = patchMainApplication(GENERATED);
     expect(out).toContain("enableCustomFocusSearchOnClippedElementsAndroid(): Boolean = false");
     // After loadReactNative (which sets the defaults) and before anything else starts.
-    expect(out.indexOf("loadReactNative(this)")).toBeLessThan(out.indexOf("ReactNativeFeatureFlags.override"));
+    expect(out.indexOf("loadReactNative(this)")).toBeLessThan(
+      out.indexOf("ReactNativeFeatureFlags.override"),
+    );
     expect(out.indexOf("ReactNativeFeatureFlags.override")).toBeLessThan(
       out.indexOf("ApplicationLifecycleDispatcher.onApplicationCreate"),
     );
@@ -57,7 +59,9 @@ describe("with-keyboard-focus", () => {
   });
 
   it("fails loudly when the file has another shape, instead of skipping the fix", () => {
-    expect(() => patchMainApplication("class MainApplication {}")).toThrow(/does not look as expected/);
+    expect(() => patchMainApplication("class MainApplication {}")).toThrow(
+      /does not look as expected/,
+    );
   });
 
   it("makes Esc act as Back, once", () => {
@@ -69,7 +73,9 @@ describe("with-keyboard-focus", () => {
     expect(out).toContain("keyCode == KeyEvent.KEYCODE_TAB");
     expect(out).toContain("touchscreenBlocksFocus = false");
     // the first screen's Back would background the app: Esc does not
-    expect(out.indexOf("lastEscape < 1000")).toBeGreaterThan(out.indexOf("fun invokeDefaultOnBackPressed"));
+    expect(out.indexOf("lastEscape < 1000")).toBeGreaterThan(
+      out.indexOf("fun invokeDefaultOnBackPressed"),
+    );
     expect(patchMainActivity(out)).toBe(out);
     expect(() => patchMainActivity("class MainActivity {}")).toThrow(/does not look as expected/);
   });

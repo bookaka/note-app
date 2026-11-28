@@ -420,6 +420,7 @@ test.describe("Editor: the handle on list items", () => {
       .locator(".block-handle")
       .getByRole("button", { name: "Add a block below" })
       .click();
+    await expect(editor(page).locator(".ProseMirror ul > li")).toHaveCount(4); // the new, empty item
     await page.keyboard.type("between");
     await expect(editor(page).locator(".ProseMirror ul > li")).toHaveText([
       "one",

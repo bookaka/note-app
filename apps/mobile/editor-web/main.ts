@@ -423,7 +423,9 @@ function applyLink(): void {
     chain.extendMarkRange("link").unsetLink().run();
   } else if (editor.state.selection.empty && !editor.isActive("link")) {
     // nothing selected: the address itself becomes the text of the link
-    chain.insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] }).run();
+    chain
+      .insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] })
+      .run();
   } else {
     chain.extendMarkRange("link").setLink({ href }).run();
   }
@@ -452,7 +454,10 @@ function shift(direction: "in" | "out"): void {
 }
 
 const actions: Record<string, (button: HTMLButtonElement) => void> = {
-  block: (button) => (editor.storage as unknown as { blockHandle: BlockHandleStorage }).blockHandle.openForCursor?.(button),
+  block: (button) =>
+    (editor.storage as unknown as { blockHandle: BlockHandleStorage }).blockHandle.openForCursor?.(
+      button,
+    ),
   code: () => editor.chain().focus().toggleCode().run(),
   quote: () => editor.chain().focus().toggleBlockquote().run(),
   link: openLinkBar,

@@ -4,6 +4,7 @@
  * menu. A note shared with this account (P4) offers only "Leave this note": its folder, tags and
  * deletion are the owner's.
  */
+import { randomUUID } from "expo-crypto";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { type ComponentRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Alert, Keyboard, Share, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -373,7 +374,11 @@ function NoteEditorScreen() {
   );
   const titlesKey = otherTitles.join("\u0001");
   useEffect(() => {
-    const send = () => bridge.send({ type: "noteTitles", titles: titlesKey === "" ? [] : titlesKey.split("\u0001") });
+    const send = () =>
+      bridge.send({
+        type: "noteTitles",
+        titles: titlesKey === "" ? [] : titlesKey.split("\u0001"),
+      });
     send();
     return bridge.onMessage((m) => m.type === "ready" && send());
   }, [bridge, titlesKey]);
@@ -515,7 +520,7 @@ function NoteEditorScreen() {
 
   // P6: keep the picked image or file, put a reference to it in the text, and sync.
   const attach = (kind: "image" | "file") => {
-    const attachmentId = globalThis.crypto.randomUUID();
+    const attachmentId = randomUUID();
     void (kind === "image" ? pickImage(attachmentId) : pickFile(attachmentId))
       .then((picked) => {
         if (!picked) return;
@@ -740,7 +745,10 @@ function NoteEditorScreen() {
       ];
 
   return (
-    <View ref={screenBox} style={[styles.screen, { backgroundColor: p.bg, paddingBottom: covered }]}>
+    <View
+      ref={screenBox}
+      style={[styles.screen, { backgroundColor: p.bg, paddingBottom: covered }]}
+    >
       {trail.length > 0 && (
         <View style={styles.crumbs}>
           {trail.map((a) => (
@@ -788,7 +796,10 @@ function NoteEditorScreen() {
           )}
           {note.tags.length > 0 && (
             <Pressable onPress={() => setPanel("tags")} disabled={note.shared} hitSlop={6}>
-              <Text style={[styles.metaText, { color: p.accent, fontWeight: "600" }]} numberOfLines={1}>
+              <Text
+                style={[styles.metaText, { color: p.accent, fontWeight: "600" }]}
+                numberOfLines={1}
+              >
                 {note.tags.map((tag) => `#${tag}`).join("  ")}
               </Text>
             </Pressable>
@@ -877,7 +888,11 @@ function NoteEditorScreen() {
       {voice.listening && (
         <View style={[styles.listening, { backgroundColor: p.accentSoft }]}>
           <Icon name="mic" size={16} color={p.danger} />
-          <Text style={{ flex: 1, fontSize: 14 }} numberOfLines={2} accessibilityLiveRegion="polite">
+          <Text
+            style={{ flex: 1, fontSize: 14 }}
+            numberOfLines={2}
+            accessibilityLiveRegion="polite"
+          >
             {voice.heard || t("listening")}
           </Text>
         </View>

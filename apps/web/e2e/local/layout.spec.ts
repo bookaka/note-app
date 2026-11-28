@@ -145,7 +145,9 @@ test.describe("Titles and messages on a phone", () => {
     await expect(toast).toBeVisible();
     const lines = await toast.evaluate((el) => {
       const text = el.firstElementChild ?? el;
-      return Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight || "20"));
+      return Math.round(
+        text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight || "20"),
+      );
     });
     expect(lines).toBeLessThanOrEqual(1);
   });

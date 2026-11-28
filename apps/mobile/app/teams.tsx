@@ -3,6 +3,7 @@
  * only: the list comes from the server each time the screen opens.
  */
 import { type Palette, usePalette } from "../src/ui/theme";
+import { randomUUID } from "expo-crypto";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
@@ -58,7 +59,7 @@ export default function TeamsScreen() {
         setError("teamNameInvalid");
         return;
       }
-      const id = pendingId ?? globalThis.crypto.randomUUID();
+      const id = pendingId ?? randomUUID();
       setPendingId(id);
       const team = await teams.create(clean, id);
       setPendingId(null);
