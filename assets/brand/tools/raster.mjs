@@ -44,10 +44,10 @@ for (const [svg, size, out, o = {}] of jobs) {
 // the picture that shows when the address is shared (1200 x 630)
 const logo =
   "data:image/svg+xml;base64," +
-  Buffer.from(readFileSync(`${dir}/logo-horizontal-white.svg`, "utf8")).toString("base64");
+  Buffer.from(readFileSync(`${dir}/logo-horizontal-dark.svg`, "utf8")).toString("base64");
 await page.setViewportSize({ width: 1200, height: 630 });
 await page.setContent(
-  `<body style="margin:0;width:1200px;height:630px;display:flex;flex-direction:column;justify-content:center;gap:34px;padding:0 100px;box-sizing:border-box;background:radial-gradient(900px 500px at 85% 0%,#7b86ee,transparent 70%),linear-gradient(135deg,#5b67e0,#3a44b8);font-family:'Segoe UI',system-ui,sans-serif;color:#fff"><img src="${logo}" height="150" style="display:block;align-self:flex-start"><div style="font-size:46px;font-weight:600;line-height:1.2;max-width:1000px;white-space:nowrap">Your day and your notes, in one calm place.</div><div style="font-size:28px;opacity:.8">calmnote.me</div>`,
+  `<body style="margin:0;width:1200px;height:630px;display:flex;flex-direction:column;justify-content:center;gap:34px;padding:0 100px;box-sizing:border-box;background:radial-gradient(800px 460px at 90% 100%,rgba(255,92,147,.35),transparent 70%),#111114;font-family:'Segoe UI',system-ui,sans-serif;color:#fff"><img src="${logo}" height="150" style="display:block;align-self:flex-start"><div style="font-size:46px;font-weight:600;line-height:1.2;max-width:1000px;white-space:nowrap">Your day and your notes, in one calm place.</div><div style="font-size:28px;opacity:.8">calmnote.me</div>`,
 );
 await page.waitForTimeout(300);
 writeFileSync(

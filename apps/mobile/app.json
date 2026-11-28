@@ -13,7 +13,7 @@
         "foregroundImage": "./assets/adaptive-foreground.png",
         "backgroundImage": "./assets/adaptive-background.png",
         "monochromeImage": "./assets/adaptive-monochrome.png",
-        "backgroundColor": "#4651d2"
+        "backgroundColor": "#111114"
       }
     },
     "plugins": [
@@ -71,7 +71,7 @@
         {
           "defaultChannel": "reminders",
           "icon": "./assets/notification-icon.png",
-          "color": "#5b67e0"
+          "color": "#ff5c93"
         }
       ],
       [
