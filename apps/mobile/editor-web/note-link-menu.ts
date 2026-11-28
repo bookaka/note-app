@@ -72,15 +72,14 @@ export const NoteLinkMenu = Extension.create({
     };
     const choose = (row: Row) => {
       if (!range) return;
-      const { from, to } = range;
+      const { from } = range;
+      let to = range.to;
       close();
-      // the closing brackets may already be there (the cursor was put inside a pair)
-      editor
-        .chain()
-        .focus()
-        .deleteRange({ from, to })
-        .insertContent(`[[${row.title}]]`)
-        .run();
+      // the closing brackets may already be there (the cursor was put inside a pair): replace them too
+      const doc = editor.state.doc;
+      if (to + 2 <= doc.content.size && doc.textBetween(to, to + 2, undefined, "\0") === "]]")
+        to += 2;
+      editor.chain().focus().deleteRange({ from, to }).insertContent(`[[${row.title}]]`).run();
     };
     const render = (view: EditorView) => {
       if (!menu) {
@@ -94,7 +93,8 @@ export const NoteLinkMenu = Extension.create({
           const el = document.createElement("div");
           el.className = "slash-item" + (i === index ? " on" : "");
           el.setAttribute("role", "option");
-          el.innerHTML = '<span class="slash-icon"></span><span class="slash-text"><b></b><i></i></span>';
+          el.innerHTML =
+            '<span class="slash-icon"></span><span class="slash-text"><b></b><i></i></span>';
           el.querySelector(".slash-icon")!.textContent = row.fresh ? "+" : "↗";
           el.querySelector("b")!.textContent = row.title;
           el.querySelector("i")!.textContent = row.fresh
@@ -146,7 +146,8 @@ export const NoteLinkMenu = Extension.create({
             if (typed !== "" && !hits.some((t) => fold(t) === fold(typed)))
               next.push({ title: typed, fresh: true });
             if (next.length === 0) return close();
-            if (next.map((r) => r.title).join("|") !== rows.map((r) => r.title).join("|")) index = 0;
+            if (next.map((r) => r.title).join("|") !== rows.map((r) => r.title).join("|"))
+              index = 0;
             rows = next;
             range = { from, to: selection.from };
             render(view);

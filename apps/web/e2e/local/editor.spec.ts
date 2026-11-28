@@ -162,7 +162,10 @@ test.describe("Editor: the block handle", () => {
   test("the menu turns a block into another kind", async ({ page }) => {
     await newNote(page, "Handle turn");
     await twoLines(page);
-    await editor(page).locator(".block-handle").getByRole("button", { name: /Drag to move/ }).click();
+    await editor(page)
+      .locator(".block-handle")
+      .getByRole("button", { name: /Drag to move/ })
+      .click();
     await editor(page)
       .locator(".handle-menu")
       .getByRole("menuitem", { name: "To-do list" })
@@ -189,7 +192,12 @@ test.describe("Editor: the block handle", () => {
         const grip = document.querySelector<HTMLElement>(".block-handle .handle-btn[draggable]")!;
         const target = [...pm.querySelectorAll("p")].find((p) => p.textContent === "third line")!;
         const box = target.getBoundingClientRect();
-        const at = { clientX: box.left + 40, clientY: box.bottom - 3, bubbles: true, cancelable: true };
+        const at = {
+          clientX: box.left + 40,
+          clientY: box.bottom - 3,
+          bubbles: true,
+          cancelable: true,
+        };
         const data = new DataTransfer();
         grip.dispatchEvent(new DragEvent("dragstart", { ...at, dataTransfer: data }));
         target.dispatchEvent(new DragEvent("dragover", { ...at, dataTransfer: data }));
@@ -237,9 +245,9 @@ test.describe("Editor: the toolbar", () => {
     await expect(box).toBeVisible();
     await box.fill("example.com/page");
     await box.press("Enter");
-    await expect(editor(page).locator('.ProseMirror a[href="https://example.com/page"]')).toHaveText(
-      "read this",
-    );
+    await expect(
+      editor(page).locator('.ProseMirror a[href="https://example.com/page"]'),
+    ).toHaveText("read this");
     await expect(box).toBeHidden();
 
     await page.keyboard.press("End");
@@ -316,7 +324,9 @@ test.describe("Editor: more in the / menu, and [[", () => {
     await expect(editor(page).locator(".ProseMirror img")).toHaveCount(1);
   });
 
-  test("[[ lists the other notes; typing narrows it and Enter writes the link", async ({ page }) => {
+  test("[[ lists the other notes; typing narrows it and Enter writes the link", async ({
+    page,
+  }) => {
     await newNote(page, "Quokka facts");
     await newNote(page, "Koala facts");
     await newNote(page, "Writing page");
@@ -345,6 +355,22 @@ test.describe("Editor: more in the / menu, and [[", () => {
     await expect(editor(page).locator(".ProseMirror p")).toHaveText("[[A brand new idea]]");
   });
 
+  test("[[ typed inside a pair of brackets that is already there does not leave extra ]]", async ({
+    page,
+  }) => {
+    await newNote(page, "Quokka facts");
+    await newNote(page, "Writing page three");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("[[quo]]");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(editor(page).locator(".slash-menu .slash-item").first()).toContainText(
+      "Quokka facts",
+    );
+    await page.keyboard.press("Enter");
+    await expect(editor(page).locator(".ProseMirror p")).toHaveText("[[Quokka facts]]");
+  });
+
   test("Link to a note in the / menu opens the [[ list", async ({ page }) => {
     await newNote(page, "Other note");
     await newNote(page, "From here");
@@ -368,7 +394,9 @@ test.describe("Editor: the handle on list items", () => {
   const item = (page: import("@playwright/test").Page, text: string) =>
     editor(page).locator(".ProseMirror li", { hasText: text }).first();
   const grip = (page: import("@playwright/test").Page) =>
-    editor(page).locator(".block-handle").getByRole("button", { name: /Drag to move/ });
+    editor(page)
+      .locator(".block-handle")
+      .getByRole("button", { name: /Drag to move/ });
 
   test("each item has its own handle: move one up, delete another", async ({ page }) => {
     await newNote(page, "List items");
@@ -388,7 +416,10 @@ test.describe("Editor: the handle on list items", () => {
     await newNote(page, "List plus");
     await threeItems(page);
     await item(page, "two").hover();
-    await editor(page).locator(".block-handle").getByRole("button", { name: "Add a block below" }).click();
+    await editor(page)
+      .locator(".block-handle")
+      .getByRole("button", { name: "Add a block below" })
+      .click();
     await page.keyboard.type("between");
     await expect(editor(page).locator(".ProseMirror ul > li")).toHaveText([
       "one",
@@ -406,7 +437,9 @@ test.describe("Editor: the handle on list items", () => {
     const handle = editor(page).locator(".block-handle");
     await expect(handle).toBeVisible();
     const margin = await handle.evaluate(
-      (el) => el.getBoundingClientRect().right <= document.querySelector(".ProseMirror")!.getBoundingClientRect().left + 1,
+      (el) =>
+        el.getBoundingClientRect().right <=
+        document.querySelector(".ProseMirror")!.getBoundingClientRect().left + 1,
     );
     expect(margin).toBe(true);
   });
