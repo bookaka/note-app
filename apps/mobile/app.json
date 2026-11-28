@@ -13,6 +13,7 @@
     "plugins": [
       "expo-router",
       "./plugins/with-keyboard-focus",
+      "./plugins/with-app-shortcuts",
       [
         "expo-build-properties",
         {
@@ -37,7 +38,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Choose photos to add to your notes.",
-          "cameraPermission": false
+          "cameraPermission": "Take photos to add to your notes."
         }
       ],
       [

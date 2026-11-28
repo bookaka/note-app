@@ -26,6 +26,7 @@ import { useSession, useSyncStatus } from "../../src/sync/provider";
 import type { PresentUser } from "../../src/sync/live";
 import { SharesClient } from "../../src/sync/shares";
 import {
+  CameraDeniedError,
   FileTooLargeError,
   imageDataUri,
   openFile,
@@ -383,11 +384,13 @@ function NoteEditorScreen() {
     return bridge.onMessage((m) => m.type === "ready" && send());
   }, [bridge, titlesKey]);
   // "Image" in the / menu opens the same picker as the menu's Add image.
-  const attachRef = useRef<(kind: "image" | "file") => void>(() => undefined);
+  const attachRef = useRef<(kind: "image" | "file", source?: "camera" | "library") => void>(
+    () => undefined,
+  );
   useEffect(
     () =>
       bridge.onMessage((m) => {
-        if (m.type === "pickImage") attachRef.current("image");
+        if (m.type === "pickImage") attachRef.current("image", m.source);
       }),
     [bridge],
   );
@@ -519,9 +522,9 @@ function NoteEditorScreen() {
     ]);
 
   // P6: keep the picked image or file, put a reference to it in the text, and sync.
-  const attach = (kind: "image" | "file") => {
+  const attach = (kind: "image" | "file", source: "camera" | "library" = "library") => {
     const attachmentId = randomUUID();
-    void (kind === "image" ? pickImage(attachmentId) : pickFile(attachmentId))
+    void (kind === "image" ? pickImage(attachmentId, source) : pickFile(attachmentId))
       .then((picked) => {
         if (!picked) return;
         store.addAttachment({ ...picked, id: attachmentId, noteId: id });
@@ -543,7 +546,9 @@ function NoteEditorScreen() {
           t(
             e instanceof FileTooLargeError || e instanceof AttachmentTooLargeError
               ? "attachmentTooLarge"
-              : errorKey(e),
+              : e instanceof CameraDeniedError
+                ? "cameraDenied"
+                : errorKey(e),
           ),
         ),
       );
@@ -652,6 +657,7 @@ function NoteEditorScreen() {
   };
   const attachActions = [
     { label: t("addImage"), icon: "image" as const, onPress: () => attach("image") },
+    { label: t("takePhoto"), icon: "camera" as const, onPress: () => attach("image", "camera") },
     { label: t("attachFile"), icon: "paperclip" as const, onPress: () => attach("file") },
   ];
   const exportActions = [

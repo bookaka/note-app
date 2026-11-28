@@ -31,6 +31,13 @@ export interface PickedFile {
   localUri: string;
 }
 
+export class CameraDeniedError extends Error {
+  constructor() {
+    super("attachment: camera not allowed");
+    this.name = "CameraDeniedError";
+  }
+}
+
 export class FileTooLargeError extends Error {
   constructor() {
     super("attachment: file too large");
@@ -38,9 +45,17 @@ export class FileTooLargeError extends Error {
   }
 }
 
-/** Lets the user pick an image, shrinks it (longest side 2048, JPEG 0.8) and keeps it. Null if cancelled. */
-export async function pickImage(id: string): Promise<PickedFile | null> {
-  const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
+/** Lets the user pick an image (or take one with the camera), shrinks it (longest side 2048, JPEG 0.8) and keeps it. Null if cancelled. */
+export async function pickImage(
+  id: string,
+  source: "library" | "camera" = "library",
+): Promise<PickedFile | null> {
+  if (source === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted)
+    throw new CameraDeniedError();
+  const picked =
+    source === "camera"
+      ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 1 })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
   const asset = picked.canceled ? undefined : picked.assets[0];
   if (!asset) return null;
   const longest = Math.max(asset.width, asset.height);

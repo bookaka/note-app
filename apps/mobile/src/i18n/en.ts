@@ -234,6 +234,8 @@ export const en: Record<MessageKey, string> = {
   confirmLeaveTeamShares: "Leave “{team}”? {count} shares through this team will end.",
   alsoHere: "Also here: {names}",
   addImage: "Add image",
+  takePhoto: "Take a photo",
+  cameraDenied: "The camera is not allowed. Turn it on for this app in the phone's Settings.",
   attachFile: "Attach file",
   attachmentTooLarge: "Too large: images can be at most 10 MB and other files 25 MB.",
   attachmentUnavailable:

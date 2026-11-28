@@ -65,3 +65,31 @@ describe("search operators", () => {
     expect(noResultActions(parseSearchQuery(""))).toEqual([]);
   });
 });
+
+describe("search by day", () => {
+  it("reads after: and before: only as whole days, and keeps other text", () => {
+    const q = parseSearchQuery("plan after:2026-11-01 before:2026-11-30 after:soon");
+    expect(q.after).toBe("2026-11-01");
+    expect(q.before).toBe("2026-11-30");
+    expect(q.text).toBe("plan after:soon");
+    expect(hasOperators(parseSearchQuery("after:2026-11-01"))).toBe(true);
+  });
+
+  it("keeps a note edited inside the range, and a task planned inside it", () => {
+    const q = parseSearchQuery("after:2026-11-10 before:2026-11-20");
+    const at = (iso: string) => new Date(iso + "T12:00:00").getTime();
+    const note = { tags: [], pinned: false };
+    expect(noteMatches({ ...note, updatedAt: at("2026-11-10") }, q)).toBe(true);
+    expect(noteMatches({ ...note, updatedAt: at("2026-11-20") }, q)).toBe(true);
+    expect(noteMatches({ ...note, updatedAt: at("2026-11-21") }, q)).toBe(false);
+    const task = { title: "x", list: "", doneDay: null };
+    expect(taskMatches({ ...task, day: "2026-11-15" }, q)).toBe(true);
+    expect(taskMatches({ ...task, day: "2026-11-09" }, q)).toBe(false);
+    expect(taskMatches({ ...task, day: null }, q)).toBe(false);
+  });
+
+  it("does nothing without a range", () => {
+    const q = parseSearchQuery("milk");
+    expect(taskMatches({ title: "milk", list: "", doneDay: null, day: null }, q)).toBe(true);
+  });
+});

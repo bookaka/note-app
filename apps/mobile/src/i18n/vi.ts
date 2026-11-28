@@ -235,6 +235,9 @@ export const vi = {
   confirmLeaveTeamShares: "Rời nhóm “{team}”? {count} lượt chia sẻ qua nhóm này sẽ kết thúc.",
   alsoHere: "Cũng đang mở: {names}",
   addImage: "Thêm ảnh",
+  takePhoto: "Chụp ảnh",
+  cameraDenied:
+    "Chưa được phép dùng camera. Hãy bật quyền camera cho app trong Cài đặt của điện thoại.",
   attachFile: "Đính kèm tệp",
   attachmentTooLarge: "Tệp quá lớn: ảnh tối đa 10 MB, tệp khác tối đa 25 MB.",
   attachmentUnavailable: "Chưa mở được tệp đính kèm này. Hãy kiểm tra kết nối rồi thử lại.",

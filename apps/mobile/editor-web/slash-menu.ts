@@ -203,6 +203,16 @@ const MORE: Omit<Item, "group">[] = [
       window.dispatchEvent(new CustomEvent("editor:pick-image"));
     },
   },
+  {
+    id: "camera",
+    label: { vi: "Chụp ảnh", en: "Take a photo" },
+    hint: { vi: "Chụp bằng camera rồi chèn vào", en: "Use the camera and add the picture" },
+    keys: "camera photo take picture shoot chup anh may",
+    icon: "📷",
+    run: () => {
+      window.dispatchEvent(new CustomEvent("editor:pick-image", { detail: { camera: true } }));
+    },
+  },
 ];
 
 /** Every item, grouped (Basic, Lists, Insert) in that order. */

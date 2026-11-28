@@ -437,6 +437,32 @@ await scenario(
   },
 );
 
+await scenario("shortcuts: the icon's New note and New task open the right screen", async () => {
+  const link = (/** @type {string} */ url) =>
+    d.run([
+      "shell",
+      "am",
+      "start",
+      "-a",
+      "android.intent.action.VIEW",
+      "-d",
+      url,
+      "dev.note.spike",
+    ]);
+  // New note: a note opens (with its sub-page button); Back lands on the tabs, not on a blank screen
+  link("notespike://new-note");
+  await d.waitFor({ contains: "Add a sub-page" }, { ms: 15_000 });
+  await d.tap({ desc: "Navigate up" });
+  await d.waitFor({ desc: "Notes" }, { ms: 10_000 });
+  // New task: the quick-add sheet opens with the keyboard, over the tabs
+  await d.tap({ desc: "Checklist" });
+  link("notespike://quick-add");
+  await d.waitFor({ contains: "What needs doing?" }, { ms: 15_000 });
+  await d.back(); // the keyboard
+  await d.tap({ text: "Cancel" }, 4000).catch(() => d.back());
+  await d.waitFor({ desc: "Add a task" });
+});
+
 await scenario(
   "notes: a note is made, pinned, coloured, given a sub-page and deleted",
   async () => {

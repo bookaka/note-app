@@ -5,7 +5,7 @@ import { errorKey } from "./errors";
 import { useStore, useT } from "./store/provider";
 import { useUiState } from "./ui-state";
 
-export function useNewNote(): () => void {
+export function useNewNote(replace = false): () => void {
   const store = useStore();
   const { t } = useT();
   const place = useUiState((s) => s.place);
@@ -15,7 +15,9 @@ export function useNewNote(): () => void {
         folderId: place.kind === "folder" ? place.id : null,
         tags: place.kind === "tag" ? [place.tag] : [],
       });
-      router.push(`/note/${note.id}?new=1`);
+      const to = `/note/${note.id}?new=1` as const;
+      if (replace) router.replace(to);
+      else router.push(to);
     } catch (e) {
       Alert.alert(t(errorKey(e)));
     }

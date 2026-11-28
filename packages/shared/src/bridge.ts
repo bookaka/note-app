@@ -57,8 +57,9 @@ export type BridgeMessage =
   | { type: "locale"; lang: "vi" | "en" }
   // App -> web view: the titles of the other notes, for the [[ menu that links to a note.
   | { type: "noteTitles"; titles: string[] }
-  // Web view -> app: the person chose "Image" in the / menu (the app opens its own picker).
-  | { type: "pickImage" }
+  // Web view -> app: the person chose "Image" or "Camera" in the / menu (the app opens its own
+  // picker or the camera; no source means the picker).
+  | { type: "pickImage"; source?: "camera" | "library" }
   // App -> web view: send the note as Markdown. Web view -> app: here it is.
   | { type: "getMarkdown" }
   | { type: "markdown"; markdown: string };
@@ -287,7 +288,10 @@ export function parseBridgeMessage(raw: unknown): ParseResult<BridgeMessage> {
       if (raw.lang !== "vi" && raw.lang !== "en") return fail("locale needs vi or en");
       return { ok: true, message: { type: "locale", lang: raw.lang } };
     case "pickImage":
-      return { ok: true, message: { type: "pickImage" } };
+      if (raw.source === undefined) return { ok: true, message: { type: "pickImage" } };
+      if (raw.source !== "camera" && raw.source !== "library")
+        return fail("pickImage needs camera or library");
+      return { ok: true, message: { type: "pickImage", source: raw.source } };
     case "noteTitles": {
       if (!Array.isArray(raw.titles) || raw.titles.length > MAX_NOTE_TITLES)
         return fail("titles needs a list of titles");

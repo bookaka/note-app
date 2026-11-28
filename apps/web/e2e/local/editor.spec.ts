@@ -9,7 +9,7 @@ test.describe("Editor: the / menu", () => {
     await page.keyboard.type("/");
     const menu = editor(page).locator(".slash-menu");
     await expect(menu).toBeVisible();
-    await expect(menu.locator(".slash-item")).toHaveCount(16);
+    await expect(menu.locator(".slash-item")).toHaveCount(17);
     // grouped like Notion: Basic, Lists, Insert
     await expect(menu.locator(".slash-group")).toHaveText(["Basic", "Lists", "Insert"]);
     await page.keyboard.press("Escape");
@@ -306,6 +306,17 @@ test.describe("Editor: more in the / menu, and [[", () => {
     await page.keyboard.press("Enter");
     const year = String(new Date().getFullYear());
     await expect(editor(page).locator(".ProseMirror p")).toContainText(year);
+  });
+
+  test("Take a photo asks the browser for the camera (a file picker on a computer)", async ({
+    page,
+  }) => {
+    await newNote(page, "Slash camera");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("/photo");
+    const chooser = page.waitForEvent("filechooser");
+    await page.keyboard.press("Enter");
+    await chooser;
   });
 
   test("Image opens a file picker, and the picture lands in the note", async ({ page }) => {

@@ -17,6 +17,9 @@ import { SyncProvider } from "../src/sync/provider";
 import { ToastProvider } from "../src/ui/toast";
 import { ThemeProvider, usePalette, useThemeSetting } from "../src/ui/theme";
 
+/** A link that opens a screen of its own (quick-add, new-note) still has the main tabs below it. */
+export const unstable_settings = { initialRouteName: "(main)" };
+
 /** The screens. Plain screens get a native header in the app's colors; sheets are glass over a scrim. */
 function Screens() {
   const p = usePalette();

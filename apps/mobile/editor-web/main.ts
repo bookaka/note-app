@@ -176,14 +176,16 @@ function sendFiles(files: FileList | null | undefined): boolean {
   return taken;
 }
 // "Image" in the / menu: the phone app opens its own picker; in a browser the page asks for a file.
-window.addEventListener("editor:pick-image", () => {
+window.addEventListener("editor:pick-image", (e) => {
+  const camera = (e as CustomEvent<{ camera?: boolean }>).detail?.camera === true;
   if (window.ReactNativeWebView) {
-    post({ type: "pickImage" });
+    post(camera ? { type: "pickImage", source: "camera" } : { type: "pickImage" });
     return;
   }
   const input = document.createElement("input");
   input.type = "file";
   input.accept = "image/*";
+  if (camera) input.setAttribute("capture", "environment"); // a phone's browser opens its camera
   input.addEventListener("change", () => sendFiles(input.files));
   input.click();
 });

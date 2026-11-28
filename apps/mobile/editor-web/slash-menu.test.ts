@@ -16,7 +16,7 @@ describe("slash menu", () => {
     expect(filterItems("tieu", "vi").map((i) => i.id)).toEqual(["h1", "h2", "h3"]);
     expect(filterItems("todo", "en").map((i) => i.id)).toEqual(["todo"]);
     expect(filterItems("việc", "vi").map((i) => i.id)).toEqual(["todo"]);
-    expect(filterItems("", "en")).toHaveLength(16);
+    expect(filterItems("", "en")).toHaveLength(17);
     expect(filterItems("bang", "vi").map((i) => i.id)).toEqual(["table"]);
     expect(filterItems("toggle", "en").map((i) => i.id)).toEqual(["toggle"]);
     expect(filterItems("zzz", "en")).toEqual([]);
@@ -25,7 +25,15 @@ describe("slash menu", () => {
     const order = SLASH_ITEMS.map((i) => i.id);
     expect(order.slice(0, 6)).toEqual(["text", "h1", "h2", "h3", "quote", "divider"]);
     expect(order.slice(6, 10)).toEqual(["bullets", "numbers", "todo", "toggle"]);
-    expect(order.slice(10)).toEqual(["code", "table", "callout", "date", "notelink", "image"]);
+    expect(order.slice(10)).toEqual([
+      "code",
+      "table",
+      "callout",
+      "date",
+      "notelink",
+      "image",
+      "camera",
+    ]);
   });
   it("writes the date in words in both languages", () => {
     const day = new Date(2026, 10, 27);
