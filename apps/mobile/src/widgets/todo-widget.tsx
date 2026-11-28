@@ -11,7 +11,7 @@ export const CHECK_ACTION = "CHECK";
 /** The click action of a task's circle: mark the task done (P14). */
 export const CHECK_TASK_ACTION = "CHECK_TASK";
 
-const noteUri = (id: string) => `notespike://note/${id}`;
+const noteUri = (id: string) => `calmnote://note/${id}`;
 
 export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
   const notes = snapshot?.notes ?? [];
@@ -59,7 +59,7 @@ export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
           <FlexWidget
             style={{ flexDirection: "column", flex: 1 }}
             clickAction="OPEN_URI"
-            clickActionData={{ uri: `notespike://task/${task.id}` }}
+            clickActionData={{ uri: `calmnote://task/${task.id}` }}
           >
             <TextWidget text={task.title} maxLines={1} style={{ fontSize: 14, color: "#111827" }} />
             {task.time !== "" && (

@@ -6,7 +6,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-let appGroup = "group.dev.note.spike"
+let appGroup = "group.me.calmnote.app"
 let snapshotKey = "todos"
 let checksKey = "todoChecks"
 
@@ -123,7 +123,7 @@ struct TodosView: View {
       }
       ForEach(notes) { note in
         VStack(alignment: .leading, spacing: 2) {
-          Link(destination: URL(string: "notespike://note/\(note.id)")!) {
+          Link(destination: URL(string: "calmnote://note/\(note.id)")!) {
             Text(note.title.isEmpty ? "…" : note.title).font(.subheadline.bold())
               .foregroundStyle(Color("$accent")).lineLimit(1)
           }

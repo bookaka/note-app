@@ -14,8 +14,7 @@ equivalents (the server only needs Postgres, one container, one volume and HTTPS
 - [ ] Off-site storage for backups and the audit file (another provider or account than the server).
 - [ ] Expo EAS account; Apple Developer and Google Play accounts for internal distribution.
 - [ ] AI provider (optional, P8): see `apps/api/README.md` "AI answers". Off until set.
-- [ ] App identity: `apps/mobile/app.json` still says "Note Spike" / `dev.note.spike`; choose the real
-      name and bundle id before the first store upload (they cannot change afterwards).
+- [x] App identity: calmnote, `me.calmnote.app`, scheme `calmnote://` (cannot change after the first store upload).
 
 ## First deploy
 1. `fly launch --no-deploy --copy-config --config apps/api/deploy/fly/fly.toml` (fill every REPLACE_ME).
@@ -79,7 +78,7 @@ behind HTTPS with `TRUSTED_PROXIES` set, and (for "Continue with Google" on the 
 ## Google sign-in for the app (P11)
 
 The app uses the server's Google flow. To offer it, set the server's Google client settings and add
-the app's redirect to `OAUTH_ALLOWED_REDIRECTS` (comma-separated): `notespike://auth/google` (change
+the app's redirect to `OAUTH_ALLOWED_REDIRECTS` (comma-separated): `calmnote://auth/google` (change
 it with the app's scheme when the final app name is chosen in P9). Without them the app's
 "Sign in with Google" button answers that the server does not offer it.
 

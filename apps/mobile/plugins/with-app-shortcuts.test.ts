@@ -4,10 +4,10 @@ const plugin = require("./with-app-shortcuts");
 
 describe("with-app-shortcuts", () => {
   it("makes a shortcut for a new task and a new note that link into the app", () => {
-    const xml: string = plugin.shortcutsXml("dev.note.spike");
-    expect(xml).toContain('android:data="notespike://quick-add"');
-    expect(xml).toContain('android:data="notespike://new-note"');
-    expect(xml).toContain('android:targetClass="dev.note.spike.MainActivity"');
+    const xml: string = plugin.shortcutsXml("me.calmnote.app");
+    expect(xml).toContain('android:data="calmnote://quick-add"');
+    expect(xml).toContain('android:data="calmnote://new-note"');
+    expect(xml).toContain('android:targetClass="me.calmnote.app.MainActivity"');
     expect(plugin.shortcutStrings()).toContain("Việc mới / New task");
   });
 

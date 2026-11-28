@@ -6,7 +6,7 @@ const { patchMainApplication, patchMainActivity } = require("./with-keyboard-foc
 };
 
 /** The relevant part of the MainApplication.kt that `expo prebuild` writes. */
-const GENERATED = `package dev.note.spike
+const GENERATED = `package me.calmnote.app
 
 import com.facebook.react.ReactHost
 import com.facebook.react.common.ReleaseLevel
@@ -24,7 +24,7 @@ class MainApplication : Application(), ReactApplication {
 }
 `;
 
-const ACTIVITY = `package dev.note.spike
+const ACTIVITY = `package me.calmnote.app
 
 import android.os.Build
 import android.os.Bundle

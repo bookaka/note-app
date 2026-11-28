@@ -5,7 +5,7 @@
 #   ADB=/path/to/adb bash scripts/ui-smoke.sh
 set -u
 ADB="${ADB:-adb}"
-PKG="${PKG:-dev.note.spike}"
+PKG="${PKG:-me.calmnote.app}"
 fail=0
 
 export MSYS_NO_PATHCONV=1 # Git Bash would turn /sdcard into a Windows path

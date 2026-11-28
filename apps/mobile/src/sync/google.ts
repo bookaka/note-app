@@ -7,7 +7,7 @@
  */
 
 /** The app's redirect address; the server must list it in OAUTH_ALLOWED_REDIRECTS. */
-export const GOOGLE_REDIRECT = "notespike://auth/google";
+export const GOOGLE_REDIRECT = "calmnote://auth/google";
 
 export interface Pkce {
   verifier: string;

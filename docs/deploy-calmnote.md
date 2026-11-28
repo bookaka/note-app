@@ -164,8 +164,8 @@ until=720h` so old images do not fill the 35 GB.
 ## 8. The phone app
 
 `apps/mobile/app.json` has `extra.serverUrl` set to `https://api.calmnote.me`, which release builds
-use. The application id is still `dev.note.spike`: choose the final one (for example `me.calmnote.app`) **before the
-first store upload**, because it cannot change afterwards.
+use. The application id is `me.calmnote.app` (also the iOS bundle id), the link scheme is `calmnote://`. They cannot
+change after the first store upload, so check them once more before it.
 
 ## After the first deploy
 

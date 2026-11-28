@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports, no-undef */
 /**
  * Android app shortcuts: press and hold the app's icon and "New task" and "New note" appear, each a
- * link into the app (notespike://quick-add and notespike://new-note, handled by the routes of the
+ * link into the app (calmnote://quick-add and calmnote://new-note, handled by the routes of the
  * same name). They are plain static shortcuts, so no library and nothing running in the background.
  * Labels hold both languages, like the widget's.
  */
@@ -10,8 +10,8 @@ const path = require("node:path");
 const { withAndroidManifest, withDangerousMod } = require("expo/config-plugins");
 
 const SHORTCUTS = [
-  { id: "new_task", label: "Việc mới / New task", link: "notespike://quick-add" },
-  { id: "new_note", label: "Ghi chú mới / New note", link: "notespike://new-note" },
+  { id: "new_task", label: "Việc mới / New task", link: "calmnote://quick-add" },
+  { id: "new_note", label: "Ghi chú mới / New note", link: "calmnote://new-note" },
 ];
 
 /** res/xml/shortcuts.xml for the package. */
@@ -66,7 +66,7 @@ function withAppShortcuts(config) {
       fs.mkdirSync(path.join(res, "xml"), { recursive: true });
       fs.writeFileSync(
         path.join(res, "xml/shortcuts.xml"),
-        shortcutsXml(c.android?.package ?? "dev.note.spike"),
+        shortcutsXml(c.android?.package ?? "me.calmnote.app"),
       );
       fs.writeFileSync(path.join(res, "values/shortcut_strings.xml"), shortcutStrings());
       return c;

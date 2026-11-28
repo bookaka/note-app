@@ -124,7 +124,7 @@ export function Landing() {
     <div className="landing">
       <header className="l-nav">
         <a className="brand" href="#/">
-          <img className="logo" src="icon.svg" alt="" width={32} height={32} /> Notes
+          <img className="logo" src="icon.svg" alt="" width={32} height={32} /> calmnote
         </a>
         <nav>
           <a href="#features">{t("webNavFeatures")}</a>
@@ -207,7 +207,7 @@ export function Landing() {
       </section>
 
       <footer className="l-foot">
-        <span>© Notes</span>
+        <span>© calmnote</span>
         <span>{t("webFooterNote")}</span>
       </footer>
     </div>

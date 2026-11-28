@@ -13,7 +13,7 @@ import { ANDROID_WIDGET_NAME, TodoWidget } from "./todo-widget";
 import { SNAPSHOT_FILE } from "./widget-task";
 
 /** The App Group shared with the iOS widget (app.json ios.entitlements, targets/todos). */
-export const IOS_APP_GROUP = "group.dev.note.spike";
+export const IOS_APP_GROUP = "group.me.calmnote.app";
 const IOS_KEY = "todos";
 const IOS_WIDGET_KIND = "TodosWidget";
 /** Where the iOS widget queues the to-dos tapped done (P12), as a JSON array. */

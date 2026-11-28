@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "Note Spike",
-    "slug": "note-spike",
+    "name": "calmnote",
+    "slug": "calmnote",
     "version": "0.0.0",
-    "scheme": "notespike",
+    "scheme": "calmnote",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "android": {
-      "package": "dev.note.spike",
+      "package": "me.calmnote.app",
       "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
@@ -85,9 +85,9 @@
       "serverUrl": "https://api.calmnote.me"
     },
     "ios": {
-      "bundleIdentifier": "dev.note.spike",
+      "bundleIdentifier": "me.calmnote.app",
       "entitlements": {
-        "com.apple.security.application-groups": ["group.dev.note.spike"]
+        "com.apple.security.application-groups": ["group.me.calmnote.app"]
       }
     },
     "icon": "./assets/icon.png",

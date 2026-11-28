@@ -57,7 +57,7 @@ self.addEventListener("push", (event) => {
     // not JSON: a plain notification
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || "Notes", {
+    self.registration.showNotification(data.title || "calmnote", {
       body: data.body || "",
       tag: data.tag || "reminder",
       icon: "icon.svg",

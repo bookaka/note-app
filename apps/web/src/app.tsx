@@ -140,7 +140,7 @@ function useDocumentTitle(route: string[]): void {
   const { t } = useT();
   const key = TITLES[route[0] ?? ""];
   useEffect(() => {
-    document.title = key ? `${t(key)} · Notes` : "Notes";
+    document.title = key ? `${t(key)} · calmnote` : "calmnote";
   }, [key, t]);
 }
 
@@ -178,7 +178,7 @@ function Shell({ route }: { route: string[] }) {
     <div className="shell">
       <nav className="nav" aria-label="Main">
         <a className="brand" href="#/">
-          <img className="logo" src="icon.svg" alt="" width={32} height={32} /> Notes
+          <img className="logo" src="icon.svg" alt="" width={32} height={32} /> calmnote
         </a>
         {TABS.map((tab) => (
           <a

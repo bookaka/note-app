@@ -1,6 +1,6 @@
 /** Vietnamese texts (the source catalog: en.ts must have the same keys and placeholders). */
 export const vi = {
-  appName: "Ghi chú",
+  appName: "calmnote",
   allNotes: "Tất cả ghi chú",
   folders: "Thư mục",
   tags: "Thẻ",

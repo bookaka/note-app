@@ -172,7 +172,7 @@ async function deleteNote(part) {
 async function freshKeyboardFocus() {
   d.run(["shell", "input", "keyevent", "3"]); // KEYCODE_HOME
   await sleep(1200);
-  d.run(["shell", "am", "start", "-n", "dev.note.spike/.MainActivity"]);
+  d.run(["shell", "am", "start", "-n", "me.calmnote.app/.MainActivity"]);
   await d.waitFor({ desc: "Checklist" }, { ms: 20_000 });
   await sleep(1500);
 }
@@ -447,16 +447,16 @@ await scenario("shortcuts: the icon's New note and New task open the right scree
       "android.intent.action.VIEW",
       "-d",
       url,
-      "dev.note.spike",
+      "me.calmnote.app",
     ]);
   // New note: a note opens (with its sub-page button); Back lands on the tabs, not on a blank screen
-  link("notespike://new-note");
+  link("calmnote://new-note");
   await d.waitFor({ contains: "Add a sub-page" }, { ms: 15_000 });
   await d.tap({ desc: "Navigate up" });
   await d.waitFor({ desc: "Notes" }, { ms: 10_000 });
   // New task: the quick-add sheet opens with the keyboard, over the tabs
   await d.tap({ desc: "Checklist" });
-  link("notespike://quick-add");
+  link("calmnote://quick-add");
   await d.waitFor({ contains: "What needs doing?" }, { ms: 15_000 });
   await d.back(); // the keyboard
   await d.tap({ text: "Cancel" }, 4000).catch(() => d.back());

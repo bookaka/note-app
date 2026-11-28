@@ -112,7 +112,7 @@ export function PublicNotePage({ token }: { token: string }) {
       .catch(() => setNote(null));
   }, [token]);
   useEffect(() => {
-    document.title = note ? note.title || "Notes" : "Notes";
+    document.title = note ? note.title || "calmnote" : "calmnote";
   }, [note]);
   const tree = useMemo(() => (note ? parseMarkdown(note.markdown) : []), [note]);
   return (

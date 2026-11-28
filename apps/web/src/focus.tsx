@@ -140,9 +140,9 @@ export function FocusPage() {
     document.title =
       timer.endsAt !== null
         ? `${fmt(left)} · ${t("webFocusTitle")}`
-        : `${t("webFocusTitle")} · Notes`;
+        : `${t("webFocusTitle")} · calmnote`;
     return () => {
-      document.title = "Notes";
+      document.title = "calmnote";
     };
   }, [left, timer.endsAt, t]);
 

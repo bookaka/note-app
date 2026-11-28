@@ -2,7 +2,7 @@ import type { MessageKey } from "./index";
 
 /** English texts. A missing key fails the type check; a different placeholder fails a test. */
 export const en: Record<MessageKey, string> = {
-  appName: "Notes",
+  appName: "calmnote",
   allNotes: "All notes",
   folders: "Folders",
   tags: "Tags",
