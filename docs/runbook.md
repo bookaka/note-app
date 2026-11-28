@@ -1,5 +1,8 @@
 # Runbook: note server and app
 
+> Production for calmnote.me (one VPS, Docker Compose, Caddy, R2) is described step by step in
+> [`deploy-calmnote.md`](deploy-calmnote.md). The Fly.io commands below are the alternative.
+
 For the person who runs the server (the operator, usually the team owner). Commands assume the
 production server on Fly.io as drafted in `apps/api/deploy/fly/fly.toml`; on another host, use its
 equivalents (the server only needs Postgres, one container, one volume and HTTPS in front).

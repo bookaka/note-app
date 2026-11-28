@@ -1,0 +1,190 @@
+# Deploying calmnote.me on one VPS
+
+One machine (2 cores, 4 GB RAM, 35 GB disk) runs everything: Caddy (HTTPS and the web version), the
+API and PostgreSQL, with Docker Compose. Pictures and files live in Cloudflare R2, and the backups go
+to a second R2 bucket. Nothing is built on the server: GitHub Actions builds the images and the server
+only pulls them.
+
+```
+phone app, browser ──https──▶ Caddy :443 ──▶ api:8080 ──▶ db (no way out of the machine)
+                                 │                │
+                                 └ web files      └──▶ R2 (media)         backup.sh ──▶ R2 (backups)
+```
+
+What is in `deploy/production/`: `docker-compose.yml`, `Caddyfile`, `web.Dockerfile`,
+`.env.example`, `backup.sh` and the systemd timer in `systemd/`. The images are built by
+`.github/workflows/release.yml`.
+
+Sizing, from the analysis before this was written: the hardware is enough for what the design
+supports (about ten people writing at once, one API instance). Estimated memory: system and Docker
+0.5–0.7 GB, PostgreSQL 0.5–1 GB, API 0.1–0.3 GB, Caddy under 0.1 GB. These are estimates, not
+measurements on this machine: see "After the first deploy".
+
+## 0. What you need first
+
+- The domain `calmnote.me` and access to its DNS.
+- A Cloudflare account with R2 on: two buckets (say `calmnote-media` and `calmnote-backups`) and two
+  API tokens, each limited to its own bucket with Object Read & Write. Note the account id.
+- The repository on GitHub (the release workflow pushes the images to `ghcr.io`).
+- An SSH key pair for the server.
+
+## 1. DNS
+
+Make three records pointing at the server's IPv4 address: `calmnote.me`, `www.calmnote.me` and
+`api.calmnote.me` (type A). If the DNS is on Cloudflare, set them to "DNS only" (grey cloud): Caddy
+gets its own certificates and sees the real client addresses. Wait until `nslookup api.calmnote.me`
+answers with the address before starting Caddy (Let's Encrypt limits failed attempts).
+
+## 2. Prepare the server (once)
+
+As root on a fresh Ubuntu or Debian:
+
+```bash
+# an ordinary user for every day, with the SSH key; then turn off password and root login
+adduser deploy && usermod -aG sudo deploy
+mkdir -p /home/deploy/.ssh && cp ~/.ssh/authorized_keys /home/deploy/.ssh/ && chown -R deploy: /home/deploy/.ssh
+sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/; s/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+systemctl restart ssh        # keep this session open and test a second login as deploy first
+
+# firewall: only SSH, HTTP and HTTPS (Docker publishes only Caddy's ports 80 and 443)
+apt-get update && apt-get install -y ufw unattended-upgrades curl
+ufw default deny incoming && ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443 && ufw --force enable
+
+# 2 GB of swap, so a memory spike slows the machine down instead of killing a process
+fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+# Docker (the official packages) and compose
+curl -fsSL https://get.docker.com | sh
+usermod -aG docker deploy
+```
+
+## 3. Put the files on the server
+
+```bash
+sudo mkdir -p /opt/calmnote && sudo chown deploy: /opt/calmnote
+scp -r deploy/production/{docker-compose.yml,backup.sh,.env.example,systemd} deploy@SERVER:/opt/calmnote/
+ssh deploy@SERVER
+cd /opt/calmnote && chmod +x backup.sh && cp .env.example .env && chmod 600 .env
+```
+
+Edit `.env`:
+
+- `ACME_EMAIL`, `R2_ACCOUNT_ID`, `R2_BUCKET`, the R2 keys, and the `BACKUP_R2_*` values.
+- `POSTGRES_PASSWORD=$(openssl rand -hex 24)` and `JWT_SIGNING_KEY=$(openssl rand -base64 32)`.
+  Keep a copy of both in a password manager: **the JWT key must never change** (a new one signs
+  everybody out), and the database password is needed to restore.
+- `API_IMAGE` and `WEB_IMAGE` after step 4.
+
+## 4. Build the images
+
+On your computer: `git tag v0.1.0 && git push origin v0.1.0`. The workflow runs the checks, builds the
+web version with `https://api.calmnote.me` inside, and pushes `calmnote-api` and `calmnote-web` to
+`ghcr.io/<your-github-name>/`. (If you change the API's address, set the repository variable
+`WEB_API_URL`.)
+
+The images are private by default. Either make the two packages public in GitHub (they hold no
+secrets) or log the server in once:
+`echo <token with read:packages> | docker login ghcr.io -u <github-name> --password-stdin`.
+
+Put the tag in `.env` (`API_IMAGE=ghcr.io/<name>/calmnote-api:v0.1.0`, the same for `WEB_IMAGE`).
+
+## 5. Start
+
+```bash
+docker compose pull
+docker compose up -d
+docker compose ps                      # all three "running", db "healthy"
+docker compose logs -f api             # "listening"; migrations ran at start
+curl https://api.calmnote.me/health    # {"status":"ready"}
+```
+
+Caddy asks for the certificates the first time a name is used; this takes a few seconds. Then:
+
+```bash
+# try the R2 keys on their own (stores a small file, reads it back, deletes it)
+docker compose exec api /api admin storage-check
+# the first account (the password is asked on the terminal)
+docker compose exec api /api admin bootstrap --email you@example.com
+# optional: how many accounts the server accepts (default 10)
+docker compose exec api /api admin account-limit
+```
+
+If `storage-check` fails, its message names the setting that is wrong. Fix `.env`, then
+`docker compose up -d api`.
+
+## 6. Backups
+
+```bash
+cd /opt/calmnote && ./backup.sh       # try it once by hand: it must end with "done"
+sudo cp systemd/* /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now calmnote-backup.timer
+systemctl list-timers calmnote-backup.timer
+```
+
+The script dumps the database (and lists the dump to be sure it can be restored), copies the audit
+file, uploads both with checksums to `BACKUP_R2_BUCKET/<time>/`, checks they arrived, and deletes
+folders older than `BACKUP_KEEP_DAYS`. Set `BACKUP_PING_URL` to a check-in address (for example a
+healthchecks.io check with a 26-hour period) so a day without a backup is noticed.
+
+Practise a restore before you need one: once after the first backup, then after any change.
+
+### Restoring
+
+```bash
+cd /opt/calmnote
+docker compose stop api caddy
+# 1. fetch the folder you want from the backup bucket (rclone, the R2 dashboard, or any S3 tool)
+# 2. a fresh database, then the dump
+docker compose exec -T db psql -U note -d postgres -c 'DROP DATABASE note' -c 'CREATE DATABASE note'
+docker compose exec -T db pg_restore --no-owner --no-acl -U note -d note < db.dump
+# 3. bring the schema up to date and replay what happened after the backup (see docs/runbook.md "Restore")
+docker compose run --rm api admin migrate
+docker compose run --rm -T api admin replay-audit --since <backup time minus 5 minutes> < audit.log
+docker compose up -d
+```
+
+Do what the replay report says (reset the listed passwords, re-invite lost accounts). Pictures and
+files are in their own R2 bucket and are not touched by a database restore.
+
+## 7. Updating
+
+```bash
+# after tagging a release (step 4), on the server:
+sed -i 's#\(calmnote-\(api\|web\):\).*#\1v0.2.0#' .env   # or edit API_IMAGE and WEB_IMAGE by hand
+./backup.sh                                             # a backup first, always
+docker compose pull && docker compose up -d
+curl https://api.calmnote.me/health
+```
+
+Rolling back is the same with the previous tag. Migrations add before they remove, so the
+previous release still works on the new schema. Once a month: `docker image prune -af --filter
+until=720h` so old images do not fill the 35 GB.
+
+## 8. The phone app
+
+`apps/mobile/app.json` has `extra.serverUrl` set to `https://api.calmnote.me`, which release builds
+use. The application id is still `dev.note.spike`: choose the final one (for example `me.calmnote.app`) **before the
+first store upload**, because it cannot change afterwards.
+
+## After the first deploy
+
+The sizing above is an estimate. For the first week, once a day:
+
+- `docker stats --no-stream`: the API under 300 MB and the database under 1.2 GB is as expected.
+- `df -h /` and `docker system df`: disk use should grow slowly (the media is in R2).
+- `free -m`: the swap should be almost unused.
+- The write time in the app (a change should reach a second device within a few seconds).
+
+Raise the memory limits in `docker-compose.yml` or move to a larger plan if the database nears its
+limit or the swap is in constant use. Past roughly ten people writing at once the limit is the
+design (all writes pass through one counter row), not the machine.
+
+## What was not checked
+
+The compose file, the Caddyfile and the release workflow were written without Docker, Caddy or GitHub
+Actions on the development machine: only their syntax and the variables they use were checked. Before
+trusting the setup run the checks it will meet anyway: `docker compose config` and
+`docker run --rm -v $PWD/Caddyfile:/etc/caddy/Caddyfile -e WEB_HOST=calmnote.me -e API_HOST=api.calmnote.me -e ACME_EMAIL=you@example.com caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile`
+on the server, and a restore from a real backup. The API's R2 code ran against a stand-in S3
+service, never against a real R2 bucket; `api admin storage-check` is the first real test.

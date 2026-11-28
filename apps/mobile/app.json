@@ -74,7 +74,7 @@
       ]
     ],
     "extra": {
-      "serverUrl": "https://api.note.invalid"
+      "serverUrl": "https://api.calmnote.me"
     },
     "ios": {
       "bundleIdentifier": "dev.note.spike",

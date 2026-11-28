@@ -1,0 +1,10 @@
+[Unit]
+Description=calmnote.me backup to R2
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Change the path if the stack lives somewhere else.
+WorkingDirectory=/opt/calmnote
+ExecStart=/opt/calmnote/backup.sh

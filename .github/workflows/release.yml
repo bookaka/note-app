@@ -1,0 +1,70 @@
+# Builds the two images the production server runs (the API, and Caddy with the web version baked
+# in) and pushes them to the GitHub container registry. Push a tag such as v0.1.0 to run it:
+#   git tag v0.1.0 && git push origin v0.1.0
+# Then on the server: set API_IMAGE and WEB_IMAGE in .env to that tag and `docker compose pull &&
+# docker compose up -d` (docs/deploy-calmnote.md). Nothing is built on the server itself.
+# Like ci.yml, this has not run in a real CI environment yet; the action versions are unverified.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  # The address the browser version talks to; a repository variable of the same name overrides it.
+  WEB_API_URL: ${{ vars.WEB_API_URL || 'https://api.calmnote.me' }}
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The release is only as good as what the checks say about it.
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm secret-scan
+      # The web version's files, with the server address inside.
+      - run: node scripts/build-web.mjs
+      - name: Names of the images (the registry wants lower case)
+        id: names
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          tag="${GITHUB_REF_NAME//[^A-Za-z0-9_.-]/-}"
+          echo "api=ghcr.io/${owner}/calmnote-api" >> "$GITHUB_OUTPUT"
+          echo "web=ghcr.io/${owner}/calmnote-web" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: API image
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/api
+          push: true
+          tags: |
+            ${{ steps.names.outputs.api }}:${{ steps.names.outputs.tag }}
+            ${{ steps.names.outputs.api }}:latest
+      - name: Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/production/web.Dockerfile
+          push: true
+          tags: |
+            ${{ steps.names.outputs.web }}:${{ steps.names.outputs.tag }}
+            ${{ steps.names.outputs.web }}:latest
