@@ -54,6 +54,12 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
 
+/** "Good morning", by the hour. */
+function greeting(t: (key: "greetMorning" | "greetAfternoon" | "greetEvening") => string): string {
+  const h = new Date().getHours();
+  return t(h < 12 ? "greetMorning" : h < 18 ? "greetAfternoon" : "greetEvening");
+}
+
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const RING = 74;
@@ -252,7 +258,7 @@ export default function ChecklistScreen() {
             </View>
           ) : (
             <View style={[styles.header, { alignItems: "center", gap: 14 }]}>
-              {filter === "today" && (
+              {filter === "today" && prog.total > 0 && (
                 <Animated.View
                   accessibilityRole="progressbar"
                   accessibilityLabel={t("progressToday", { done: prog.done, total: prog.total })}
@@ -272,7 +278,7 @@ export default function ChecklistScreen() {
                       cx={RING / 2}
                       cy={RING / 2}
                       r={RING_R}
-                      stroke={p.accent}
+                      stroke={p.pink}
                       strokeWidth={RING_W}
                       strokeLinecap="round"
                       fill="none"
@@ -281,13 +287,21 @@ export default function ChecklistScreen() {
                       transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
                     />
                   </Svg>
-                  <Text style={styles.ringText}>
-                    {prog.done}/{prog.total}
-                  </Text>
+                  {prog.done === prog.total ? (
+                    // everything done: the ring turns into a pink tick
+                    <View style={styles.ringDone}>
+                      <Icon name="check" size={30} color="#121016" />
+                    </View>
+                  ) : (
+                    <Text style={styles.ringText}>
+                      {prog.done}/{prog.total}
+                    </Text>
+                  )}
                 </Animated.View>
               )}
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ fontSize: 13, fontWeight: "500", color: p.textMuted }}>
+                  {filter === "today" && prog.total === 0 ? `${greeting(t)} · ` : ""}
                   {longDate(lang, today)}
                 </Text>
                 <Title>{t("checklistTitle")}</Title>
@@ -297,7 +311,7 @@ export default function ChecklistScreen() {
                       ? t("leftToday", { n: prog.total - prog.done })
                       : prog.total > 0
                         ? t("allDoneToday")
-                        : t("progressToday", { done: 0, total: 0 })}
+                        : ""}
                   </Text>
                 )}
               </View>
@@ -395,7 +409,19 @@ export default function ChecklistScreen() {
 
         <GettingStartedCard tasks={allTasks} signedIn={state === "signed_in"} />
 
-        {groups.length === 0 && (
+        {filter === "today" && prog.total > 0 && prog.done === prog.total && (
+          <View style={styles.restWrap} accessible>
+            <View style={[styles.restShadow, { backgroundColor: p.pink }]} pointerEvents="none" />
+            <View style={[styles.restCard, { backgroundColor: p.surface, borderColor: p.accent }]}>
+              <Text style={{ fontSize: 16, fontWeight: "700" }}>{t("restTitle")}</Text>
+              <Text style={{ fontSize: 13.5, color: p.textMuted }}>
+                {t("restText", { n: prog.done })}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {groups.length === 0 && !(filter === "today" && prog.total > 0) && (
           <View style={{ alignItems: "center", gap: 10, marginTop: 48, paddingHorizontal: 24 }}>
             <View
               style={{
@@ -415,7 +441,8 @@ export default function ChecklistScreen() {
             </View>
             <Text style={{ textAlign: "center", color: p.textMuted, lineHeight: 21 }}>
               {filter === "today"
-                ? t("emptyToday")
+                ? `${t("dayClearTitle")}
+${t("dayClearText")}`
                 : filter === "upcoming"
                   ? t("emptyUpcoming")
                   : t("emptyNoDate")}
@@ -495,6 +522,20 @@ const styles = StyleSheet.create({
   groupHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   ring: { width: RING, height: RING, alignItems: "center", justifyContent: "center" },
   ringText: { position: "absolute", fontSize: 16, fontWeight: "700" },
+  ringDone: {
+    position: "absolute",
+    width: RING - 10,
+    height: RING - 10,
+    borderRadius: (RING - 10) / 2,
+    borderWidth: 2,
+    borderColor: "#121016",
+    backgroundColor: "#FF5C93",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  restWrap: { marginBottom: 14, marginRight: 4 },
+  restCard: { borderWidth: 2, borderRadius: 18, padding: 16, gap: 4 },
+  restShadow: { position: "absolute", left: 4, top: 4, right: -4, bottom: -4, borderRadius: 18 },
   nextCard: {
     flexDirection: "row",
     alignItems: "center",
