@@ -26,7 +26,7 @@ import { runOcr } from "./ocr";
 import { reconcileReminders } from "./reminders";
 import { rangeLabel, toDay } from "./tasks/dates";
 import { completeTask, effectiveTasks } from "./tasks/link";
-import { morningSummaries, taskReminders } from "./tasks/reminders";
+import { morningSummaries, eveningReviews, taskReminders } from "./tasks/reminders";
 import { useStore, useT } from "./store/provider";
 import { buildSnapshot } from "./widget-data";
 import { widgetTasks } from "./widget-tasks";
@@ -110,6 +110,12 @@ export function DeviceExtras() {
             ...(store.getSetting("morningSummary") === "off"
               ? []
               : morningSummaries(tasks, now, (n) => t("summaryTitle", { n }))),
+            ...(store.getSetting("reviewReminder") === "off"
+              ? []
+              : eveningReviews(tasks, now, {
+                  title: t("reviewNudgeTitle"),
+                  body: t("reviewNudgeBody"),
+                })),
           ],
           expoScheduler,
           { untitled: t("untitled"), body: t("reminderBody") },

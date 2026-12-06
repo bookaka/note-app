@@ -93,3 +93,34 @@ export function morningSummaries(
   }
   return out;
 }
+
+/** The hour the evening review nudge arrives. */
+export const REVIEW_HOUR = 21;
+
+/**
+ * One quiet nudge at 21:00 on each of the next days: "How did today go?". It is only for a day
+ * that has any task (open or done) so an unused app stays silent.
+ */
+export function eveningReviews(
+  tasks: Task[],
+  now: number,
+  text: { title: string; body: string },
+  days = 7,
+): ReminderEntry[] {
+  const out: ReminderEntry[] = [];
+  for (let i = 0, day = toDay(new Date(now)); i < days; i++, day = addDays(day, 1)) {
+    const at = atMinute(day, REVIEW_HOUR * 60).getTime();
+    if (at <= now) continue;
+    const any = tasks.some((t) => t.parentId === null && (isOnDay(t, day) || t.doneDay === day));
+    if (!any) continue;
+    out.push({
+      id: `review:${day}`,
+      noteId: "",
+      at,
+      repeat: "none",
+      title: text.title,
+      body: text.body,
+    });
+  }
+  return out;
+}

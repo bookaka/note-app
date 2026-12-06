@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reconcileReminders, type Scheduled, type Scheduler } from "../reminders";
 import type { Task } from "./model";
-import { morningSummaries, taskReminders } from "./reminders";
+import { eveningReviews, morningSummaries, taskReminders } from "./reminders";
 
 const base: Task = {
   id: "t1",
@@ -138,5 +138,32 @@ describe("morning summary", () => {
   it("skips steps and empty days", () => {
     const tasks = [mk({ id: "s", title: "bước", day: null, parentId: "a" })];
     expect(morningSummaries(tasks, now, t)).toEqual([]);
+  });
+});
+
+describe("evening review", () => {
+  const now = new Date(2026, 10, 25, 9, 0).getTime();
+  const text = { title: "How did today go?", body: "A minute to look back." };
+  const mk = (o: Partial<Task>): Task => ({
+    ...base,
+    startMin: null,
+    endMin: null,
+    remindMin: null,
+    ...o,
+  });
+  it("nudges at 21:00 on days that have tasks, today included while it is still before 21:00", () => {
+    const tasks = [
+      mk({ id: "a", day: "2026-11-25" }),
+      mk({ id: "b", day: "2026-11-27", doneDay: "2026-11-27" }),
+    ];
+    const out = eveningReviews(tasks, now, text);
+    expect(out.map((e) => e.id)).toEqual(["review:2026-11-25", "review:2026-11-27"]);
+    expect(new Date(out[0]!.at).getHours()).toBe(21);
+  });
+  it("is silent for an unused app and for steps", () => {
+    expect(eveningReviews([], now, text)).toEqual([]);
+    expect(eveningReviews([mk({ id: "s", day: "2026-11-25", parentId: "a" })], now, text)).toEqual(
+      [],
+    );
   });
 });

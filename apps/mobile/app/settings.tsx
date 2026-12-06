@@ -34,6 +34,7 @@ export default function SettingsSheet() {
   const language = (useStoreQuery((s) => s.getSetting("language")) ?? "system") as LanguageSetting;
   const theme: ThemeSetting = useThemeSetting();
   const remind = defaultRemind(useStoreQuery((s) => s.getSetting("defaultRemind")));
+  const reviewOn = useStoreQuery((s) => s.getSetting("reviewReminder")) !== "off";
   const planOn = useStoreQuery((s) => s.getSetting("planAuto")) !== "off";
 
   const go = (href: Href) => {
@@ -131,6 +132,13 @@ export default function SettingsSheet() {
           t("planAuto"),
           () => store.setSetting("planAuto", planOn ? "off" : "on"),
           planOn ? t("on") : t("off"),
+        )}
+        <Divider inset={14} />
+        {link(
+          "moon",
+          t("reviewReminder"),
+          () => store.setSetting("reviewReminder", reviewOn ? "off" : "on"),
+          reviewOn ? t("on") : t("off"),
         )}
         <Divider inset={14} />
         {link(
