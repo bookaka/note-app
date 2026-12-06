@@ -13,6 +13,7 @@ export const SHORTCUTS: { keys: string[]; label: MessageKey }[] = [
   { keys: ["G", "N"], label: "shortcutGoNotes" },
   { keys: ["G", "S"], label: "shortcutGoSearch" },
   { keys: ["↑", "↓"], label: "shortcutMoveTasks" },
+  { keys: ["F"], label: "shortcutFocusTask" },
   { keys: ["Delete"], label: "shortcutDeleteTask" },
   { keys: ["?"], label: "shortcutHelp" },
 ];

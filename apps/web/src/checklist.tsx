@@ -30,6 +30,9 @@ function greeting(t: (key: "greetMorning" | "greetAfternoon" | "greetEvening") =
   return t(h < 12 ? "greetMorning" : h < 18 ? "greetAfternoon" : "greetEvening");
 }
 
+/** The task the Focus page should start with (set by the F key on a task). */
+export const FOCUS_TASK_KEY = "note.focus.task";
+
 export function Ring({ done, total }: { done: number; total: number }) {
   const { t } = useT();
   // everything done: the ring becomes a pink tick
@@ -392,6 +395,15 @@ export function ChecklistPage() {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       ticks[at + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+    } else if ((e.key === "f" || e.key === "F") && row.dataset.taskId) {
+      // Focus on this task: the Focus page starts with it
+      e.preventDefault();
+      try {
+        localStorage.setItem(FOCUS_TASK_KEY, row.dataset.taskId);
+      } catch {
+        // without storage the Focus page just starts with the first task
+      }
+      go("#/focus");
     } else if ((e.key === "Delete" || e.key === "Backspace") && row.dataset.taskId) {
       e.preventDefault();
       const nextFocus = ticks[at + 1] ?? ticks[at - 1];

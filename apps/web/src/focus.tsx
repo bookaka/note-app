@@ -12,6 +12,7 @@ import { Icon } from "./ui";
 
 const KEY = "note.focus";
 const PLAN_KEY = "note.focus.plan";
+const FOCUS_TASK_KEY = "note.focus.task";
 
 /** How long a work session and a rest last, in minutes. */
 interface Plan {
@@ -96,14 +97,25 @@ export function FocusPage() {
   const [timer, setTimer] = useState<Timer>(() => load(plan));
   const [now, setNow] = useState(Date.now());
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  // a task sent here with the F key goes first (once)
+  const [chosen] = useState<string | null>(() => {
+    try {
+      const id = localStorage.getItem(FOCUS_TASK_KEY);
+      localStorage.removeItem(FOCUS_TASK_KEY);
+      return id;
+    } catch {
+      return null;
+    }
+  });
 
   const queue = useMemo(
     () =>
       todayGroups(tasks, day)
         .filter((g) => g.key !== "done")
         .flatMap((g) => g.tasks)
-        .filter((x) => !isDoneOn(x, day) && !skipped.has(x.id)),
-    [tasks, day, skipped],
+        .filter((x) => !isDoneOn(x, day) && !skipped.has(x.id))
+        .sort((a, b) => Number(b.id === chosen) - Number(a.id === chosen)),
+    [tasks, day, skipped, chosen],
   );
   const current = queue[0];
 

@@ -484,6 +484,7 @@ export const en: Record<MessageKey, string> = {
   shortcutPalette: "Command palette",
   shortcutNewNote: "New note",
   shortcutNewTask: "New task",
+  shortcutFocusTask: "Focus on the task that has the focus",
   shortcutSearch: "Search",
   shortcutGoChecklist: "Go to Checklist",
   shortcutGoCalendar: "Go to Calendar",

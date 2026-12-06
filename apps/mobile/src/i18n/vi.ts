@@ -482,6 +482,7 @@ export const vi = {
   webShortcuts: "Phím tắt",
   shortcutPalette: "Bảng lệnh",
   shortcutNewNote: "Ghi chú mới",
+  shortcutFocusTask: "Tập trung vào việc đang chọn",
   shortcutNewTask: "Việc mới",
   shortcutSearch: "Tìm kiếm",
   shortcutGoChecklist: "Đến Checklist",

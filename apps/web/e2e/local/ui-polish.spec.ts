@@ -238,3 +238,15 @@ test.describe("Tasks from earlier", () => {
     await expect(tick(page, "Fix the bike")).toBeVisible();
   });
 });
+
+test.describe("Focus from a task", () => {
+  test("F on a task opens Focus with that task first", async ({ page }) => {
+    await open(page);
+    await quickAdd(page, "First thing");
+    await quickAdd(page, "Second thing");
+    await tick(page, "Second thing").focus();
+    await page.keyboard.press("f");
+    await expect(page).toHaveURL(/#\/focus$/);
+    await expect(page.locator(".focus-task .name").first()).toHaveText("Second thing");
+  });
+});
