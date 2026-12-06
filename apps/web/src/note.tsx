@@ -12,6 +12,7 @@ import { CursorBoard } from "../../mobile/src/cursors";
 import type { PresentUser } from "../../mobile/src/sync/live";
 import { saveStateKey } from "../../mobile/src/sync/banner";
 import { transcriptToMessage } from "../../mobile/src/dictation";
+import { useDocEmpty } from "../../mobile/src/doc-empty";
 import { plainText } from "../../mobile/src/note-text";
 import { restoreStored } from "../../mobile/src/versions";
 import { stateOf } from "../../mobile/src/templates";
@@ -116,6 +117,7 @@ export function NotePage({ id }: { id: string }) {
       }),
     [bridge, store, id, sendBodies],
   );
+  const empty = useDocEmpty(host.doc);
   useEffect(() => {
     bridge.attach(frame.current);
     void host.start();
@@ -506,6 +508,13 @@ export function NotePage({ id }: { id: string }) {
               ))}
             </div>
           )}
+        </div>
+      )}
+      {empty && (
+        <div className="empty-hint" aria-live="polite">
+          <b>{t("emptyNoteHint")}</b>
+          <span>{t("emptyNoteBlocks")}</span>
+          <span>{t("emptyNoteLink")}</span>
         </div>
       )}
       <iframe

@@ -35,6 +35,7 @@ import {
 } from "../../src/attachment-files";
 import { AttachmentTooLargeError } from "../../src/store/attachments";
 import { transcriptToMessage } from "../../src/dictation";
+import { useDocEmpty } from "../../src/doc-empty";
 import { plainText } from "../../src/note-text";
 import { readAloud } from "../../src/voice/expo-voice";
 import { useVoice } from "../../src/voice/use-voice";
@@ -169,6 +170,7 @@ function NoteEditorScreen() {
       }),
     [bridge, store, id, sendBodies],
   );
+  const empty = useDocEmpty(host.doc);
 
   // Title: saved shortly after typing stops, and when leaving.
   const pendingTitle = useRef<string | null>(null);
@@ -904,6 +906,13 @@ function NoteEditorScreen() {
         </View>
       )}
       <View style={[styles.rule, { backgroundColor: p.hairline }]} />
+      {empty && (
+        <View style={[styles.emptyHint, { borderColor: p.pink }]} accessibilityLiveRegion="polite">
+          <Text style={{ fontWeight: "700" }}>{t("emptyNoteHint")}</Text>
+          <Text style={{ fontSize: 13, color: p.textSoft }}>{t("emptyNoteBlocks")}</Text>
+          <Text style={{ fontSize: 13, color: p.textSoft }}>{t("emptyNoteLink")}</Text>
+        </View>
+      )}
       <WebView
         ref={webView}
         style={[styles.editor, { backgroundColor: p.bg, opacity: editorReady ? 1 : 0 }]}
@@ -985,6 +994,15 @@ function NoteEditorScreen() {
 }
 
 const styles = StyleSheet.create({
+  emptyHint: {
+    marginHorizontal: 16,
+    marginTop: 10,
+    padding: 12,
+    gap: 2,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+  },
   screen: { flex: 1 },
   crumbs: {
     flexDirection: "row",

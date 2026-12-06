@@ -317,3 +317,14 @@ test.describe("Review", () => {
     await expect(page.getByText("Daily log").first()).toBeVisible();
   });
 });
+
+test.describe("A new empty note", () => {
+  test("says how to start, and the hint goes once there is text", async ({ page }) => {
+    await newNote(page, "Hint note");
+    const hint = page.locator(".empty-hint");
+    await expect(hint).toContainText("Start typing, or press /");
+    await editor(page).locator(".ProseMirror").click();
+    await page.keyboard.type("hello");
+    await expect(hint).toHaveCount(0);
+  });
+});
