@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ringSvg } from "./ring-widget";
+import { ringSvg } from "./ring-svg";
 
 describe("the ring widget's picture", () => {
   it("draws only the track when nothing is done", () => {
