@@ -250,3 +250,23 @@ test.describe("Focus from a task", () => {
     await expect(page.locator(".focus-task .name").first()).toHaveText("Second thing");
   });
 });
+
+test.describe("The New task line", () => {
+  test("tints what it understood behind the words", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "New task", exact: true }).click();
+    const line = page.getByPlaceholder("What needs doing?");
+    await line.pressSequentially("call client tomorrow 9-10am #work");
+    const marks = page.locator(".hl-back mark");
+    await expect(marks).toHaveCount(3);
+    await expect(marks.nth(0)).toHaveText("tomorrow");
+    await expect(page.locator(".hl-back mark.hl-list")).toHaveText("#work");
+    // the tint sits under the words: the same box as the typed text, not beside it
+    const [a, b] = await Promise.all([
+      marks.nth(0).boundingBox(),
+      line.evaluate((el) => el.getBoundingClientRect().toJSON()),
+    ]);
+    expect(a!.y).toBeGreaterThan(b.y);
+    expect(a!.y + a!.height).toBeLessThan(b.y + b.height);
+  });
+});

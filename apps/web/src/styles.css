@@ -2090,6 +2090,81 @@ html {
   font-size: 17px;
   font-weight: 500;
 }
+.hl-wrap {
+  position: relative;
+}
+.hl-back {
+  position: absolute;
+  inset: 0;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 500;
+  color: transparent;
+  pointer-events: none;
+}
+.hl-back mark {
+  color: transparent;
+  border-radius: 6px;
+  padding: 2px 0;
+  box-shadow: 0 0 0 2px currentColor;
+}
+.hl-input {
+  position: relative;
+  background: transparent;
+}
+.hl-wrap {
+  background: var(--surface);
+  border-radius: 14px;
+}
+.hl-date,
+.hl-time,
+.hl-repeat {
+  background: #ffd0e0;
+  box-shadow: 0 0 0 2px #ffd0e0;
+}
+.hl-list {
+  background: #e3d9ff;
+  box-shadow: 0 0 0 2px #e3d9ff;
+}
+.hl-priority {
+  background: #ffc9ce;
+  box-shadow: 0 0 0 2px #ffc9ce;
+}
+:root[data-theme="dark"] .hl-date,
+:root[data-theme="dark"] .hl-time,
+:root[data-theme="dark"] .hl-repeat {
+  background: #6a2342;
+  box-shadow: 0 0 0 2px #6a2342;
+}
+:root[data-theme="dark"] .hl-list {
+  background: #43358a;
+  box-shadow: 0 0 0 2px #43358a;
+}
+:root[data-theme="dark"] .hl-priority {
+  background: #7a2830;
+  box-shadow: 0 0 0 2px #7a2830;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hl-date,
+  :root:not([data-theme="light"]) .hl-time,
+  :root:not([data-theme="light"]) .hl-repeat {
+    background: #6a2342;
+    box-shadow: 0 0 0 2px #6a2342;
+  }
+  :root:not([data-theme="light"]) .hl-list {
+    background: #43358a;
+    box-shadow: 0 0 0 2px #43358a;
+  }
+  :root:not([data-theme="light"]) .hl-priority {
+    background: #7a2830;
+    box-shadow: 0 0 0 2px #7a2830;
+  }
+}
 .task-form .two {
   align-items: start;
 }

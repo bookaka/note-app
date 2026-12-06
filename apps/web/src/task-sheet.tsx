@@ -1,5 +1,5 @@
 /** Create or edit a task: title, day, time range, reminder, repeat, list, priority, steps. */
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { errorKey } from "../../mobile/src/errors";
 import { translate } from "../../mobile/src/i18n";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
@@ -37,6 +37,24 @@ const REPEAT_KEY = {
   weekly: "repeatWeekly",
   monthly: "repeatMonthly",
 } as const;
+
+/** The text with the understood parts wrapped, so a tint can sit behind them. */
+function marked(text: string, spans: { start: number; end: number; kind: string }[]) {
+  const out: ReactNode[] = [];
+  let at = 0;
+  for (const sp of [...spans].sort((a, b) => a.start - b.start)) {
+    if (sp.start < at) continue;
+    out.push(text.slice(at, sp.start));
+    out.push(
+      <mark key={sp.start} className={`hl-${sp.kind}`}>
+        {text.slice(sp.start, sp.end)}
+      </mark>,
+    );
+    at = sp.end;
+  }
+  out.push(text.slice(at));
+  return out;
+}
 
 export function TaskSheet({
   task,
@@ -147,15 +165,21 @@ export function TaskSheet({
     <Sheet title={task ? t("taskDetails") : t("quickAddTitle")} onClose={onClose} wide>
       <div className="form task-form">
         <div>
-          <input
-            className="field title-field"
-            autoFocus
-            value={title}
-            aria-label={t("taskTitlePlaceholder")}
-            placeholder={t("taskTitlePlaceholder")}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && eff.title && save()}
-          />
+          <div className="hl-wrap">
+            {/* what the line says is tinted behind the words: dates and times pink, #lists violet, ! red */}
+            <div className="hl-back" aria-hidden="true">
+              {reads && parsed ? marked(parsed.text, parsed.spans) : null}
+            </div>
+            <input
+              className="field title-field hl-input"
+              autoFocus
+              value={title}
+              aria-label={t("taskTitlePlaceholder")}
+              placeholder={t("taskTitlePlaceholder")}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && eff.title && save()}
+            />
+          </div>
           {understood.length > 0 && (
             <div className="understood" aria-live="polite">
               <span>{t("taskWillBe")}</span>
