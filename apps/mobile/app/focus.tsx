@@ -21,13 +21,15 @@ const SIZE = 240;
 const R = 104;
 
 export default function FocusScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, minutes: startMinutes } = useLocalSearchParams<{ id: string; minutes?: string }>();
   const { t } = useT();
   const store = useStore();
   const insets = useSafeAreaInsets();
   const { today } = useClock();
   const task = useStoreQuery((s) => (id ? s.getTask(id) : null));
-  const [minutes, setMinutes] = useState<number>(DEFAULT_SESSION);
+  const [minutes, setMinutes] = useState<number>(
+    startMinutes === "50" ? 50 : startMinutes === "15" ? 15 : DEFAULT_SESSION,
+  );
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [paused, setPaused] = useState<number | null>(null); // seconds left while paused
   const [now, setNow] = useState(Date.now());

@@ -1,6 +1,6 @@
 /** One task in a list (P14): the tick, the title, and a line of time, reminder, repeat and source. */
 import * as Haptics from "expo-haptics";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { router } from "expo-router";
 import { scheduleOnRN } from "react-native-worklets";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -11,6 +11,7 @@ import { relativeDay } from "../tasks/format";
 import { completeTask } from "../tasks/link";
 import type { Task } from "../tasks/model";
 import { useStore, useStoreQuery, useT } from "../store/provider";
+import { MenuSheet } from "../components/menu-sheet";
 import { Icon } from "./icon";
 import { Check } from "./kit";
 import { usePalette } from "./theme";
@@ -110,6 +111,13 @@ export function TaskRow({
       open.value = withTiming(open.value < -leftWidth / 2 ? -leftWidth : 0, { duration: 160 });
     });
   // A long press starts multi-select (a gesture of its own: the Pan above would swallow it).
+  const [menu, setMenu] = useState(false);
+  const openMenu = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+    // while selecting, a long press keeps its old meaning: it picks the task
+    if (select?.active) select.toggle();
+    else setMenu(true);
+  };
   const startSelect = () => {
     if (select && !select.active) {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
@@ -119,134 +127,163 @@ export function TaskRow({
   const hold = Gesture.LongPress()
     .minDuration(380)
     .maxDistance(12)
-    .onStart(() => scheduleOnRN(startSelect));
+    .onStart(() => scheduleOnRN(openMenu));
   const source = noteTitle !== undefined ? noteTitle || t("untitled") : task.list;
 
   return (
-    <GestureDetector gesture={Gesture.Simultaneous(pan, hold)}>
-      <View style={{ overflow: "hidden", backgroundColor: p.surface }}>
-        <Pressable
-          onPress={() => {
-            if (select?.active) select.toggle();
-            else if (open.value < 0) open.value = withTiming(0, { duration: 160 });
-            else router.push(`/task/${task.id}`);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={task.title}
-          accessibilityActions={actions}
-          onAccessibilityAction={(e) => {
-            const name = e.nativeEvent.actionName;
-            if (name === "complete") toggleDone();
-            else if (name === "tomorrow") postpone();
-            else if (name === "delete") remove();
-          }}
-          style={styles.row}
-        >
-          <Check
-            done={select?.active ? select.picked : done}
-            tone={overdue ? "danger" : task.startMin !== null ? "accent" : undefined}
-            label={task.title}
-            onPress={() =>
-              select?.active ? select.toggle() : completeTask(store, task, !done, today)
-            }
-          />
-          <View style={styles.main}>
-            <Animated.Text
-              style={[
-                titleFade,
-                styles.title,
-                {
-                  color: done ? p.textFaint : p.text,
-                  textDecorationLine: done ? "line-through" : "none",
-                },
-              ]}
-              numberOfLines={2}
-            >
-              {task.title}
-            </Animated.Text>
-            {(when !== "" ||
-              task.remindMin !== null ||
-              task.repeat !== "none" ||
-              steps.length > 0 ||
-              source !== "") && (
-              <View style={styles.meta}>
-                {when !== "" && (
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: "600",
-                      color: overdue ? p.danger : p.violetText,
-                    }}
-                  >
-                    {when}
-                  </Text>
-                )}
-                {task.remindMin !== null && !done && (
-                  <View style={styles.inline}>
-                    <Icon name="bell" size={11} color={p.textFaint} />
-                    <Text style={[styles.faint, { color: p.textFaint }]}>
-                      {remindText(t, task.remindMin)}
+    <>
+      <GestureDetector gesture={Gesture.Simultaneous(pan, hold)}>
+        <View style={{ overflow: "hidden", backgroundColor: p.surface }}>
+          <Pressable
+            onPress={() => {
+              if (select?.active) select.toggle();
+              else if (open.value < 0) open.value = withTiming(0, { duration: 160 });
+              else router.push(`/task/${task.id}`);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={task.title}
+            accessibilityActions={actions}
+            onAccessibilityAction={(e) => {
+              const name = e.nativeEvent.actionName;
+              if (name === "complete") toggleDone();
+              else if (name === "tomorrow") postpone();
+              else if (name === "delete") remove();
+            }}
+            style={styles.row}
+          >
+            <Check
+              done={select?.active ? select.picked : done}
+              tone={overdue ? "danger" : task.startMin !== null ? "accent" : undefined}
+              label={task.title}
+              onPress={() =>
+                select?.active ? select.toggle() : completeTask(store, task, !done, today)
+              }
+            />
+            <View style={styles.main}>
+              <Animated.Text
+                style={[
+                  titleFade,
+                  styles.title,
+                  {
+                    color: done ? p.textFaint : p.text,
+                    textDecorationLine: done ? "line-through" : "none",
+                  },
+                ]}
+                numberOfLines={2}
+              >
+                {task.title}
+              </Animated.Text>
+              {(when !== "" ||
+                task.remindMin !== null ||
+                task.repeat !== "none" ||
+                steps.length > 0 ||
+                source !== "") && (
+                <View style={styles.meta}>
+                  {when !== "" && (
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "600",
+                        color: overdue ? p.danger : p.violetText,
+                      }}
+                    >
+                      {when}
                     </Text>
-                  </View>
-                )}
-                {task.repeat !== "none" && <Icon name="repeat" size={11} color={p.textFaint} />}
-                {steps.length > 0 && (
-                  <View style={styles.inline}>
-                    <Icon name="check-square" size={11} color={p.textFaint} />
-                    <Text style={[styles.faint, { color: p.textFaint }]}>
-                      {stepsDone}/{steps.length}
-                    </Text>
-                  </View>
-                )}
-                {source !== "" && (
-                  <View style={styles.inline}>
-                    {noteTitle !== undefined && (
-                      <Icon name="file-text" size={11} color={p.textFaint} />
-                    )}
-                    <Text style={[styles.faint, { color: p.textFaint }]} numberOfLines={1}>
-                      {source}
-                    </Text>
-                  </View>
-                )}
-              </View>
+                  )}
+                  {task.remindMin !== null && !done && (
+                    <View style={styles.inline}>
+                      <Icon name="bell" size={11} color={p.textFaint} />
+                      <Text style={[styles.faint, { color: p.textFaint }]}>
+                        {remindText(t, task.remindMin)}
+                      </Text>
+                    </View>
+                  )}
+                  {task.repeat !== "none" && <Icon name="repeat" size={11} color={p.textFaint} />}
+                  {steps.length > 0 && (
+                    <View style={styles.inline}>
+                      <Icon name="check-square" size={11} color={p.textFaint} />
+                      <Text style={[styles.faint, { color: p.textFaint }]}>
+                        {stepsDone}/{steps.length}
+                      </Text>
+                    </View>
+                  )}
+                  {source !== "" && (
+                    <View style={styles.inline}>
+                      {noteTitle !== undefined && (
+                        <Icon name="file-text" size={11} color={p.textFaint} />
+                      )}
+                      <Text style={[styles.faint, { color: p.textFaint }]} numberOfLines={1}>
+                        {source}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+            </View>
+            {task.priority && !done && <Icon name="flag" size={14} color={p.danger} />}
+          </Pressable>
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.doneAction, { backgroundColor: p.pink }, slideDone]}
+          >
+            <Icon name={done ? "rotate-ccw" : "check"} size={22} color="#121016" />
+          </Animated.View>
+          <Animated.View
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+            style={[styles.action, { width: leftWidth, flexDirection: "row" }, slide]}
+          >
+            {canPostpone && (
+              <Pressable
+                onPress={postpone}
+                focusable={false}
+                accessibilityRole="button"
+                accessibilityLabel={t("moveToTomorrow")}
+                style={[styles.actionPress, { backgroundColor: "#6D28D9" }]}
+              >
+                <Icon name="sunrise" size={22} color="#FFFFFF" />
+              </Pressable>
             )}
-          </View>
-          {task.priority && !done && <Icon name="flag" size={14} color={p.danger} />}
-        </Pressable>
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.doneAction, { backgroundColor: p.pink }, slideDone]}
-        >
-          <Icon name={done ? "rotate-ccw" : "check"} size={22} color="#121016" />
-        </Animated.View>
-        <Animated.View
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-          style={[styles.action, { width: leftWidth, flexDirection: "row" }, slide]}
-        >
-          {canPostpone && (
             <Pressable
-              onPress={postpone}
+              onPress={remove}
               focusable={false}
               accessibilityRole="button"
-              accessibilityLabel={t("moveToTomorrow")}
-              style={[styles.actionPress, { backgroundColor: "#6D28D9" }]}
+              accessibilityLabel={t("deleteTask")}
+              style={[styles.actionPress, { backgroundColor: p.danger }]}
             >
-              <Icon name="sunrise" size={22} color="#FFFFFF" />
+              <Icon name="trash-2" size={22} color={p.onAccent} />
             </Pressable>
-          )}
-          <Pressable
-            onPress={remove}
-            focusable={false}
-            accessibilityRole="button"
-            accessibilityLabel={t("deleteTask")}
-            style={[styles.actionPress, { backgroundColor: p.danger }]}
-          >
-            <Icon name="trash-2" size={22} color={p.onAccent} />
-          </Pressable>
-        </Animated.View>
-      </View>
-    </GestureDetector>
+          </Animated.View>
+        </View>
+      </GestureDetector>
+      <MenuSheet
+        visible={menu}
+        title={task.title}
+        onClose={() => setMenu(false)}
+        actions={[
+          ...(!done
+            ? [
+                {
+                  label: t("focusMinutes", { n: 25 }),
+                  icon: "clock" as const,
+                  onPress: () =>
+                    router.push({ pathname: "/focus", params: { id: task.id, minutes: "25" } }),
+                },
+                {
+                  label: t("focusMinutes", { n: 50 }),
+                  icon: "clock" as const,
+                  onPress: () =>
+                    router.push({ pathname: "/focus", params: { id: task.id, minutes: "50" } }),
+                },
+              ]
+            : []),
+          ...(canPostpone ? [{ label: t("moveToTomorrow"), onPress: postpone }] : []),
+          { label: t("taskDetails"), onPress: () => router.push(`/task/${task.id}`) },
+          ...(select ? [{ label: t("selecting"), onPress: startSelect }] : []),
+          { label: t("deleteTask"), onPress: remove, destructive: true },
+        ]}
+      />
+    </>
   );
 }
 
