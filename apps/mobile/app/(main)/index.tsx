@@ -331,6 +331,11 @@ export default function ChecklistScreen() {
                 )}
               </View>
               <GlassButton
+                icon="sunrise"
+                label={t("planMyDay")}
+                onPress={() => router.push("/plan")}
+              />
+              <GlassButton
                 label={t("account")}
                 text={avatar}
                 onPress={() => router.push("/settings")}
