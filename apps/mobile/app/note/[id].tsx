@@ -35,6 +35,7 @@ import {
 } from "../../src/attachment-files";
 import { AttachmentTooLargeError } from "../../src/store/attachments";
 import { transcriptToMessage } from "../../src/dictation";
+import { useTasks } from "../../src/tasks/use-tasks";
 import { useDocEmpty } from "../../src/doc-empty";
 import { plainText } from "../../src/note-text";
 import { readAloud } from "../../src/voice/expo-voice";
@@ -171,6 +172,8 @@ function NoteEditorScreen() {
     [bridge, store, id, sendBodies],
   );
   const empty = useDocEmpty(host.doc);
+  const { tasks: allTasks } = useTasks();
+  const fromHere = allTasks.filter((x) => x.noteId === id && x.doneDay === null).length;
 
   // Title: saved shortly after typing stops, and when leaving.
   const pendingTitle = useRef<string | null>(null);
@@ -906,6 +909,18 @@ function NoteEditorScreen() {
         </View>
       )}
       <View style={[styles.rule, { backgroundColor: p.hairline }]} />
+      {fromHere > 0 && (
+        <Pressable
+          onPress={() => router.navigate("/")}
+          accessibilityRole="link"
+          style={[styles.noteTasks, { backgroundColor: p.accentSoft }]}
+        >
+          <Icon name="check-circle" size={16} color={p.accent} />
+          <Text style={{ fontSize: 13.5, fontWeight: "600" }}>
+            {t("noteTasksBanner", { n: fromHere })}
+          </Text>
+        </Pressable>
+      )}
       {empty && (
         <View style={[styles.emptyHint, { borderColor: p.pink }]} accessibilityLiveRegion="polite">
           <Text style={{ fontWeight: "700" }}>{t("emptyNoteHint")}</Text>
@@ -994,6 +1009,16 @@ function NoteEditorScreen() {
 }
 
 const styles = StyleSheet.create({
+  noteTasks: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 16,
+    marginTop: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+  },
   emptyHint: {
     marginHorizontal: 16,
     marginTop: 10,

@@ -12,6 +12,7 @@ import { CursorBoard } from "../../mobile/src/cursors";
 import type { PresentUser } from "../../mobile/src/sync/live";
 import { saveStateKey } from "../../mobile/src/sync/banner";
 import { transcriptToMessage } from "../../mobile/src/dictation";
+import { useTasks } from "../../mobile/src/tasks/use-tasks";
 import { useDocEmpty } from "../../mobile/src/doc-empty";
 import { plainText } from "../../mobile/src/note-text";
 import { restoreStored } from "../../mobile/src/versions";
@@ -118,6 +119,8 @@ export function NotePage({ id }: { id: string }) {
     [bridge, store, id, sendBodies],
   );
   const empty = useDocEmpty(host.doc);
+  const { tasks: allTasks } = useTasks();
+  const fromHere = allTasks.filter((x) => x.noteId === id && x.doneDay === null).length;
   useEffect(() => {
     bridge.attach(frame.current);
     void host.start();
@@ -509,6 +512,11 @@ export function NotePage({ id }: { id: string }) {
             </div>
           )}
         </div>
+      )}
+      {fromHere > 0 && (
+        <a className="note-tasks" href="#/">
+          <Icon name="task" size={16} /> {t("noteTasksBanner", { n: fromHere })}
+        </a>
       )}
       {empty && (
         <div className="empty-hint" aria-live="polite">

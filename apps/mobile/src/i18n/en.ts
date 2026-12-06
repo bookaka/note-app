@@ -293,6 +293,7 @@ export const en: Record<MessageKey, string> = {
   emptyNoteHint: "Start typing, or press /",
   emptyNoteBlocks: "Checklist, headings, image, date…",
   emptyNoteLink: "Link another note with [[",
+  noteTasksBanner: "In your Checklist from this note · {n}",
   restTitle: "All done. Time to rest.",
   restText: "{n} finished today. Tomorrow can wait.",
   focusLengths: "Lengths of a session",
