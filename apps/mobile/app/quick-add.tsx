@@ -141,9 +141,13 @@ export default function QuickAddSheet() {
           accessibilityRole="button"
           style={[styles.chip, { backgroundColor: when !== "" ? p.accentSoft : p.fill }]}
         >
-          <Icon name="calendar" size={14} color={when !== "" ? p.accent : p.textMuted} />
+          <Icon name="calendar" size={14} color={when !== "" ? p.pinkText : p.textMuted} />
           <Text
-            style={{ fontSize: 13, fontWeight: "600", color: when !== "" ? p.accent : p.textMuted }}
+            style={{
+              fontSize: 13,
+              fontWeight: "600",
+              color: when !== "" ? p.pinkText : p.textMuted,
+            }}
           >
             {when !== "" ? when : t("pickDay")}
           </Text>
@@ -188,21 +192,40 @@ export default function QuickAddSheet() {
         <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ padding: 10 }}>
           <Text style={{ fontSize: 15, color: p.textMuted }}>{t("cancel")}</Text>
         </Pressable>
-        <Pressable
-          onPress={submit}
-          disabled={!canAdd}
-          accessibilityRole="button"
-          accessibilityLabel={t("addTaskAction")}
-          style={[styles.send, { backgroundColor: p.accent, opacity: canAdd ? 1 : 0.35 }]}
-        >
-          <Icon name="arrow-up" size={20} color={p.onAccent} />
-        </Pressable>
+        {/* disabled: a quiet outline; ready: pink with an ink edge and a hard ink shadow */}
+        <View style={styles.sendWrap}>
+          {canAdd && <View style={styles.sendShadow} pointerEvents="none" />}
+          <Pressable
+            onPress={submit}
+            disabled={!canAdd}
+            accessibilityRole="button"
+            accessibilityLabel={t("addTaskAction")}
+            style={[
+              styles.send,
+              canAdd
+                ? { backgroundColor: p.pink, borderWidth: 2, borderColor: "#121016" }
+                : { backgroundColor: "transparent", borderWidth: 1.5, borderColor: p.border },
+            ]}
+          >
+            <Icon name="arrow-up" size={20} color={canAdd ? "#121016" : p.textFaint} />
+          </Pressable>
+        </View>
       </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
+  sendWrap: { width: 44, height: 44 },
+  sendShadow: {
+    position: "absolute",
+    left: 3,
+    top: 3,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#121016",
+  },
   inputRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   circle: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.6 },
   input: { flex: 1, fontSize: 18, fontWeight: "500", paddingVertical: 6 },
