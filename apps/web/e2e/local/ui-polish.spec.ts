@@ -298,3 +298,22 @@ test.describe("Plan my day", () => {
     await expect(page.locator(".row .name", { hasText: "Call mom" })).toHaveCount(0);
   });
 });
+
+test.describe("Review", () => {
+  test("shows the day and the week, moves what is open, and logs one line", async ({ page }) => {
+    await open(page);
+    await quickAdd(page, "Pay rent");
+    await quickAdd(page, "Water plants");
+    await tick(page, "Pay rent").click();
+    await page.getByRole("link", { name: "Review", exact: true }).click();
+    await expect(page.getByText("1 of 2 done")).toBeVisible();
+    await expect(page.getByText("1 tasks done")).toBeVisible();
+    await page.getByRole("button", { name: "Tomorrow", exact: false }).first().click();
+    await expect(page.getByText("Nothing left open. Nicely done.")).toBeVisible();
+    await page.getByLabel("One line about today (optional)").fill("slow but steady");
+    await page.getByRole("button", { name: "Add to Daily log" }).click();
+    await expect(page.getByText("Added to your Daily log")).toBeVisible();
+    await open(page, "notes");
+    await expect(page.getByText("Daily log").first()).toBeVisible();
+  });
+});

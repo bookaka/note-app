@@ -330,6 +330,13 @@ export default function ChecklistScreen() {
                   </Text>
                 )}
               </View>
+              {prog.total > 0 && (
+                <GlassButton
+                  icon="bar-chart-2"
+                  label={t("reviewTitle")}
+                  onPress={() => router.push("/review")}
+                />
+              )}
               <GlassButton
                 icon="sunrise"
                 label={t("planMyDay")}

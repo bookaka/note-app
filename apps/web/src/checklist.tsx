@@ -439,6 +439,11 @@ export function ChecklistPage() {
         <a className="btn ghost" href="#/plan">
           {t("planMyDay")}
         </a>
+        {prog.total > 0 && (
+          <a className="btn ghost" href="#/review">
+            {t("reviewLink")}
+          </a>
+        )}
         <button
           className="btn"
           onClick={() => {
