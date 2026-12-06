@@ -23,6 +23,7 @@ export function SettingsPage() {
   const theme = useStoreQuery((s) => s.getSetting("theme")) ?? "system";
   const language = useStoreQuery((s) => s.getSetting("language")) ?? "system";
   const remind = defaultRemind(useStoreQuery((s) => s.getSetting("defaultRemind")));
+  const planOn = useStoreQuery((s) => s.getSetting("planAuto")) !== "off";
   const trashCount = useStoreQuery((s) => s.listTrash().length);
   const [items, setItems] = useState<Connection[] | null>(null);
   const client = useMemo(() => new ConnectionsClient(api), [api]);
@@ -99,6 +100,19 @@ export function SettingsPage() {
           </option>
         ))}
       </select>
+
+      <div className="label">{t("planAuto")}</div>
+      <div className="seg">
+        {(["on", "off"] as const).map((v) => (
+          <button
+            key={v}
+            className={(planOn ? "on" : "off") === v ? "on" : ""}
+            onClick={() => store.setSetting("planAuto", v)}
+          >
+            {t(v)}
+          </button>
+        ))}
+      </div>
 
       <div className="label">{t("webNotifications")}</div>
       <div className="card row">

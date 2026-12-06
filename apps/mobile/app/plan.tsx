@@ -43,6 +43,7 @@ export default function PlanScreen() {
   };
   const start = () => {
     const before = startDay(store, order, today);
+    store.setSetting("lastPlanned", today);
     toast({
       message: t("planStarted", { n: order.length }),
       actionLabel: t("undo"),

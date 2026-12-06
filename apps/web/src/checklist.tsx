@@ -1,6 +1,7 @@
 /** Checklist: today's tasks with a progress ring, the next task, quick add and the three views. */
 import { useEffect, useMemo, useState } from "react";
-import { useStore, useT } from "../../mobile/src/store/provider";
+import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
+import { planChoices, shouldAutoPlan } from "../../mobile/src/tasks/plan";
 import { addDays, isDoneOn, rangeLabel } from "../../mobile/src/tasks/dates";
 import { longDate, relativeDay } from "../../mobile/src/tasks/format";
 import {
@@ -253,6 +254,26 @@ export function ChecklistPage() {
   );
   const counts = countTasks(tasks, today);
   const prog = progress(tasks, today);
+  // The first time the Checklist is seen on a day, the plan opens by itself (once; Settings turns it off).
+  const autoPlan = useStoreQuery((s) => s.getSetting("planAuto"));
+  const lastPlanned = useStoreQuery((s) => s.getSetting("lastPlanned"));
+  const choices = planChoices(tasks, today);
+  useEffect(() => {
+    const now = new Date();
+    if (
+      shouldAutoPlan({
+        setting: autoPlan,
+        lastPlanned,
+        today,
+        nowMin: now.getHours() * 60 + now.getMinutes(),
+        choices,
+      })
+    ) {
+      store.setSetting("lastPlanned", today);
+      go("#/plan");
+    }
+    // when the Checklist is first seen on a day; not when tasks are added later
+  }, [today, autoPlan, lastPlanned]);
   const next = nextToday(tasks, today, nowMin);
   const unfinished = useMemo(
     () =>

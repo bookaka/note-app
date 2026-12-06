@@ -34,6 +34,7 @@ export default function SettingsSheet() {
   const language = (useStoreQuery((s) => s.getSetting("language")) ?? "system") as LanguageSetting;
   const theme: ThemeSetting = useThemeSetting();
   const remind = defaultRemind(useStoreQuery((s) => s.getSetting("defaultRemind")));
+  const planOn = useStoreQuery((s) => s.getSetting("planAuto")) !== "off";
 
   const go = (href: Href) => {
     router.back();
@@ -123,6 +124,13 @@ export default function SettingsSheet() {
           t("defaultRemind"),
           nextRemind,
           remind === null ? t("remindNone") : remindText(t, remind),
+        )}
+        <Divider inset={14} />
+        {link(
+          "sunrise",
+          t("planAuto"),
+          () => store.setSetting("planAuto", planOn ? "off" : "on"),
+          planOn ? t("on") : t("off"),
         )}
         <Divider inset={14} />
         {link(

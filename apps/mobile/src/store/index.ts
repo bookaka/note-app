@@ -52,6 +52,8 @@ export type SettingKey =
   | "theme"
   | "defaultRemind"
   | "morningSummary"
+  | "planAuto"
+  | "lastPlanned"
   | "lastNotifAction"
   | "gettingStarted"
   | "diagnostics";

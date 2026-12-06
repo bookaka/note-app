@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { editor, newNote, open, quickAdd, tick } from "./helpers";
+import { editor, newNote, open, quickAdd, settle, tick } from "./helpers";
 
 test.use({ viewport: { width: 1280, height: 700 } });
 
@@ -326,5 +326,27 @@ test.describe("A new empty note", () => {
     await editor(page).locator(".ProseMirror").click();
     await page.keyboard.type("hello");
     await expect(hint).toHaveCount(0);
+  });
+});
+
+test.describe("Plan my day opens by itself", () => {
+  test("once on the first look of a day, when there is something to choose from", async ({
+    page,
+  }) => {
+    // the clock is the middle of a day, so the test does not depend on when it runs
+    await page.clock.setFixedTime(new Date(2026, 11, 8, 10, 0));
+    await open(page);
+    await page.getByRole("button", { name: "New task", exact: true }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByPlaceholder("What needs doing?").fill("An idea");
+    await sheet.locator('input[type="date"]').fill("");
+    await sheet.getByRole("button", { name: "Save" }).click();
+    await settle(page);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Plan my day" })).toBeVisible();
+    await settle(page);
+    await page.goto("about:blank");
+    await open(page);
+    await expect(page.getByRole("heading", { name: "Checklist" })).toBeVisible();
   });
 });

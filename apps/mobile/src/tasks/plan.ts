@@ -67,3 +67,23 @@ export function moveItem<T>(list: T[], index: number, by: -1 | 1): T[] {
   [next[index], next[to]] = [next[to]!, next[index]!];
   return next;
 }
+
+/** The day starts at 4:00: before that, a new day has not begun for planning. */
+export const DAY_STARTS_MIN = 4 * 60;
+
+/**
+ * Whether the plan should open by itself: the first time the Checklist is seen on a day (after
+ * 4:00), when the setting is not off, and there is something to choose from that is not already
+ * today. The caller then records the day, so it opens once.
+ */
+export function shouldAutoPlan(input: {
+  setting: string | null;
+  lastPlanned: string | null;
+  today: string;
+  nowMin: number;
+  choices: PlanChoices;
+}): boolean {
+  if (input.setting === "off" || input.lastPlanned === input.today) return false;
+  if (input.nowMin < DAY_STARTS_MIN) return false;
+  return input.choices.earlier.length + input.choices.someday.length > 0;
+}

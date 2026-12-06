@@ -33,6 +33,7 @@ export function PlanPage() {
   };
   const start = () => {
     const before = startDay(store, order, today);
+    store.setSetting("lastPlanned", today);
     showToast(t("planStarted", { n: order.length }), {
       label: t("undo"),
       run: () => {

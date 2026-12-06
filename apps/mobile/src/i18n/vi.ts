@@ -295,6 +295,7 @@ export const vi = {
   emptyNoteBlocks: "Danh sách việc, tiêu đề, ảnh, ngày…",
   emptyNoteLink: "Liên kết ghi chú khác bằng [[",
   noteTasksBanner: "Trong Checklist từ ghi chú này · {n}",
+  planAuto: "Mở Lên kế hoạch mỗi sáng",
   restTitle: "Xong hết rồi. Nghỉ thôi.",
   restText: "Đã xong {n} việc hôm nay. Ngày mai cứ để mai.",
   focusLengths: "Thời lượng mỗi phiên",

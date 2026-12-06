@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "./model";
-import { moveItem, planChoices, startDay, startingOrder } from "./plan";
+import { moveItem, planChoices, shouldAutoPlan, startDay, startingOrder } from "./plan";
 
 const T = (id: string, over: Partial<Task> = {}): Task => ({
   id,
@@ -74,5 +74,27 @@ describe("starting the day", () => {
   it("moves an item up or down, and stays put at the ends", () => {
     expect(moveItem([1, 2, 3], 1, -1)).toEqual([2, 1, 3]);
     expect(moveItem([1, 2, 3], 2, 1)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("opening the plan by itself", () => {
+  const some = { earlier: [T("a")], today: [], someday: [] };
+  const base = {
+    setting: null,
+    lastPlanned: "2026-12-05",
+    today: "2026-12-06",
+    nowMin: 8 * 60,
+    choices: some,
+  };
+  it("opens on the first look of the day when there is something to choose from", () => {
+    expect(shouldAutoPlan(base)).toBe(true);
+  });
+  it("does not open twice, when turned off, before 4:00, or with nothing to choose", () => {
+    expect(shouldAutoPlan({ ...base, lastPlanned: "2026-12-06" })).toBe(false);
+    expect(shouldAutoPlan({ ...base, setting: "off" })).toBe(false);
+    expect(shouldAutoPlan({ ...base, nowMin: 3 * 60 })).toBe(false);
+    expect(
+      shouldAutoPlan({ ...base, choices: { earlier: [], today: [T("t")], someday: [] } }),
+    ).toBe(false);
   });
 });

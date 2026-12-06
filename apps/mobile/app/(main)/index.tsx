@@ -25,7 +25,8 @@ import {
 import { completeTask } from "../../src/tasks/link";
 import type { Task } from "../../src/tasks/model";
 import { useTasks } from "../../src/tasks/use-tasks";
-import { useStore, useT } from "../../src/store/provider";
+import { useStore, useStoreQuery, useT } from "../../src/store/provider";
+import { planChoices, shouldAutoPlan } from "../../src/tasks/plan";
 import {
   Card,
   Chip,
@@ -107,6 +108,26 @@ export default function ChecklistScreen() {
   );
   const counts = useMemo(() => countTasks(tasks, today), [tasks, today]);
   const prog = progress(tasks, today);
+  // The first time the Checklist is seen on a day, the plan opens by itself (once; Settings turns it off).
+  const autoPlan = useStoreQuery((s) => s.getSetting("planAuto"));
+  const lastPlanned = useStoreQuery((s) => s.getSetting("lastPlanned"));
+  const choices = planChoices(allTasks, today);
+  useEffect(() => {
+    const now = new Date();
+    if (
+      shouldAutoPlan({
+        setting: autoPlan,
+        lastPlanned,
+        today,
+        nowMin: now.getHours() * 60 + now.getMinutes(),
+        choices,
+      })
+    ) {
+      store.setSetting("lastPlanned", today);
+      router.push("/plan");
+    }
+    // when the Checklist is first seen on a day; not when tasks are added later
+  }, [today, autoPlan, lastPlanned]);
   const next = nextToday(tasks, today, nowMin);
   const fraction = prog.total === 0 ? 0 : prog.done / prog.total;
   // The ring fills smoothly when a task is done.
