@@ -645,6 +645,20 @@ select.field {
   width: 68px;
   height: 68px;
 }
+.earlier {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 16px;
+  margin: 14px 0 8px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+}
+.earlier b {
+  display: block;
+  font-size: 15px;
+}
 .rest-card {
   display: flex;
   flex-direction: column;

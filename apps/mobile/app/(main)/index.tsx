@@ -203,6 +203,21 @@ export default function ChecklistScreen() {
       },
     });
   };
+  /** Lets tasks go (they are deleted; Undo brings them and their steps back). */
+  const letGo = (list: Task[]) => {
+    const gone = list.map((x) => ({ task: x, steps: store.subtasksOf(x.id) }));
+    for (const g of gone) store.deleteTask(g.task.id);
+    toast({
+      message: t("letGone", { n: gone.length }),
+      actionLabel: t("undo"),
+      onAction: () => {
+        for (const g of gone) {
+          store.restoreTask(g.task);
+          for (const s of g.steps) store.restoreTask(s);
+        }
+      },
+    });
+  };
   // With one task picked (and no time on it), the arrows move it up or down among its neighbours.
   const lone = picked.size === 1 ? allTasks.find((x) => picked.has(x.id)) : undefined;
   const neighbours =
@@ -478,22 +493,28 @@ ${t("dayClearText")}`
 
         {groups.map((g) => (
           <View key={g.key} style={{ gap: 8, marginTop: 6 }}>
-            <View style={styles.groupHeader}>
-              <SectionLabel tone={g.key === "overdue" ? "danger" : undefined}>
-                {groupLabel(g)}
-              </SectionLabel>
-              {g.key === "overdue" && (
-                <Pressable
-                  onPress={() => moveAll(g.tasks, today, "movedToToday")}
-                  accessibilityRole="button"
-                  hitSlop={8}
-                >
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: p.accent }}>
-                    {t("moveToToday")}
+            {g.key === "overdue" ? (
+              <View style={[styles.earlier, { backgroundColor: p.accentSoft }]}>
+                <View style={{ gap: 2 }}>
+                  <Text style={{ fontSize: 15, fontWeight: "700" }}>
+                    {t("earlierTitle", { n: g.tasks.length })}
                   </Text>
-                </Pressable>
-              )}
-            </View>
+                  <Text style={{ fontSize: 13, color: p.textSoft }}>{t("earlierText")}</Text>
+                </View>
+                <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                  <Chip
+                    label={t("moveToToday")}
+                    selected
+                    onPress={() => moveAll(g.tasks, today, "movedToToday")}
+                  />
+                  <Chip label={t("letGo")} onPress={() => letGo(g.tasks)} />
+                </View>
+              </View>
+            ) : (
+              <View style={styles.groupHeader}>
+                <SectionLabel>{groupLabel(g)}</SectionLabel>
+              </View>
+            )}
             <Card>
               {g.tasks.map((task, i) => (
                 <Appear key={task.id} index={i}>
@@ -533,6 +554,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  earlier: { borderRadius: 18, padding: 14, gap: 10 },
   restWrap: { marginBottom: 14, marginRight: 4 },
   restCard: { borderWidth: 2, borderRadius: 18, padding: 16, gap: 4 },
   restShadow: { position: "absolute", left: 4, top: 4, right: -4, bottom: -4, borderRadius: 18 },

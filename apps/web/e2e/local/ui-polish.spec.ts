@@ -215,3 +215,26 @@ test.describe("The Checklist at rest", () => {
     await expect(page.locator(".nav-search")).toBeVisible();
   });
 });
+
+test.describe("Tasks from earlier", () => {
+  test("are one calm card with a few ways out, and letting go can be undone", async ({ page }) => {
+    await open(page);
+    const d = new Date();
+    d.setDate(d.getDate() - 2);
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    await page.getByRole("button", { name: "New task", exact: true }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByPlaceholder("What needs doing?").fill("Fix the bike");
+    await sheet.locator('input[type="date"]').fill(day);
+    await sheet.getByRole("button", { name: "Save" }).click();
+    const card = page.locator(".earlier");
+    await expect(card).toContainText("From earlier · 1");
+    await card.getByRole("button", { name: "Let go" }).click();
+    await expect(page.locator(".earlier")).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.locator(".earlier")).toBeVisible();
+    await card.getByRole("button", { name: "Move to today" }).click();
+    await expect(page.locator(".earlier")).toHaveCount(0);
+    await expect(tick(page, "Fix the bike")).toBeVisible();
+  });
+});

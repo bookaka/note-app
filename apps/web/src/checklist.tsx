@@ -283,6 +283,20 @@ export function ChecklistPage() {
       },
     });
   };
+  /** Lets tasks go (they are deleted; Undo brings them and their steps back). */
+  const letGo = (list: Task[]) => {
+    const gone = list.map((x) => ({ task: x, steps: store.subtasksOf(x.id) }));
+    for (const g of gone) store.deleteTask(g.task.id);
+    showToast(t("letGone", { n: gone.length }), {
+      label: t("undo"),
+      run: () => {
+        for (const g of gone) {
+          store.restoreTask(g.task);
+          for (const st of g.steps) store.restoreTask(st);
+        }
+      },
+    });
+  };
   const tomorrowAll = () => {
     moveAll(pickedTasks(), addDays(today, 1), "movedToTomorrow");
     clearSelection();
@@ -570,24 +584,29 @@ export function ChecklistPage() {
       )}
       {groups.map((g) => (
         <section key={g.key}>
-          <div
-            className="label"
-            style={g.key === "overdue" ? { color: "var(--danger)" } : undefined}
-          >
-            {g.key.startsWith("day:")
-              ? relativeDay(lang, g.key.slice(4), today)
-              : (labels[g.key] ?? g.key)}
-            {g.key === "overdue" && (
-              <button className="link" onClick={() => setTriage(g.tasks)}>
-                {t("webTriageButton")}
-              </button>
-            )}
-            {g.key === "overdue" && (
-              <button className="link" onClick={() => moveAll(g.tasks, today, "movedToToday")}>
+          {g.key === "overdue" ? (
+            <div className="earlier" role="group" aria-label={labels.overdue}>
+              <div className="grow">
+                <b>{t("earlierTitle", { n: g.tasks.length })}</b>
+                <span className="sub">{t("earlierText")}</span>
+              </div>
+              <button className="btn small" onClick={() => moveAll(g.tasks, today, "movedToToday")}>
                 {t("moveToToday")}
               </button>
-            )}
-          </div>
+              <button className="btn ghost small" onClick={() => setTriage(g.tasks)}>
+                {t("webTriageButton")}
+              </button>
+              <button className="btn ghost small" onClick={() => letGo(g.tasks)}>
+                {t("letGo")}
+              </button>
+            </div>
+          ) : (
+            <div className="label">
+              {g.key.startsWith("day:")
+                ? relativeDay(lang, g.key.slice(4), today)
+                : (labels[g.key] ?? g.key)}
+            </div>
+          )}
           <div className="card">
             {g.tasks.map((task) => (
               <TaskLine
