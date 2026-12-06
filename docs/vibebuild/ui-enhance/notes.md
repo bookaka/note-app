@@ -34,7 +34,9 @@ The canvas was drawn from screenshots of 28 Nov, so names below are the real one
 
 Ink + Pink theme, signature button, empty and finished Checklist, calm "from earlier" card, parser
 tint (web), coloured swipes (phone), Plan my day, Review, time blocks (web), Focus from a task
-(F on web, a Focus screen on the phone), empty-note hint, widget restyle.
+(F on web, a Focus screen on the phone, a long-press menu), empty-note hint, widget restyle plus
+the ring and quick-add widgets, Plan my day that opens by itself (setting), a 9 pm review nudge, the
+note's Checklist banner, the quick-add send button.
 
 ## Waiting for the user
 
