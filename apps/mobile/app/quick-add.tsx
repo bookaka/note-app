@@ -81,7 +81,7 @@ export default function QuickAddSheet() {
     pieces.push({
       key: `s${s.start}`,
       text: parsed.text.slice(s.start, s.end),
-      tint: s.kind === "priority" ? p.warn : p.accent,
+      tint: s.kind === "priority" ? p.danger : s.kind === "list" ? p.violetText : p.pinkText,
     });
     at = s.end;
   }

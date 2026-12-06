@@ -175,7 +175,7 @@ export function TaskRow({
                     style={{
                       fontSize: 12,
                       fontWeight: "600",
-                      color: overdue ? p.danger : p.accent,
+                      color: overdue ? p.danger : p.violetText,
                     }}
                   >
                     {when}
@@ -211,13 +211,13 @@ export function TaskRow({
               </View>
             )}
           </View>
-          {task.priority && !done && <Icon name="flag" size={14} color={p.warn} />}
+          {task.priority && !done && <Icon name="flag" size={14} color={p.danger} />}
         </Pressable>
         <Animated.View
           pointerEvents="none"
-          style={[styles.doneAction, { backgroundColor: p.success }, slideDone]}
+          style={[styles.doneAction, { backgroundColor: p.pink }, slideDone]}
         >
-          <Icon name={done ? "rotate-ccw" : "check"} size={22} color={p.onAccent} />
+          <Icon name={done ? "rotate-ccw" : "check"} size={22} color="#121016" />
         </Animated.View>
         <Animated.View
           importantForAccessibility="no-hide-descendants"
@@ -230,9 +230,9 @@ export function TaskRow({
               focusable={false}
               accessibilityRole="button"
               accessibilityLabel={t("moveToTomorrow")}
-              style={[styles.actionPress, { backgroundColor: p.accent }]}
+              style={[styles.actionPress, { backgroundColor: "#6D28D9" }]}
             >
-              <Icon name="sunrise" size={22} color={p.onAccent} />
+              <Icon name="sunrise" size={22} color="#FFFFFF" />
             </Pressable>
           )}
           <Pressable
