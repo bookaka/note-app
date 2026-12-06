@@ -128,7 +128,7 @@ export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<vo
           height: 44,
           borderRadius: 22,
           justifyContent: "center",
-          backgroundColor: "#5b67e0",
+          backgroundColor: "#121016",
         }}
       >
         <RNText style={{ color: "#fff", fontWeight: "700" }}>

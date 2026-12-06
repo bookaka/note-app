@@ -135,16 +135,16 @@ export function Check({
         width: size,
         height: size,
         borderRadius: size / 2,
-        borderWidth: done ? 0 : 1.6,
-        borderColor: ring,
-        backgroundColor: done ? p.accent : "transparent",
+        borderWidth: done ? 2 : 1.6,
+        borderColor: done ? "#121016" : ring,
+        backgroundColor: done ? p.pink : "transparent",
         alignItems: "center",
         justifyContent: "center",
         marginTop: 1,
       }}
     >
       <Animated.View style={[{ alignItems: "center", justifyContent: "center" }, pop]}>
-        {done && <Icon name="check" size={size * 0.62} color={p.onAccent} />}
+        {done && <Icon name="check" size={size * 0.62} color="#121016" />}
       </Animated.View>
     </Pressable>
   );

@@ -23,8 +23,16 @@ export interface Palette {
   textSoft: string;
   textMuted: string;
   textFaint: string;
+  /** The ink: primary buttons, selected things, strong lines. */
   accent: string;
+  /** The pink wash behind a selected tab or a highlighted row. */
   accentSoft: string;
+  /** calmnote's pink: the hard shadow, ticks, a pinned mark. */
+  pink: string;
+  /** Pink that can carry text. */
+  pinkText: string;
+  /** The violet for links, dates and tags. */
+  violetText: string;
   /** Text on top of the accent color. */
   onAccent: string;
   danger: string;
@@ -45,54 +53,60 @@ export interface Palette {
 
 export const lightPalette: Palette = {
   dark: false,
-  bg: "#F4F4F7",
-  glow: "#D9DBF6",
+  bg: "#FAF8FB",
+  glow: "#FFE6EF",
   surface: "#FFFFFF",
-  fill: "rgba(20,20,40,0.06)",
-  text: "#15161A",
-  textSoft: "#3F4350",
-  textMuted: "#6B6F7B",
-  textFaint: "#8B8F9A",
-  accent: "#4A55B8",
-  accentSoft: "rgba(74,85,184,0.10)",
+  fill: "#EFEBF2",
+  text: "#121016",
+  textSoft: "#3A3644",
+  textMuted: "#6B6577",
+  textFaint: "#645E72",
+  accent: "#121016",
+  accentSoft: "#FFE1EC",
+  pink: "#FF5C93",
+  pinkText: "#C2185B",
+  violetText: "#6D28D9",
   onAccent: "#FFFFFF",
-  danger: "#B4463B",
-  dangerSoft: "rgba(180,70,59,0.08)",
+  danger: "#C42B38",
+  dangerSoft: "rgba(196,43,56,0.08)",
   warn: "#B7791F",
   success: "#2F7D5B",
-  hairline: "rgba(20,20,40,0.08)",
-  border: "rgba(20,20,40,0.18)",
-  scrim: "rgba(20,20,40,0.28)",
-  glassTint: "rgba(255,255,255,0.55)",
+  hairline: "#EBE6EF",
+  border: "rgba(18,16,22,0.22)",
+  scrim: "rgba(18,16,22,0.3)",
+  glassTint: "rgba(255,255,255,0.6)",
   rimHi: "rgba(255,255,255,1)",
-  rimLo: "rgba(200,203,230,0.6)",
-  shadow: "rgba(20,20,40,0.16)",
+  rimLo: "rgba(230,215,225,0.6)",
+  shadow: "rgba(40,20,60,0.16)",
 };
 
 export const darkPalette: Palette = {
   dark: true,
-  bg: "#0E0F13",
-  glow: "#2A2D55",
-  surface: "#22242C",
-  fill: "rgba(255,255,255,0.08)",
-  text: "#F2F3F7",
-  textSoft: "#D8DBE6",
-  textMuted: "#B8BCCB",
-  textFaint: "#9096A6",
-  accent: "#97A1F5",
-  accentSoft: "rgba(151,161,245,0.18)",
-  onAccent: "#101226",
-  danger: "#F08A7E",
-  dangerSoft: "rgba(240,138,126,0.14)",
+  bg: "#121016",
+  glow: "#3A1A2A",
+  surface: "#1F1C26",
+  fill: "#2A2633",
+  text: "#F4F1F7",
+  textSoft: "#D9D4E2",
+  textMuted: "#A9A1B5",
+  textFaint: "#9C94A9",
+  accent: "#FFFFFF",
+  accentSoft: "#3A1A2A",
+  pink: "#FF5C93",
+  pinkText: "#FF8DB5",
+  violetText: "#C4B5FD",
+  onAccent: "#121016",
+  danger: "#FF7A85",
+  dangerSoft: "rgba(255,122,133,0.14)",
   warn: "#E0B15C",
   success: "#6CC9A0",
-  hairline: "rgba(255,255,255,0.12)",
-  border: "rgba(255,255,255,0.2)",
-  scrim: "rgba(0,0,0,0.5)",
-  glassTint: "rgba(40,42,52,0.55)",
+  hairline: "#2E2A37",
+  border: "rgba(255,255,255,0.22)",
+  scrim: "rgba(0,0,0,0.55)",
+  glassTint: "rgba(31,28,38,0.6)",
   rimHi: "rgba(255,255,255,0.26)",
   rimLo: "rgba(255,255,255,0.05)",
-  shadow: "rgba(0,0,0,0.5)",
+  shadow: "rgba(0,0,0,0.55)",
 };
 
 /** The palette for a setting and the phone's own scheme. */

@@ -52,7 +52,7 @@ export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
         >
           <TextWidget
             text="○"
-            style={{ fontSize: 18, color: "#4a55b8", paddingRight: 8 }}
+            style={{ fontSize: 18, color: "#6d28d9", paddingRight: 8 }}
             clickAction={CHECK_TASK_ACTION}
             clickActionData={{ taskId: task.id }}
           />
@@ -66,7 +66,7 @@ export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
               <TextWidget
                 text={task.time}
                 maxLines={1}
-                style={{ fontSize: 12, color: task.late ? "#d8574a" : "#4a55b8" }}
+                style={{ fontSize: 12, color: task.late ? "#d8574a" : "#6d28d9" }}
               />
             )}
           </FlexWidget>

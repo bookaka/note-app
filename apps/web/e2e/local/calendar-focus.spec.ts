@@ -12,12 +12,14 @@ test.describe("Calendar", () => {
     const selected = await days.evaluateAll((els) =>
       els.findIndex((e) => e.classList.contains("on")),
     );
-    await page
-      .locator(".row[draggable=true]", { hasText: "Dentist" })
-      .dragTo(days.nth(selected + 1));
+    // another day of the week: the next, or the one before when today is the last (a Sunday)
+    const other = selected + 1 < (await days.count()) ? selected + 1 : selected - 1;
+    await page.locator(".row[draggable=true]", { hasText: "Dentist" }).dragTo(days.nth(other));
     await expect(page.getByText(/Dentist → /)).toBeVisible();
-    await expect(page.getByRole("button", { name: /Dentist/ })).toHaveCount(0);
-    await days.nth(selected + 1).click();
+    // (a task moved to an earlier day is overdue, and still shows on today)
+    if (other > selected)
+      await expect(page.getByRole("button", { name: /Dentist/ })).toHaveCount(0);
+    await days.nth(other).click();
     await expect(page.getByRole("button", { name: /Dentist/ }).first()).toBeVisible();
   });
 

@@ -99,13 +99,14 @@ export function FloatingBars() {
           entering={ZoomIn.springify().damping(14)}
           style={[styles.fabWrap, { bottom: bottom + 78 }]}
         >
+          <View style={[styles.fabShadow, { backgroundColor: p.pink }]} pointerEvents="none" />
           <Pressable
             onPress={newNote}
             onLongPress={() => router.push("/templates")}
             accessibilityRole="button"
             accessibilityLabel={t("newNote")}
             accessibilityHint={t("newNoteHint")}
-            style={pressable([styles.fab, { backgroundColor: p.accent, shadowColor: p.shadow }])}
+            style={pressable([styles.fab, { backgroundColor: p.accent, borderColor: INK }])}
           >
             <Icon name="plus" size={24} color={p.onAccent} />
           </Pressable>
@@ -157,6 +158,9 @@ export function FloatingBars() {
   );
 }
 
+/** The ink of the icon, the same in light and dark. */
+const INK = "#121016";
+
 const styles = StyleSheet.create({
   tabs: { position: "absolute", left: 26, right: 26 },
   tabRow: { flex: 1, flexDirection: "row", padding: 5 },
@@ -166,15 +170,14 @@ const styles = StyleSheet.create({
   quickRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 18 },
   quickText: { flex: 1, fontSize: 14 },
   fabWrap: { position: "absolute", right: 22 },
+  // the calmnote signature: an ink edge and a hard pink shadow (a plain view, so it is the same on Android)
+  fabShadow: { position: "absolute", left: 3, top: 3, width: 56, height: 56, borderRadius: 28 },
   fab: {
     width: 56,
     height: 56,
     borderRadius: 28,
+    borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
-    shadowOpacity: 0.5,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
   },
 });

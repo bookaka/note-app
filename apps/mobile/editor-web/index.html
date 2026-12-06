@@ -10,12 +10,13 @@
       /* The app sends its theme (light or dark) over the bridge; these are the light defaults. */
       :root {
         --bg: #ffffff;
-        --text: #15161a;
-        --muted: #6b6f7b;
-        --accent: #4a55b8;
-        --accent-soft: rgba(74, 85, 184, 0.1);
-        --hairline: rgba(20, 20, 40, 0.08);
-        --fill: rgba(20, 20, 40, 0.06);
+        --text: #121016;
+        --muted: #6b6577;
+        --accent: #121016;
+        --accent-soft: #ffe1ec;
+        --pink: #ff5c93;
+        --hairline: #ebe6ef;
+        --fill: #efebf2;
         --surface: #ffffff;
         --glass: rgba(255, 255, 255, 0.62);
         color-scheme: light;
@@ -133,7 +134,7 @@
         border-radius: 12px;
       }
 
-      /* Checklists: round ticks in the accent color. */
+      /* Checklists: a pink box with an ink edge and tick when done. */
       ul[data-type="taskList"] {
         list-style: none;
         padding-left: 2px;
@@ -167,15 +168,15 @@
         place-content: center;
       }
       ul[data-type="taskList"] input[type="checkbox"]:checked {
-        background: var(--accent);
-        border-color: var(--accent);
+        background: var(--pink);
+        border: 2px solid #121016;
       }
       ul[data-type="taskList"] input[type="checkbox"]:checked::after {
         content: "";
         width: 9px;
         height: 5px;
-        border-left: 2px solid var(--bg);
-        border-bottom: 2px solid var(--bg);
+        border-left: 2px solid #121016;
+        border-bottom: 2px solid #121016;
         transform: rotate(-45deg) translate(1px, -1px);
       }
       ul[data-type="taskList"] li[data-checked="true"] > div {

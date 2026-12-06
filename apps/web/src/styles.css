@@ -1,70 +1,79 @@
 :root {
   color-scheme: light;
   --scheme: light;
-  --bg: #f5f5fa;
+  --bg: #faf8fb;
   --surface: #ffffff;
-  --fill: #ececf3;
-  --text: #17181d;
-  --soft: #3f4350;
-  --muted: #5d616d;
-  --faint: #626672;
-  --accent: #5b67e0;
-  --accent-text: #4553c9;
-  --accent-soft: rgba(91, 103, 224, 0.12);
+  --fill: #efebf2;
+  --text: #121016;
+  --soft: #3a3644;
+  --muted: #6b6577;
+  --faint: #645e72;
+  --accent: #121016;
+  --accent-text: #6d28d9;
+  --accent-soft: #ffe1ec;
   --on-accent: #ffffff;
-  --danger: #b4463b;
+  --pink: #ff5c93;
+  --pink-text: #c2185b;
+  --hard: 3px 3px 0 var(--pink);
+  --danger: #c42b38;
   --warn: #b7791f;
   --success: #2f7d5b;
-  --hair: rgba(20, 20, 40, 0.1);
-  --shadow: 0 10px 30px rgba(30, 30, 80, 0.12);
-  --glow: radial-gradient(900px 380px at 50% -120px, rgba(91, 103, 224, 0.18), transparent 70%);
-  --toast-action: #a9b2ff;
+  --hair: #ebe6ef;
+  --shadow: 0 10px 30px rgba(40, 20, 60, 0.12);
+  --glow: radial-gradient(900px 380px at 50% -120px, rgba(255, 92, 147, 0.1), transparent 70%);
+  --toast-action: #ff8db5;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --scheme: dark;
-    --bg: #0e0f13;
-    --surface: #1e2027;
-    --fill: #2c2f38;
-    --text: #f2f3f7;
-    --soft: #d8dbe6;
-    --muted: #b8bccb;
-    --faint: #9096a6;
-    --accent: #97a1f5;
-    --accent-text: #97a1f5;
-    --accent-soft: rgba(151, 161, 245, 0.16);
-    --on-accent: #101226;
-    --danger: #f08a7e;
+    --bg: #121016;
+    --surface: #1f1c26;
+    --fill: #2a2633;
+    --text: #f4f1f7;
+    --soft: #d9d4e2;
+    --muted: #a9a1b5;
+    --faint: #9c94a9;
+    --accent: #ffffff;
+    --accent-text: #c4b5fd;
+    --accent-soft: #3a1a2a;
+    --on-accent: #121016;
+    --pink: #ff5c93;
+    --pink-text: #ff8db5;
+    --hard: 3px 3px 0 var(--pink);
+    --danger: #ff7a85;
     --warn: #e0b15c;
     --success: #6cc9a0;
-    --hair: rgba(255, 255, 255, 0.12);
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-    --glow: radial-gradient(900px 380px at 50% -120px, rgba(151, 161, 245, 0.22), transparent 70%);
-    --toast-action: #4553c9;
+    --hair: #2e2a37;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    --glow: radial-gradient(900px 380px at 50% -120px, rgba(255, 92, 147, 0.14), transparent 70%);
+    --toast-action: #c2185b;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --scheme: dark;
-  --bg: #0e0f13;
-  --surface: #1e2027;
-  --fill: #2c2f38;
-  --text: #f2f3f7;
-  --soft: #d8dbe6;
-  --muted: #b8bccb;
-  --faint: #9096a6;
-  --accent: #97a1f5;
-  --accent-text: #97a1f5;
-  --accent-soft: rgba(151, 161, 245, 0.16);
-  --on-accent: #101226;
-  --danger: #f08a7e;
+  --bg: #121016;
+  --surface: #1f1c26;
+  --fill: #2a2633;
+  --text: #f4f1f7;
+  --soft: #d9d4e2;
+  --muted: #a9a1b5;
+  --faint: #9c94a9;
+  --accent: #ffffff;
+  --accent-text: #c4b5fd;
+  --accent-soft: #3a1a2a;
+  --on-accent: #121016;
+  --pink: #ff5c93;
+  --pink-text: #ff8db5;
+  --hard: 3px 3px 0 var(--pink);
+  --danger: #ff7a85;
   --warn: #e0b15c;
   --success: #6cc9a0;
-  --hair: rgba(255, 255, 255, 0.12);
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  --glow: radial-gradient(900px 380px at 50% -120px, rgba(151, 161, 245, 0.22), transparent 70%);
-  --toast-action: #4553c9;
+  --hair: #2e2a37;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  --glow: radial-gradient(900px 380px at 50% -120px, rgba(255, 92, 147, 0.14), transparent 70%);
+  --toast-action: #c2185b;
 }
 * {
   box-sizing: border-box;
@@ -185,6 +194,34 @@ p {
 .btn.big {
   padding: 13px 26px;
   font-size: 16px;
+}
+/* the calmnote signature: an ink edge and a hard pink shadow that a press pushes into */
+.btn:not(.ghost):not(.danger) {
+  border: 2px solid var(--accent);
+  padding: 7px 16px;
+  box-shadow: var(--hard);
+  transition:
+    transform 90ms,
+    box-shadow 90ms;
+}
+.btn.small:not(.ghost):not(.danger) {
+  padding: 4px 10px;
+}
+.btn.big:not(.ghost):not(.danger) {
+  padding: 11px 24px;
+}
+.btn:not(.ghost):not(.danger):active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--pink);
+}
+.btn:not(.ghost):not(.danger):disabled {
+  box-shadow: none;
+  border-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
 }
 .icon-btn {
   background: none;
