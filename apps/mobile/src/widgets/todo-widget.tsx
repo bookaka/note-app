@@ -27,18 +27,39 @@ export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
         height: "match_parent",
         width: "match_parent",
         backgroundColor: "#ffffff",
-        borderRadius: 16,
+        borderRadius: 20,
+        borderWidth: 2,
+        borderColor: "#121016",
         padding: 12,
         flexDirection: "column",
       }}
       clickAction="OPEN_APP"
     >
-      <TextWidget
-        text={labels.title}
-        style={{ fontSize: 15, fontWeight: "700", color: "#1f2937" }}
-      />
+      <FlexWidget style={{ flexDirection: "row", alignItems: "center", width: "match_parent" }}>
+        <TextWidget
+          text={labels.title}
+          style={{ fontSize: 15, fontWeight: "700", color: "#121016", flex: 1 }}
+        />
+        {/* + opens the quick add of the app */}
+        <FlexWidget
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: "#ff5c93",
+            borderWidth: 2,
+            borderColor: "#121016",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+          clickAction="OPEN_URI"
+          clickActionData={{ uri: "calmnote://quick-add" }}
+        >
+          <TextWidget text="+" style={{ fontSize: 18, fontWeight: "700", color: "#121016" }} />
+        </FlexWidget>
+      </FlexWidget>
       {notes.length === 0 && tasks.length === 0 && (
-        <TextWidget text={labels.empty} style={{ fontSize: 13, color: "#6b7280", marginTop: 6 }} />
+        <TextWidget text={labels.empty} style={{ fontSize: 13, color: "#6b6577", marginTop: 6 }} />
       )}
       {tasks.map((task) => (
         <FlexWidget
@@ -52,7 +73,7 @@ export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
         >
           <TextWidget
             text="○"
-            style={{ fontSize: 18, color: "#6d28d9", paddingRight: 8 }}
+            style={{ fontSize: 18, color: "#c2185b", paddingRight: 8 }}
             clickAction={CHECK_TASK_ACTION}
             clickActionData={{ taskId: task.id }}
           />
@@ -61,12 +82,12 @@ export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
             clickAction="OPEN_URI"
             clickActionData={{ uri: `calmnote://task/${task.id}` }}
           >
-            <TextWidget text={task.title} maxLines={1} style={{ fontSize: 14, color: "#111827" }} />
+            <TextWidget text={task.title} maxLines={1} style={{ fontSize: 14, color: "#121016" }} />
             {task.time !== "" && (
               <TextWidget
                 text={task.time}
                 maxLines={1}
-                style={{ fontSize: 12, color: task.late ? "#d8574a" : "#6d28d9" }}
+                style={{ fontSize: 12, color: task.late ? "#c42b38" : "#6d28d9" }}
               />
             )}
           </FlexWidget>
@@ -75,7 +96,7 @@ export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
       {(snapshot?.tasksOpen ?? 0) > tasks.length && (
         <TextWidget
           text={labels.more.replace("{count}", String((snapshot?.tasksOpen ?? 0) - tasks.length))}
-          style={{ fontSize: 12, color: "#6b7280", marginTop: 2 }}
+          style={{ fontSize: 12, color: "#6b6577", marginTop: 2 }}
         />
       )}
       {notes.map((n) => (
@@ -88,7 +109,7 @@ export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
           <TextWidget
             text={n.title || "…"}
             maxLines={1}
-            style={{ fontSize: 13, fontWeight: "600", color: "#3b6cff" }}
+            style={{ fontSize: 13, fontWeight: "600", color: "#6d28d9" }}
           />
           {n.open.map((item) => (
             <FlexWidget
@@ -102,21 +123,21 @@ export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
             >
               <TextWidget
                 text="○"
-                style={{ fontSize: 16, color: "#3b6cff", paddingRight: 8 }}
+                style={{ fontSize: 16, color: "#6d28d9", paddingRight: 8 }}
                 clickAction={CHECK_ACTION}
                 clickActionData={{ noteId: n.id, key: item.key }}
               />
               <TextWidget
                 text={item.text}
                 maxLines={1}
-                style={{ fontSize: 13, color: "#111827" }}
+                style={{ fontSize: 13, color: "#121016" }}
               />
             </FlexWidget>
           ))}
           {n.openCount > n.open.length && (
             <TextWidget
               text={labels.more.replace("{count}", String(n.openCount - n.open.length))}
-              style={{ fontSize: 12, color: "#6b7280", marginTop: 2 }}
+              style={{ fontSize: 12, color: "#6b6577", marginTop: 2 }}
             />
           )}
         </FlexWidget>
