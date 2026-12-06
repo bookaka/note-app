@@ -62,4 +62,28 @@ test.describe("Focus", () => {
     await page.getByRole("button", { name: "Done", exact: true }).click();
     await expect(page.getByText("All done today")).toBeVisible();
   });
+
+  test("a task can be dragged onto an hour to get a time, and off the hours to lose it", async ({
+    page,
+  }) => {
+    // tall, so the task and the hour are both on the screen (a drag does not scroll for the test)
+    await page.setViewportSize({ width: 1280, height: 1800 });
+    await open(page);
+    await quickAdd(page, "Write report");
+    await open(page, "calendar");
+    await page.getByRole("button", { name: "Time blocks" }).click();
+    const chip = page.locator(".unscheduled .block-chip", { hasText: "Write report" });
+    await expect(chip).toBeVisible();
+    await chip.dragTo(page.locator('.slot[data-hour="14"]'));
+    await expect(page.locator('.slot[data-hour="14"] .block-chip.timed')).toContainText(
+      "Write report",
+    );
+    await expect(page.locator('.slot[data-hour="14"] .block-chip.timed')).toContainText("2:00");
+    await page
+      .locator('.slot[data-hour="14"] .block-chip.timed')
+      .dragTo(page.locator(".unscheduled"));
+    await expect(
+      page.locator(".unscheduled .block-chip", { hasText: "Write report" }),
+    ).toBeVisible();
+  });
 });

@@ -13,6 +13,8 @@ import { longDate, monthName, weekdayShort } from "../../mobile/src/tasks/format
 import { todayGroups } from "../../mobile/src/tasks/groups";
 import type { Task } from "../../mobile/src/tasks/model";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
+import { blockPatch, clearBlockPatch, DAY_HOURS } from "../../mobile/src/tasks/blocks";
+import { rangeLabel } from "../../mobile/src/tasks/dates";
 import { TaskLine } from "./checklist";
 import { TaskSheet } from "./task-sheet";
 import { showToast } from "./toast";
@@ -140,6 +142,90 @@ function tasksOn(tasks: Task[], day: string, today: string): Task[] {
     .sort((a, b) => (a.startMin ?? 1440) - (b.startMin ?? 1440) || a.createdAt - b.createdAt);
 }
 
+/** A day split into hours: drag a task onto an hour to give it a time, or off the hours to clear it. */
+function Schedule({ tasks }: { tasks: Task[] }) {
+  const { t, lang } = useT();
+  const store = useStore();
+  const [over, setOver] = useState<string | null>(null);
+  const draggable = (x: Task) => x.repeat === "none" && x.parentId === null;
+  const open = tasks.filter((x) => x.doneDay === null || x.repeat !== "none");
+  const loose = open.filter((x) => x.startMin === null && draggable(x));
+  const hours = Array.from(
+    { length: DAY_HOURS.to - DAY_HOURS.from + 1 },
+    (_, i) => DAY_HOURS.from + i,
+  );
+  const dropOn = (e: React.DragEvent, hour: number | null) => {
+    e.preventDefault();
+    setOver(null);
+    const task = tasks.find((x) => x.id === e.dataTransfer.getData("text/plain"));
+    if (!task || !draggable(task)) return;
+    const before = { startMin: task.startMin, endMin: task.endMin, remindMin: task.remindMin };
+    store.updateTask(task.id, hour === null ? clearBlockPatch : blockPatch(task, hour));
+    showToast(
+      hour === null
+        ? t("blockCleared", { title: task.title })
+        : t("blockSet", { title: task.title, time: `${hour}:00` }),
+      { label: t("undo"), run: () => store.updateTask(task.id, before) },
+    );
+  };
+  const chip = (x: Task) => (
+    <span
+      key={x.id}
+      className="block-chip"
+      draggable={draggable(x)}
+      onDragStart={(e) => e.dataTransfer.setData("text/plain", x.id)}
+    >
+      {x.title}
+    </span>
+  );
+  return (
+    <div className="card schedule" aria-label={t("scheduleTitle")}>
+      <div
+        className={`unscheduled${over === "loose" ? " drop" : ""}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver("loose");
+        }}
+        onDragLeave={() => setOver(null)}
+        onDrop={(e) => dropOn(e, null)}
+      >
+        <span className="label-s">{t("scheduleLoose")}</span>
+        {loose.length === 0 ? <span className="sub">{t("scheduleNoLoose")}</span> : loose.map(chip)}
+      </div>
+      {hours.map((h) => {
+        const here = open.filter((x) => x.startMin !== null && Math.floor(x.startMin / 60) === h);
+        return (
+          <div
+            key={h}
+            className={`slot${over === String(h) ? " drop" : ""}`}
+            data-hour={h}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(String(h));
+            }}
+            onDragLeave={() => setOver((cur) => (cur === String(h) ? null : cur))}
+            onDrop={(e) => dropOn(e, h)}
+          >
+            <span className="slot-h">{h}:00</span>
+            <span className="slot-body">
+              {here.map((x) => (
+                <span
+                  key={x.id}
+                  className="block-chip timed"
+                  draggable={draggable(x)}
+                  onDragStart={(e) => e.dataTransfer.setData("text/plain", x.id)}
+                >
+                  {x.title} <small>{rangeLabel(x, lang)}</small>
+                </span>
+              ))}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function CalendarPage() {
   const { t, lang } = useT();
   const store = useStore();
@@ -158,6 +244,7 @@ export function CalendarPage() {
   };
   const [selected, setSelected] = useState(today);
   const [mode, setMode] = useState<"week" | "month">("week");
+  const [hours, setHours] = useState(false);
   const [open, setOpen] = useState<Task | "new" | null>(null);
   const weeks = useMemo(
     () =>
@@ -257,6 +344,15 @@ export function CalendarPage() {
           ))}
         </div>
       )}
+      <button
+        className="btn ghost"
+        style={{ alignSelf: "center" }}
+        aria-expanded={hours}
+        onClick={() => setHours(!hours)}
+      >
+        {t("scheduleTitle")}
+      </button>
+      {hours && <Schedule tasks={dayTasks} />}
       <button className="btn ghost" style={{ alignSelf: "center" }} onClick={() => setOpen("new")}>
         <Icon name="plus" size={16} /> {t("addTask")}
       </button>

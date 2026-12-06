@@ -659,6 +659,69 @@ select.field {
   display: block;
   font-size: 15px;
 }
+.schedule {
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+}
+.unscheduled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px 12px;
+  border-bottom: 1px solid var(--hair);
+}
+.unscheduled .label-s {
+  width: 100%;
+  margin: 0;
+}
+.slot {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--hair);
+}
+.slot:last-child {
+  border-bottom: 0;
+}
+.slot-h {
+  width: 48px;
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  padding-top: 6px;
+}
+.slot-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.slot.drop,
+.unscheduled.drop {
+  background: var(--accent-soft);
+}
+.block-chip {
+  cursor: grab;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 600;
+}
+.block-chip.timed {
+  background: var(--pink);
+  color: #121016;
+  border-color: #121016;
+}
+.block-chip small {
+  font-weight: 500;
+  opacity: 0.8;
+}
 .review-line {
   display: flex;
   gap: 10px;
