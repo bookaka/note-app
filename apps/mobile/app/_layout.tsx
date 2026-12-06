@@ -64,6 +64,7 @@ function Screens() {
       <Stack.Screen name="folders" options={sheet} />
       <Stack.Screen name="connections" options={sheet} />
       <Stack.Screen name="quick-add" options={sheet} />
+      <Stack.Screen name="focus" options={{ headerShown: false }} />
       <Stack.Screen name="review" options={{ ...header, title: t("reviewTitle") }} />
       <Stack.Screen name="plan" options={{ ...header, title: t("planTitle") }} />
       <Stack.Screen name="task/[id]" options={sheet} />

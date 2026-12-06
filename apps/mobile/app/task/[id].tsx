@@ -230,6 +230,20 @@ export default function TaskSheet() {
         </Card>
       )}
 
+      {!isNew && existing && (
+        <Pressable
+          onPress={() => {
+            router.back();
+            router.push({ pathname: "/focus", params: { id: existing.id } });
+          }}
+          accessibilityRole="button"
+          style={[styles.focus, { backgroundColor: p.accentSoft }]}
+        >
+          <Icon name="clock" size={18} color={p.accent} />
+          <Text style={{ fontSize: 15, fontWeight: "700", color: p.text }}>{t("focusOnTask")}</Text>
+        </Pressable>
+      )}
+
       {isNew ? (
         <Pressable
           onPress={add}
@@ -267,5 +281,13 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   noteRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
   primary: { height: 50, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  focus: {
+    height: 46,
+    borderRadius: 16,
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   danger: { height: 46, borderRadius: 16, alignItems: "center", justifyContent: "center" },
 });

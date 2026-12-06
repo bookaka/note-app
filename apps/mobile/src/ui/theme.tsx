@@ -132,6 +132,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Shows everything inside it in another palette (the dark focus screen). */
+export function PaletteOverride({ palette, children }: { palette: Palette; children: ReactNode }) {
+  return <PaletteContext.Provider value={palette}>{children}</PaletteContext.Provider>;
+}
+
 export function usePalette(): Palette {
   return useContext(PaletteContext);
 }
