@@ -1,0 +1,69 @@
+/**
+ * Planning the morning: pick what today is for from what is left over and what has no day, put
+ * those in the order to do them, and start the day. The three places tasks come from, and what
+ * "start" does to them, live here so the web and the phone plan the same way.
+ */
+import { isDoneOn } from "./dates";
+import type { Task } from "./model";
+
+export interface PlanChoices {
+  /** Open tasks of an earlier day (one-off), oldest first. */
+  earlier: Task[];
+  /** Open tasks already on today: they are in the plan from the start. */
+  today: Task[];
+  /** Open tasks with no day (ideas), in their own order. */
+  someday: Task[];
+}
+
+/** What there is to choose from. Steps of a task are not tasks to plan. */
+export function planChoices(tasks: Task[], today: string): PlanChoices {
+  const open = tasks.filter((t) => t.parentId === null && !isDoneOn(t, today));
+  const byOrder = (a: Task, b: Task) =>
+    (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) ||
+    a.createdAt - b.createdAt;
+  return {
+    earlier: open
+      .filter((t) => t.repeat === "none" && t.day !== null && t.day < today)
+      .sort((a, b) => a.day!.localeCompare(b.day!) || byOrder(a, b)),
+    today: open
+      .filter((t) => t.day === today)
+      .sort((a, b) => (a.startMin ?? 24 * 60) - (b.startMin ?? 24 * 60) || byOrder(a, b)),
+    someday: open.filter((t) => t.day === null && t.repeat === "none").sort(byOrder),
+  };
+}
+
+/** The order to start with: what has a time first (by time), then the rest in the order picked. */
+export function startingOrder(picked: Task[]): Task[] {
+  const timed = picked.filter((t) => t.startMin !== null).sort((a, b) => a.startMin! - b.startMin!);
+  return [...timed, ...picked.filter((t) => t.startMin === null)];
+}
+
+/** The pieces of the store the plan changes. */
+export interface PlanStore {
+  updateTask(id: string, patch: { day: string }): unknown;
+  reorderTasks(ids: string[]): void;
+}
+
+/**
+ * Starts the day: every picked task is on today, and the ones without a time are placed in the
+ * order given. Returns what each task's day was, so the caller can offer Undo.
+ */
+export function startDay(
+  store: PlanStore,
+  ordered: Task[],
+  today: string,
+): { id: string; day: string | null }[] {
+  const before = ordered.map((t) => ({ id: t.id, day: t.day }));
+  for (const t of ordered) if (t.day !== today) store.updateTask(t.id, { day: today });
+  store.reorderTasks(ordered.filter((t) => t.startMin === null).map((t) => t.id));
+  return before;
+}
+
+/** Moves one item of a list up or down (the list is returned as it is when it cannot move). */
+export function moveItem<T>(list: T[], index: number, by: -1 | 1): T[] {
+  const to = index + by;
+  if (index < 0 || to < 0 || to >= list.length) return list;
+  const next = [...list];
+  [next[index], next[to]] = [next[to]!, next[index]!];
+  return next;
+}

@@ -436,6 +436,9 @@ export function ChecklistPage() {
                 : ""}
           </div>
         </div>
+        <a className="btn ghost" href="#/plan">
+          {t("planMyDay")}
+        </a>
         <button
           className="btn"
           onClick={() => {

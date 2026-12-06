@@ -6,6 +6,7 @@ import { ChecklistPage, openNewTask } from "./checklist";
 import { Landing, Login } from "./landing";
 import { NotePage } from "./note";
 import { NotesPage } from "./notes";
+import { PlanPage } from "./plan";
 import { SearchPage } from "./search";
 import { SettingsPage, TrashPage } from "./settings";
 import { TeamPage, TeamsPage } from "./teams";
@@ -121,10 +122,12 @@ const TITLES: Record<
   | "trash"
   | "teams"
   | "webFocusTitle"
+  | "planTitle"
 > = {
   "": "tabChecklist",
   calendar: "tabCalendar",
   focus: "webFocusTitle",
+  plan: "planTitle",
   notes: "tabNotes",
   note: "tabNotes",
   tag: "tabNotes",
@@ -224,6 +227,7 @@ function Shell({ route }: { route: string[] }) {
         {page === "" && <ChecklistPage />}
         {page === "calendar" && <CalendarPage />}
         {page === "focus" && <FocusPage />}
+        {page === "plan" && <PlanPage />}
         {page === "notes" && <NotesPage folderId={route[1] ?? null} />}
         {page === "tag" && route[1] && <NotesPage folderId={null} tag={route[1]} />}
         {page === "note" && route[1] && <NotePage key={route[1]} id={route[1]} />}

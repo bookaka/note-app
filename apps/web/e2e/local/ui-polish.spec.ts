@@ -270,3 +270,31 @@ test.describe("The New task line", () => {
     expect(a!.y + a!.height).toBeLessThan(b.y + b.height);
   });
 });
+
+test.describe("Plan my day", () => {
+  test("picks from what has no day, orders it and starts the day", async ({ page }) => {
+    await open(page);
+    // two ideas with no day: made in Upcoming/No date by leaving the date out
+    for (const title of ["Read 30 minutes", "Call mom"]) {
+      await page.getByRole("button", { name: "New task", exact: true }).click();
+      const sheet = page.getByRole("dialog");
+      await sheet.getByPlaceholder("What needs doing?").fill(title);
+      await sheet.locator('input[type="date"]').fill("");
+      await sheet.getByRole("button", { name: "Save" }).click();
+      await expect(sheet).toHaveCount(0);
+    }
+    await page.getByRole("link", { name: "Plan my day" }).click();
+    await expect(page.getByRole("heading", { name: "Plan my day" })).toBeVisible();
+    await page.getByRole("checkbox", { name: "Call mom" }).click();
+    await page.getByRole("checkbox", { name: "Read 30 minutes" }).click();
+    await page.getByRole("button", { name: "Next · 2 picked" }).click();
+    await page.getByRole("button", { name: "Move down: Read 30 minutes" }).click();
+    await page.getByRole("button", { name: "Start my day" }).click();
+    await expect(page).toHaveURL(/#\/$/);
+    const names = await page.locator(".row .name").allTextContents();
+    expect(names.indexOf("Call mom")).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf("Call mom")).toBeLessThan(names.indexOf("Read 30 minutes"));
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.locator(".row .name", { hasText: "Call mom" })).toHaveCount(0);
+  });
+});
