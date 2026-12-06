@@ -634,6 +634,29 @@ select.field {
   height: 74px;
   flex: none;
 }
+.ring-done {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pink);
+  border: 2px solid var(--accent);
+  box-shadow: var(--hard);
+  color: #121016;
+  width: 68px;
+  height: 68px;
+}
+.rest-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 2px solid var(--accent);
+  box-shadow: var(--hard);
+  margin: 6px 0 10px;
+}
+.rest-card b {
+  font-size: 16px;
+}
 .ring b {
   position: absolute;
   inset: 0;
@@ -1571,6 +1594,12 @@ kbd {
 }
 @media (max-width: 720px) {
   .nav-search {
+    display: none;
+  }
+}
+/* the Search tab is for the phone: on a wide screen the box and Ctrl K do the same */
+@media (min-width: 721px) {
+  .nav a.phone-only {
     display: none;
   }
 }

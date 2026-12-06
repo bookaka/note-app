@@ -184,7 +184,7 @@ function Shell({ route }: { route: string[] }) {
           <a
             key={tab.key}
             href={`#/${tab.key}`}
-            className={active === tab.key ? "on" : ""}
+            className={`${active === tab.key ? "on" : ""}${tab.key === "search" ? " phone-only" : ""}`}
             aria-current={active === tab.key ? "page" : undefined}
           >
             <Icon name={tab.icon} size={20} /> <span>{t(tab.label)}</span>

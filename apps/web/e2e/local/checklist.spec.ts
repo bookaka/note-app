@@ -7,7 +7,7 @@ test.describe("Checklist", () => {
   }) => {
     await open(page);
     await expect(page.getByRole("heading", { name: "Checklist" })).toBeVisible();
-    await expect(page.getByText("Nothing planned for today")).toBeVisible();
+    await expect(page.getByText("Your day is clear")).toBeVisible();
 
     await quickAdd(page, "Buy milk 9am");
     const buy = tick(page, "Buy milk");

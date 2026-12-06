@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { editor, newNote, open, quickAdd } from "./helpers";
+import { editor, newNote, open, quickAdd, tick } from "./helpers";
 
 test.use({ viewport: { width: 1280, height: 700 } });
 
@@ -188,5 +188,30 @@ test.describe("The page does not move when a scrollbar comes or goes", () => {
     // and the dialogs that scroll keep their room too
     await page.getByRole("button", { name: "New task", exact: true }).click();
     expect(Math.abs((await left()) - short)).toBeLessThan(0.5);
+  });
+});
+
+test.describe("The Checklist at rest", () => {
+  test("an empty day has a greeting and no 0/0 ring; finishing everything turns the ring into a tick", async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(page.locator(".hero .ring")).toHaveCount(0);
+    await expect(page.locator(".hero .sub").first()).toContainText(
+      /Good (morning|afternoon|evening)/,
+    );
+    await quickAdd(page, "Water the plants");
+    await expect(page.locator(".hero .ring")).toBeVisible();
+    await tick(page, "Water the plants").click();
+    await expect(page.locator(".ring-done")).toBeVisible();
+    await expect(page.getByText("All done. Time to rest.")).toBeVisible();
+  });
+
+  test("the sidebar has one Search: the box, not a second link (the phone keeps its tab)", async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(page.locator(".nav a", { hasText: "Search" })).toBeHidden();
+    await expect(page.locator(".nav-search")).toBeVisible();
   });
 });

@@ -24,8 +24,29 @@ import { TriageSheet } from "./triage";
 import { showToast } from "./toast";
 import { Icon } from "./ui";
 
+/** "Good morning", by the hour. */
+function greeting(t: (key: "greetMorning" | "greetAfternoon" | "greetEvening") => string): string {
+  const h = new Date().getHours();
+  return t(h < 12 ? "greetMorning" : h < 18 ? "greetAfternoon" : "greetEvening");
+}
+
 export function Ring({ done, total }: { done: number; total: number }) {
   const { t } = useT();
+  // everything done: the ring becomes a pink tick
+  if (total > 0 && done === total) {
+    return (
+      <div
+        className="ring ring-done"
+        role="progressbar"
+        aria-label={t("progressToday", { done, total })}
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+      >
+        <Icon name="check" size={34} />
+      </div>
+    );
+  }
   const r = 31;
   const c = 2 * Math.PI * r;
   const f = total === 0 ? 0 : done / total;
@@ -374,9 +395,12 @@ export function ChecklistPage() {
   return (
     <div className="page" onKeyDown={listKeys}>
       <div className="hero">
-        <Ring done={prog.done} total={prog.total} />
+        {prog.total > 0 && <Ring done={prog.done} total={prog.total} />}
         <div className="grow">
-          <div className="sub">{longDate(lang, today)}</div>
+          <div className="sub">
+            {prog.total === 0 ? `${greeting(t)} · ` : ""}
+            {longDate(lang, today)}
+          </div>
           <h2 className="title">{t("checklistTitle")}</h2>
           <div className="sub">
             {prog.total - prog.done > 0
@@ -504,7 +528,13 @@ export function ChecklistPage() {
         }}
       />
 
-      {groups.length === 0 && (
+      {filter === "today" && prog.total > 0 && prog.done === prog.total && (
+        <div className="card rest-card">
+          <b>{t("restTitle")}</b>
+          <span className="sub">{t("restText", { n: prog.done })}</span>
+        </div>
+      )}
+      {groups.length === 0 && !(filter === "today" && prog.total > 0) && (
         <div className="empty">
           <span className="empty-icon">
             <Icon
@@ -514,11 +544,12 @@ export function ChecklistPage() {
           </span>
           <div>
             {filter === "today"
-              ? t("webEmptyToday")
+              ? t("dayClearTitle")
               : filter === "upcoming"
                 ? t("emptyUpcoming")
                 : t("emptyNoDate")}
           </div>
+          {filter === "today" && <span className="sub">{t("dayClearText")}</span>}
           <div className="suggest">
             {(lang === "vi"
               ? ["Họp nhóm 9h-10h", "Đọc sách 30 phút 20h", "Gọi điện cho mẹ ngày mai"]
