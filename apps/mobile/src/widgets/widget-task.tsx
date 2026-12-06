@@ -12,6 +12,8 @@ import { completeTask } from "../tasks/link";
 import { applyWidgetCheck } from "../widget-actions";
 import { buildSnapshot, type WidgetSnapshot } from "../widget-data";
 import { widgetTasks } from "../widget-tasks";
+import { QuickWidget, QUICK_WIDGET_NAME } from "./quick-widget";
+import { RingWidget, RING_WIDGET_NAME } from "./ring-widget";
 import { TodoWidget, CHECK_ACTION, CHECK_TASK_ACTION } from "./todo-widget";
 
 export const SNAPSHOT_FILE = () => `${FileSystem.documentDirectory ?? ""}widget-todos.json`;
@@ -76,9 +78,20 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<
   switch (props.widgetAction) {
     case "WIDGET_ADDED":
     case "WIDGET_UPDATE":
-    case "WIDGET_RESIZED":
-      props.renderWidget(<TodoWidget snapshot={await readSnapshot()} />);
+    case "WIDGET_RESIZED": {
+      const snapshot = await readSnapshot();
+      const name = props.widgetInfo.widgetName;
+      props.renderWidget(
+        name === RING_WIDGET_NAME ? (
+          <RingWidget snapshot={snapshot} />
+        ) : name === QUICK_WIDGET_NAME ? (
+          <QuickWidget label={snapshot?.labels.quick ?? "New task"} />
+        ) : (
+          <TodoWidget snapshot={snapshot} />
+        ),
+      );
       break;
+    }
     case "WIDGET_CLICK":
       if (props.clickAction === CHECK_ACTION) {
         props.renderWidget(<TodoWidget snapshot={await check(props.clickActionData)} />);

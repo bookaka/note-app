@@ -17,12 +17,16 @@ export interface WidgetTasks {
   open: number;
   /** "noteId:itemKey" of the tasks made from checklist items. */
   linked: string[];
+  /** Tasks of today already done. */
+  done: number;
 }
 
 export function widgetTasks(store: LocalStore, now: number, lang: "vi" | "en"): WidgetTasks {
   const today = toDay(new Date(now));
   const tasks = effectiveTasks(store, store.listTasks(), today);
-  const open = todayGroups(tasks, today)
+  const groups = todayGroups(tasks, today);
+  const done = groups.find((g) => g.key === "done")?.tasks.length ?? 0;
+  const open = groups
     .filter((g) => g.key !== "done")
     .flatMap((g) => g.tasks.map((t) => ({ t, late: g.key === "overdue" })));
   const linked = tasks.flatMap((t) => (t.noteId && t.itemKey ? [`${t.noteId}:${t.itemKey}`] : []));
@@ -35,5 +39,6 @@ export function widgetTasks(store: LocalStore, now: number, lang: "vi" | "en"): 
     })),
     open: open.length,
     linked,
+    done,
   };
 }

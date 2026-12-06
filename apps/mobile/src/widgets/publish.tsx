@@ -9,6 +9,8 @@ import { Platform } from "react-native";
 import { requestWidgetUpdate } from "react-native-android-widget";
 import { parseQueuedChecks, type WidgetCheck } from "../widget-actions";
 import type { WidgetSnapshot } from "../widget-data";
+import { QUICK_WIDGET_NAME, QuickWidget } from "./quick-widget";
+import { RING_WIDGET_NAME, RingWidget } from "./ring-widget";
 import { ANDROID_WIDGET_NAME, TodoWidget } from "./todo-widget";
 import { SNAPSHOT_FILE } from "./widget-task";
 
@@ -41,6 +43,14 @@ export async function publishSnapshot(snapshot: WidgetSnapshot): Promise<void> {
     await requestWidgetUpdate({
       widgetName: ANDROID_WIDGET_NAME,
       renderWidget: () => <TodoWidget snapshot={snapshot} />,
+    });
+    await requestWidgetUpdate({
+      widgetName: RING_WIDGET_NAME,
+      renderWidget: () => <RingWidget snapshot={snapshot} />,
+    });
+    await requestWidgetUpdate({
+      widgetName: QUICK_WIDGET_NAME,
+      renderWidget: () => <QuickWidget label={snapshot.labels.quick ?? "New task"} />,
     });
   } else if (Platform.OS === "ios") {
     new ExtensionStorage(IOS_APP_GROUP).set(IOS_KEY, json);

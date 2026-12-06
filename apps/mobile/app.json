@@ -61,6 +61,28 @@
               "targetCellHeight": 3,
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 0
+            },
+            {
+              "name": "TodayRing",
+              "label": "Hôm nay / Today",
+              "description": "How much of today is done",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "none",
+              "updatePeriodMillis": 0
+            },
+            {
+              "name": "QuickAdd",
+              "label": "Thêm nhanh / Quick add",
+              "description": "Add a task or a note in one tap",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "none",
+              "updatePeriodMillis": 0
             }
           ]
         }

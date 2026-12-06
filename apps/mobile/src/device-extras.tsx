@@ -127,6 +127,7 @@ export function DeviceExtras() {
           {
             title: t("widgetTitle"),
             empty: t("widgetEmpty"),
+            quick: t("quickAddTitle"),
             more: t("widgetMore"),
             lang,
           },

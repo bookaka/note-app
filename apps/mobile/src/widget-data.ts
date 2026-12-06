@@ -41,6 +41,8 @@ export interface WidgetLabels {
   more: string; // "{count} more"
   /** The app's language, for wording the times of tasks again after a tap on the widget. */
   lang?: "vi" | "en";
+  /** The quick-add widget's title. */
+  quick?: string;
 }
 
 export interface WidgetSnapshot {
@@ -56,6 +58,8 @@ export interface WidgetSnapshot {
   tasks?: WidgetTask[];
   /** All open tasks of today, when more than `tasks` shows. */
   tasksOpen?: number;
+  /** Tasks of today already done (for the progress ring widget). */
+  tasksDone?: number;
 }
 
 /** The snapshot of a signed-out or empty device. */
@@ -167,7 +171,7 @@ export function buildSnapshot(
   now: number,
   labels: WidgetLabels,
   space: string,
-  taskPart: { list: WidgetTask[]; open: number; linked: string[] } = {
+  taskPart: { list: WidgetTask[]; open: number; linked: string[]; done?: number } = {
     list: [],
     open: 0,
     linked: [],
@@ -210,5 +214,6 @@ export function buildSnapshot(
     labels,
     tasks: taskPart.list,
     tasksOpen: taskPart.open,
+    tasksDone: taskPart.done,
   };
 }
