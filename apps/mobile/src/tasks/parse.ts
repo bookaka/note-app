@@ -331,5 +331,5 @@ export function stripSpans(parsed: Pick<Parsed, "text" | "spans">, kinds: SpanKi
     at = s.end;
   }
   out += parsed.text.slice(at);
-  return out.replace(/\s{2,}/g, " ").replace(/^\s+/, "");
+  return out.replace(/\s{2,}/g, " ").trim();
 }
