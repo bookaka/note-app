@@ -55,6 +55,10 @@ x-api: &api
     AI_PROVIDER: ${AI_PROVIDER:-}
     AI_DAILY_REQUESTS: ${AI_DAILY_REQUESTS:-20}
     AI_DAILY_TOKENS: ${AI_DAILY_TOKENS:-200000}
+    # Asking your notes: the embedding service below turns note text into vectors (nothing leaves
+    # this machine). Empty turns the index and the search by meaning off.
+    EMBED_URL: ${EMBED_URL:-http://embed:80}
+    EMBED_MODEL: ${EMBED_MODEL:-intfloat/multilingual-e5-small}
   volumes:
     - auditlog:/var/log/note
     - attachments:/var/lib/note/attachments
@@ -67,7 +71,7 @@ x-api: &api
 
 services:
   db:
-    image: postgres:17-alpine@sha256:c7526c0f6c3f30260a563d7bcf8ad778effac59a44f8ffa86678c35418338609
+    image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
     environment:
       POSTGRES_USER: note
       POSTGRES_DB: note
@@ -81,6 +85,24 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+    restart: unless-stopped
+
+  # Text embeddings (Hugging Face text-embeddings-inference, CPU). The model is downloaded once into
+  # the embeddata volume; the text of your notes is only ever sent here, on this machine.
+  embed:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8@sha256:8de25e75ce39617f17f2f6c77d60a4f75b65e779ed5005420eb1400072a15c1c
+    command: ["--model-id", "${EMBED_MODEL:-intfloat/multilingual-e5-small}", "--port", "80", "--max-client-batch-size", "16", "--max-batch-tokens", "1024", "--max-batch-requests", "2", "--tokenization-workers", "1"]
+    ports:
+      - "127.0.0.1:${EMBED_PORT:-8090}:80"
+    volumes:
+      - embeddata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:80/health || exit 1"]
+      # the first start downloads the model (a slow line can take many minutes)
+      start_period: 20m
+      interval: 5s
+      timeout: 3s
+      retries: 60
     restart: unless-stopped
 
   api:
@@ -128,7 +150,7 @@ services:
   # is gone when it stops; it is reachable only from this PC. Trust auth is acceptable only because of
   # both (the same as the CI service).
   testdb:
-    image: postgres:17-alpine@sha256:c7526c0f6c3f30260a563d7bcf8ad778effac59a44f8ffa86678c35418338609
+    image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
     profiles: [test]
     environment:
       POSTGRES_USER: note
@@ -187,6 +209,7 @@ networks:
 
 volumes:
   dbdata:
+  embeddata:
   auditlog:
   attachments:
   gomodcache:

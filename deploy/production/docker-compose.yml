@@ -17,7 +17,7 @@ x-logging: &logging
 
 services:
   db:
-    image: postgres:17-alpine@sha256:c7526c0f6c3f30260a563d7bcf8ad778effac59a44f8ffa86678c35418338609
+    image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
     environment:
       POSTGRES_USER: note
       POSTGRES_DB: note
@@ -52,6 +52,29 @@ services:
       retries: 10
     networks:
       - backend
+    logging: *logging
+    restart: unless-stopped
+
+  # Turns note text into vectors, so you can ask your notes in plain words. Your notes are only ever
+  # sent here, on this machine. It is on `edge` only to download the model the first time (about
+  # 470 MB into the embeddata volume); after that it needs no network (see docs/deploy-calmnote.md).
+  embed:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8@sha256:8de25e75ce39617f17f2f6c77d60a4f75b65e779ed5005420eb1400072a15c1c
+    command: ["--model-id", "${EMBED_MODEL:-intfloat/multilingual-e5-small}", "--port", "80", "--max-client-batch-size", "16", "--max-batch-tokens", "1024", "--max-batch-requests", "2", "--tokenization-workers", "1"]
+    volumes:
+      - embeddata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:80/health || exit 1"]
+      # the first start downloads the model (a slow line can take many minutes)
+      start_period: 20m
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    # About 0.85 GB in use with these batch limits (the defaults grew to 3 GB).
+    mem_limit: 1g
+    networks:
+      - backend
+      - edge
     logging: *logging
     restart: unless-stopped
 
@@ -92,6 +115,8 @@ services:
       AI_PROVIDER: ${AI_PROVIDER:-}
       AI_DAILY_REQUESTS: ${AI_DAILY_REQUESTS:-20}
       AI_DAILY_TOKENS: ${AI_DAILY_TOKENS:-200000}
+      EMBED_URL: http://embed:80
+      EMBED_MODEL: ${EMBED_MODEL:-intfloat/multilingual-e5-small}
     volumes:
       - auditlog:/var/log/note
       - attachments:/var/lib/note/attachments
@@ -146,6 +171,7 @@ networks:
 
 volumes:
   dbdata:
+  embeddata:
   auditlog:
   attachments:
   caddydata:
