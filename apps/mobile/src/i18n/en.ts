@@ -372,6 +372,7 @@ export const en: Record<MessageKey, string> = {
   chatPlaceholder: "Ask about your notes…",
   chatSend: "Send",
   chatNew: "New chat",
+  quickAddMany: "Add {count} tasks",
   chatAddTask: "Add as a task",
   relatedNotes: "Related notes",
   relatedNone: "No other note is close to this one yet.",

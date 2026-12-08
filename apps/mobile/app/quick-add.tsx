@@ -15,6 +15,7 @@ import { rangeLabel } from "../src/tasks/dates";
 import { defaultRemind, type TimeValue } from "../src/tasks/edit";
 import { relativeDay } from "../src/tasks/format";
 import { parseQuickAdd, stripSpans, type SpanKind } from "../src/tasks/parse";
+import { splitTasks } from "../src/tasks/split";
 import { useClock } from "../src/tasks/use-tasks";
 import { useVoice } from "../src/voice/use-voice";
 import { Icon } from "../src/ui/icon";
@@ -51,6 +52,34 @@ export default function QuickAddSheet() {
   };
   const important = priority ?? parsed.priority;
   const canAdd = parsed.title !== "";
+
+  // a long line, as speech gives, can hold several tasks ("... rồi ..."): offer one task for each
+  const parts = useMemo(() => splitTasks(text), [text]);
+  const addMany = () => {
+    try {
+      for (const part of parts) {
+        const one = parseQuickAdd(part, today);
+        if (one.title === "") continue;
+        const day = one.day ?? presetDay ?? null;
+        store.createTask({
+          title: one.title,
+          day,
+          startMin: one.startMin,
+          endMin: one.endMin,
+          remindMin: one.startMin !== null ? remind : null,
+          repeat: one.repeat,
+          list: one.list,
+          priority: one.priority,
+        });
+      }
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => undefined,
+      );
+      router.back();
+    } catch (e) {
+      Alert.alert(t(errorKey(e)));
+    }
+  };
 
   const submit = () => {
     if (!canAdd) return;
@@ -146,6 +175,19 @@ export default function QuickAddSheet() {
           <Icon name="mic" size={20} color={voice.listening ? p.danger : p.textMuted} />
         </Pressable>
       </View>
+
+      {parts.length > 1 && (
+        <Pressable
+          onPress={addMany}
+          accessibilityRole="button"
+          style={[styles.chip, { backgroundColor: p.accentSoft, alignSelf: "flex-start" }]}
+        >
+          <Icon name="plus" size={14} color={p.pinkText} />
+          <Text style={{ fontSize: 13, fontWeight: "600", color: p.pinkText }}>
+            {t("quickAddMany", { count: parts.length })}
+          </Text>
+        </Pressable>
+      )}
 
       {text.trim() === "" && (
         <Text style={{ fontSize: 13, color: p.textFaint }}>{t("quickAddHint")}</Text>

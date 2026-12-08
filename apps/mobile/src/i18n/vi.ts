@@ -373,6 +373,7 @@ export const vi = {
   chatPlaceholder: "Hỏi về ghi chú của bạn…",
   chatSend: "Gửi",
   chatNew: "Cuộc trò chuyện mới",
+  quickAddMany: "Thêm {count} việc",
   chatAddTask: "Thêm thành việc",
   relatedNotes: "Ghi chú liên quan",
   relatedNone: "Chưa có ghi chú nào gần với ghi chú này.",
