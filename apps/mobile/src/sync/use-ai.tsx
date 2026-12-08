@@ -7,7 +7,7 @@ import { Alert } from "react-native";
 import { errorKey } from "../errors";
 import type { MessageKey } from "../i18n";
 import { useT } from "../store/provider";
-import { AiClient, type AiAnswer } from "./ai";
+import { AiClient } from "./ai";
 import { ApiError, NetworkError } from "./api";
 import { useSession } from "./provider";
 
@@ -28,7 +28,7 @@ export function useAi() {
   };
 
   /** Runs work once AI is on and the user has agreed; null when it did not run (told why). */
-  const run = async (work: () => Promise<AiAnswer>): Promise<AiAnswer | null> => {
+  const run = async <T,>(work: () => Promise<T>): Promise<T | null> => {
     if (state !== "signed_in") {
       Alert.alert(t("aiSignIn"));
       return null;

@@ -5,6 +5,8 @@
  */
 import type { components } from "@note/shared";
 import type { ApiClient } from "./api";
+import { deviceTimezone } from "./recall";
+import type { ChatReply, WireMessage } from "./chat";
 
 export type AiStatus = components["schemas"]["AIStatus"];
 export type AiAnswer = components["schemas"]["AIAnswer"];
@@ -25,6 +27,24 @@ export class AiClient {
 
   summary(noteId: string): Promise<AiAnswer> {
     return this.api.request<AiAnswer>("POST", "/v1/ai/summary", { body: { note_id: noteId } });
+  }
+
+  /**
+   * A question about the notes, answered by the server from passages of them (or from one note, when
+   * `noteId` is given). The reply is already checked: see chat.ts.
+   */
+  chat(
+    messages: WireMessage[],
+    opts: { noteId?: string; allowExtra?: boolean } = {},
+  ): Promise<ChatReply> {
+    return this.api.request<ChatReply>("POST", "/v1/ai/chat", {
+      body: {
+        messages,
+        timezone: deviceTimezone(),
+        ...(opts.noteId ? { note_id: opts.noteId } : {}),
+        ...(opts.allowExtra ? { allow_extra: true } : {}),
+      },
+    });
   }
 
   ask(question: string, noteIds: string[]): Promise<AiAnswer> {

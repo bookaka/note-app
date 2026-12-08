@@ -297,6 +297,13 @@ export default function SearchScreen() {
                 ))}
               </Card>
             )}
+            {(meaning?.hits.length ?? 0) > 0 && (
+              <Chip
+                selected={false}
+                label={t("recallAsk")}
+                onPress={() => router.push({ pathname: "/ask", params: { q: query } })}
+              />
+            )}
           </View>
         )}
       </ScrollView>
