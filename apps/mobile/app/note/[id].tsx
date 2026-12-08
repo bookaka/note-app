@@ -37,6 +37,8 @@ import { AttachmentTooLargeError } from "../../src/store/attachments";
 import { transcriptToMessage } from "../../src/dictation";
 import { useTasks } from "../../src/tasks/use-tasks";
 import { useDocEmpty } from "../../src/doc-empty";
+import { STARTERS, starterMarkdown, type StarterId } from "../../src/note-starters";
+import { Chip } from "../../src/ui/kit";
 import { plainText } from "../../src/note-text";
 import { readAloud } from "../../src/voice/expo-voice";
 import { useVoice } from "../../src/voice/use-voice";
@@ -65,6 +67,12 @@ import { rangeLabel, isDoneOn } from "../../src/tasks/dates";
 const TITLE_DEBOUNCE_MS = 400;
 
 /** The note behind its lock (P11): a note locked on this phone opens after the owner confirms. */
+const STARTER_LABEL = {
+  meeting: "starterMeeting",
+  checklist: "starterChecklist",
+  journal: "starterJournal",
+} as const satisfies Record<StarterId, string>;
+
 export default function NoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
@@ -926,6 +934,20 @@ function NoteEditorScreen() {
           <Text style={{ fontWeight: "700" }}>{t("emptyNoteHint")}</Text>
           <Text style={{ fontSize: 13, color: p.textSoft }}>{t("emptyNoteBlocks")}</Text>
           <Text style={{ fontSize: 13, color: p.textSoft }}>{t("emptyNoteLink")}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+            {STARTERS.map((id) => (
+              <Chip
+                key={id}
+                label={t(STARTER_LABEL[id])}
+                onPress={() =>
+                  bridge.send({
+                    type: "command",
+                    command: { name: "insertMarkdown", markdown: starterMarkdown(id, lang) },
+                  })
+                }
+              />
+            ))}
+          </View>
         </View>
       )}
       <WebView

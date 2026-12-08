@@ -14,6 +14,7 @@ import { saveStateKey } from "../../mobile/src/sync/banner";
 import { transcriptToMessage } from "../../mobile/src/dictation";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
 import { useDocEmpty } from "../../mobile/src/doc-empty";
+import { STARTERS, starterMarkdown, type StarterId } from "../../mobile/src/note-starters";
 import { plainText } from "../../mobile/src/note-text";
 import { restoreStored } from "../../mobile/src/versions";
 import { stateOf } from "../../mobile/src/templates";
@@ -35,6 +36,12 @@ function flatten(nodes: FolderNode[], depth = 0): { id: string; label: string }[
     ...flatten(n.children, depth + 1),
   ]);
 }
+
+const STARTER_LABEL = {
+  meeting: "starterMeeting",
+  checklist: "starterChecklist",
+  journal: "starterJournal",
+} as const satisfies Record<StarterId, string>;
 
 export function NotePage({ id }: { id: string }) {
   const { t, lang } = useT();
@@ -523,6 +530,22 @@ export function NotePage({ id }: { id: string }) {
           <b>{t("emptyNoteHint")}</b>
           <span>{t("emptyNoteBlocks")}</span>
           <span>{t("emptyNoteLink")}</span>
+          <span className="starters">
+            {STARTERS.map((id) => (
+              <button
+                key={id}
+                className="btn small ghost"
+                onClick={() =>
+                  bridge.send({
+                    type: "command",
+                    command: { name: "insertMarkdown", markdown: starterMarkdown(id, lang) },
+                  })
+                }
+              >
+                {t(STARTER_LABEL[id])}
+              </button>
+            ))}
+          </span>
         </div>
       )}
       <iframe

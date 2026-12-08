@@ -364,6 +364,16 @@ test.describe("A new empty note", () => {
   });
 });
 
+test.describe("Starting an empty note", () => {
+  test("a starter chip fills the note with its blocks and the hint goes", async ({ page }) => {
+    await open(page);
+    await newNote(page, "Starter");
+    await page.getByRole("button", { name: "Meeting notes" }).click();
+    await expect(editor(page).locator(".ProseMirror h2").first()).toHaveText("Attendees");
+    await expect(page.locator(".empty-hint")).toHaveCount(0);
+  });
+});
+
 test.describe("Plan my day opens by itself", () => {
   test("once on the first look of a day, when there is something to choose from", async ({
     page,

@@ -806,6 +806,12 @@ select.field {
   color: var(--soft);
   font-size: 13.5px;
 }
+.empty-hint .starters {
+  display: flex;
+  gap: 8px;
+  flex-basis: 100%;
+  margin-top: 6px;
+}
 .empty-hint b {
   color: var(--text);
 }
@@ -1324,6 +1330,10 @@ iframe.editor {
   .page.editor {
     min-height: calc(100vh - 64px - env(safe-area-inset-bottom));
     min-height: calc(100dvh - 64px - env(safe-area-inset-bottom));
+  }
+  /* the hint and the banners above the editor may grow: the editor gives way, not the page */
+  iframe.editor {
+    min-height: 280px;
   }
   .title {
     font-size: 28px;
