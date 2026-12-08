@@ -25,20 +25,39 @@ The canvas was drawn from screenshots of 28 Nov, so names below are the real one
   touching it.
 - Overdue "Let go": there is no archive. It was built as delete with Undo.
 - The parser span kinds are `date`, `time`, `repeat`, `list`, `priority` (no `tag`).
-- "Drag into the Calendar": built as a plain HTML drag on an hourly grid, not a 15-minute grid.
+- "Drag into the Calendar": built on a 15-minute grid on both the web (HTML drag, pull the bottom
+  edge to resize) and the phone (hold, then drag; a grip under a block resizes). The rules (snap,
+  resize, overlap columns, now line) are shared in `tasks/blocks.ts`. Only the web part has been run
+  in e2e; the phone part is type-checked but not yet tried on a device.
 - Reorder uses the existing `order` column; the plan's `day_order` is not needed.
 - Commits: PROJECT.md says "only when the user asks"; the user asked for commits in this work and
   for detailed English messages with no attribution lines.
 
 ## Done so far
 
-Ink + Pink theme, signature button, empty and finished Checklist, calm "from earlier" card, parser
-tint (web), coloured swipes (phone), Plan my day, Review, time blocks (web), Focus from a task
-(F on web, a Focus screen on the phone, a long-press menu), empty-note hint, widget restyle plus
-the ring and quick-add widgets, Plan my day that opens by itself (setting), a 9 pm review nudge, the
-note's Checklist banner, the quick-add send button.
+Ink + Pink theme, signature button, empty and finished Checklist (the empty one shows the logo; the
+finished card celebrates once a day; the finished group folds after five), calm "from earlier" card,
+parser tint (web), chips with an x in the phone's quick add, coloured swipes (phone), Plan my day,
+Review, time blocks on a 15-minute grid (web and phone), "Set time" in the phone's long-press menu,
+Focus from a task (F on web, a Focus screen on the phone, a long-press menu), D and T on a task and
+hover buttons (web), empty-note hint with three starters, the "/" menu as a card, widget restyle
+plus the ring and quick-add widgets, Plan my day that opens by itself (setting), a 9 pm review
+nudge, the note's Checklist banner, the quick-add send button.
 
-## Waiting for the user
+## Decided by the user (no work left on these)
 
-Note-task source of truth, daily-log storage, archive for Let go, defaults (work window, review
-time, start of day), and whether to review the Vietnamese copy.
+- Note and task link: keep it as it is (the note item is the truth).
+- Daily log: the "Daily log" note.
+- "Let go": stays a delete with Undo; no archive, so no `archived_at` and no migration.
+- Estimates, a load bar in Plan, saved Focus sessions and Focus hours in the week review: not now
+  (they would need `estimate_min` and a `focus_sessions` table).
+- Defaults stay: work window 9-18 (the grid shows 6-22 and grows), review nudge 21:00, day starts 4:00.
+- Not wanted: AI brain-dump, shared lists, habits with streaks.
+
+## Still open
+
+- Nothing has been run on a phone or emulator yet: icon, widgets, Plan, Review, Focus, Set time and
+  the phone's time blocks need a native dev build (`me.calmnote.app`; run `expo prebuild --clean`).
+- The Vietnamese copy has not been read by the user.
+- Outside the code: R2 credentials, `calmnote://auth/google` in `OAUTH_ALLOWED_REDIRECTS`, DNS, tag,
+  push and deploy.
