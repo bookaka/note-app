@@ -113,6 +113,27 @@ docker compose exec api /api admin account-limit
 If `storage-check` fails, its message names the setting that is wrong. Fix `.env`, then
 `docker compose up -d api`.
 
+### Asking your notes (the embedding service)
+
+The `embed` service turns the text of your notes into vectors, so a question such as "what did I
+note about the rent" finds the note even when it uses other words. Your notes are only ever sent to
+this service, on this machine, never to a third party.
+
+- It runs the model `intfloat/multilingual-e5-small` (Vietnamese and English, 384 dimensions) and
+  needs about 0.85 GB of memory (`mem_limit: 1g`). On a 4 GB server that leaves little room beside
+  the database (1.5 GB), the API (0.75 GB) and Caddy (0.25 GB): watch `docker stats` the first week.
+- The first start downloads the model (about 470 MB) into the `embeddata` volume. It can take many
+  minutes on a slow line; the health check waits up to 20 minutes. `docker compose logs -f embed`
+  says `Ready` when it is done. After that it needs no network.
+- The API indexes notes in the background about 20 seconds after their last change, so the first
+  start with many notes takes a while: new notes are findable at once, old ones as the backlog clears.
+- Postgres is the `pgvector/pgvector:pg17` image. Restore a backup into the same image, not a plain
+  `postgres` one: the dump creates the `vector` extension.
+- To turn it off, remove the `embed` service and `EMBED_URL` from the API: the route disappears and
+  nothing is indexed. The search on the phone and web keeps working with the words on the device.
+- Changing `EMBED_MODEL` to another model makes the API index every note again (vectors of different
+  models are never compared). A model with another vector size needs a new migration.
+
 ## 6. Backups
 
 ```bash

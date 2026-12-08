@@ -35,12 +35,13 @@ type Config struct {
 	AuditLogPath          string // optional file the audit lines are also appended to (kept outside the database)
 	AttachmentsDir        string // where attachment bytes are stored (with the object store: only uploads on their way)
 	Attachments           AttachmentStore
-	AttachmentQuotaBytes  int64  // the most attachment bytes one account may upload
-	AIProvider            string // "" or "disabled": AI answers off; see internal/ai
-	AIDailyRequests       int    // AI requests per user per UTC day
-	AIDailyTokens         int64  // AI tokens per user per UTC day
-	EmbedURL              string // the embedding service (text-embeddings-inference); empty turns "ask your notes" off
-	EmbedModel            string // its model name, kept with every vector so a changed model is noticed
+	AttachmentQuotaBytes  int64         // the most attachment bytes one account may upload
+	AIProvider            string        // "" or "disabled": AI answers off; see internal/ai
+	AIDailyRequests       int           // AI requests per user per UTC day
+	AIDailyTokens         int64         // AI tokens per user per UTC day
+	EmbedURL              string        // the embedding service (text-embeddings-inference); empty turns "ask your notes" off
+	EmbedModel            string        // its model name, kept with every vector so a changed model is noticed
+	EmbedDelay            time.Duration // how long a note must stay unchanged before it is indexed
 	// MCPEnabled turns on the agent endpoint (/mcp) and its sign-in (/oauth/*, /.well-known/*). Off by
 	// default: it lets AI agents act on a person's notes, so the operator chooses to open it.
 	MCPEnabled bool
@@ -255,6 +256,14 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.AIProvider = strings.TrimSpace(getenv("AI_PROVIDER"))
 	cfg.EmbedURL = strings.TrimSpace(getenv("EMBED_URL"))
 	cfg.EmbedModel = strings.TrimSpace(getenv("EMBED_MODEL"))
+	cfg.EmbedDelay = 20 * time.Second
+	if v := strings.TrimSpace(getenv("EMBED_INDEX_DELAY")); v != "" {
+		if d, err := time.ParseDuration(v); err != nil || d < 0 || d > time.Hour {
+			bad("EMBED_INDEX_DELAY", "must be a duration between 0s and 1h, such as 20s")
+		} else {
+			cfg.EmbedDelay = d
+		}
+	}
 	if cfg.EmbedURL != "" {
 		if u, err := url.Parse(cfg.EmbedURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			bad("EMBED_URL", "must be an http or https address, such as http://embed:80")

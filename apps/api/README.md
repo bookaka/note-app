@@ -118,6 +118,21 @@ Caddy's local CA, plain HTTP on 127.0.0.1:8081 only redirects, the proxied serve
 a throwaway compose project, checks it, and removes it. To run it by hand:
 `docker compose --profile tls up -d db api-tls caddy`.
 
+## Asking your notes (recall)
+
+`POST /v1/recall` finds the passages of the notes you can read that best answer a question, by
+meaning and by words together (`internal/recall`). Notes are cut into passages, embedded by the
+`embed` service (`EMBED_URL`, `EMBED_MODEL`; the compose files start it) and stored with pgvector
+(`note_chunks`, migration 0027). The indexer runs in the background `EMBED_INDEX_DELAY` (default
+20s) after a note's last change. Without `EMBED_URL` the route is not mounted and nothing is indexed.
+Nothing goes to a third party. Quality check with the real model (skipped unless the variable is set):
+
+```powershell
+docker compose up -d embed
+$env:RECALL_EMBED_URL = "http://127.0.0.1:8090"
+go test -tags integration -run RealModel -v ./internal/recall/
+```
+
 ## AI answers (P8)
 
 Off until a provider is configured. To add one: implement `ai.Provider` in `internal/ai/<name>.go`

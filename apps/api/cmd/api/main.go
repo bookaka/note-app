@@ -178,7 +178,8 @@ func run(cfg config.Config, log *slog.Logger) error {
 	if cfg.EmbedURL != "" {
 		embedder := recall.NewHTTPEmbedder(cfg.EmbedURL, cfg.EmbedModel)
 		recallSearcher = recall.NewSearcher(pool, embedder)
-		go recall.NewIndexer(pool, bodySvc, embedder, log, 20*time.Second).Run(ctx, 15*time.Second)
+		every := min(15*time.Second, max(cfg.EmbedDelay/2, time.Second))
+		go recall.NewIndexer(pool, bodySvc, embedder, log, cfg.EmbedDelay).Run(ctx, every)
 	}
 	go purgeLoop(ctx, lifecycleSvc, cfg.PurgeInterval, log)
 	go sweepLoop(ctx, attachmentSvc, log)

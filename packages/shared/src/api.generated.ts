@@ -1164,6 +1164,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recall": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask your notes a question in plain words
+         * @description Finds the passages of your notes that best answer the question, by meaning and by words
+         *     together, and returns them with the note they came from. Only notes you can read are searched
+         *     (your own and the ones validly shared with you); notes in the trash are never found. Nothing is
+         *     sent to a third party: the vectors come from an embedding service on the same machine. Without
+         *     that service the route does not exist (404). When it is down for a moment the search uses words
+         *     only and says so in `mode`.
+         *
+         *     A time in the question ("hôm qua", "tuần trước", "tháng 10", "last month") narrows the search to
+         *     notes changed in that time and is returned in `when`. The server does not guess a time for a
+         *     vague phrase such as "bữa trước". `timezone` says where midnight is.
+         */
+        post: operations["recallNotes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notes/{id}/versions": {
         parameters: {
             query?: never;
@@ -2030,6 +2063,53 @@ export interface components {
         AISummaryRequest: {
             /** Format: uuid */
             note_id: string;
+        };
+        RecallRequest: {
+            question: string;
+            /** @description An IANA time zone name such as `Asia/Ho_Chi_Minh`. UTC when missing or unknown. */
+            timezone?: string;
+            tag?: string;
+            /** @description The most notes returned. 8 when 0 or missing. */
+            limit?: number;
+        };
+        RecallResult: {
+            hits: components["schemas"]["RecallHit"][];
+            /** @enum {string} */
+            mode: "meaning" | "words";
+            /** @description The time found in the question, or null. */
+            when: components["schemas"]["RecallRange"] | null;
+        };
+        RecallRange: {
+            /** Format: date-time */
+            from: string;
+            /**
+             * Format: date-time
+             * @description Exclusive.
+             */
+            to: string;
+            /** @description The words of the question that were understood as a time. */
+            label: string;
+        };
+        RecallHit: {
+            /** Format: uuid */
+            note_id: string;
+            title: string;
+            tags: string[];
+            /** Format: date-time */
+            updated_at: string;
+            score: number;
+            /**
+             * @description Cosine similarity of the closest passage to the question, 0 to 1 (0 when only words were
+             *     used). The e5 models give most text more than 0.7, so compare hits with each other; it is
+             *     not a pass mark.
+             */
+            similarity: number;
+            passages: components["schemas"]["RecallPassage"][];
+        };
+        RecallPassage: {
+            seq: number;
+            heading: string;
+            text: string;
         };
         AIAskRequest: {
             question: string;
@@ -4298,6 +4378,40 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
             503: components["responses"]["AIUnavailable"];
+        };
+    };
+    recallNotes: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecallRequest"];
+            };
+        };
+        responses: {
+            /** @description The notes that answer best, best first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
         };
     };
     listNoteVersions: {

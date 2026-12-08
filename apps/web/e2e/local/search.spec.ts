@@ -45,6 +45,21 @@ test.describe("Finding things", () => {
     await expect(page.getByRole("link", { name: /Pinned thing/ })).toHaveCount(0);
   });
 
+  test("a question about what to do is answered from the task list, offline", async ({ page }) => {
+    await open(page);
+    await quickAdd(page, "Pay the bill today");
+    await quickAdd(page, "Plan the trip tomorrow");
+    await open(page, "search");
+    const box = page.getByRole("textbox");
+    await box.fill("what do I need to do today");
+    const list = page.getByTestId("intent-tasks");
+    await expect(list).toContainText("Pay the bill");
+    await expect(list).not.toContainText("Plan the trip");
+    // one word is a search for that word, not a question
+    await box.fill("task");
+    await expect(page.getByTestId("intent-tasks")).toHaveCount(0);
+  });
+
   test("when nothing is found it offers to drop the filters, or to make what was looked for", async ({
     page,
   }) => {

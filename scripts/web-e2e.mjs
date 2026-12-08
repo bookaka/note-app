@@ -168,6 +168,10 @@ async function main() {
         LOG_LEVEL: "warn",
         CORS_ALLOWED_ORIGINS: LIVE_ORIGIN,
         ATTACHMENTS_DIR: attachmentsDir,
+        // "Ask your notes" needs the embedding service; E2E_EMBED_URL turns it on for the live tests
+        ...(process.env.E2E_EMBED_URL
+          ? { EMBED_URL: process.env.E2E_EMBED_URL, EMBED_INDEX_DELAY: "1s" }
+          : {}),
       },
       stdio: ["ignore", "ignore", "inherit"],
     });

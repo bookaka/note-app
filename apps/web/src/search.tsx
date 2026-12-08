@@ -11,11 +11,14 @@ import {
   wantsNotes,
   wantsTasks,
 } from "../../mobile/src/search-query";
+import { useRecallWith } from "../../mobile/src/sync/recall-hook";
+import { taskIntent, tasksFor, type TaskIntent } from "../../mobile/src/tasks/intent";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
 import { TaskLine } from "./checklist";
 import { NoteLine } from "./notes";
 import { TaskSheet } from "./task-sheet";
 import type { Task } from "../../mobile/src/tasks/model";
+import { useSession } from "./sync";
 import { Icon, go } from "./ui";
 
 export function SearchPage() {
@@ -32,6 +35,18 @@ export function SearchPage() {
   });
   const { tasks, today } = useTasks();
   const [open, setOpen] = useState<Task | null>(null);
+  // "what do I need to do today": answered from the task list in this browser
+  const intent = useMemo(
+    () => (q.trim() === "" || hasOperators(parsed) ? null : taskIntent(parsed.text, today)),
+    [q, parsed, today],
+  );
+  const intentHits = useMemo(
+    () => (intent ? tasksFor(intent, tasks, today) : []),
+    [intent, tasks, today],
+  );
+  // "what did I note about the rent": answered by the server from the meaning of your notes
+  const { api, state } = useSession();
+  const { result: meaning, loading: asking } = useRecallWith(api, state === "signed_in", q);
   const matching = useMemo(
     () =>
       active && wantsTasks(parsed) ? tasks.filter((x) => taskMatches(x, parsed)).slice(0, 30) : [],
@@ -78,36 +93,57 @@ export function SearchPage() {
           </div>
         </div>
       )}
-      {active && hits.length === 0 && matching.length === 0 && (
-        <div className="empty">
-          <div>{parsed.text !== "" ? t("noResultsFor", { q: parsed.text }) : t("noResults")}</div>
-          <div className="suggest">
-            {noResultActions(parsed).map((a) =>
-              a === "clear" ? (
-                <button key={a} onClick={() => setQ(parsed.text)}>
-                  {t("clearFilters")}
-                </button>
-              ) : a === "note" ? (
-                <button
-                  key={a}
-                  onClick={() => go(`#/note/${store.createNote({ title: parsed.text }).id}`)}
-                >
-                  {t("createNoteNamed", { q: parsed.text })}
-                </button>
-              ) : (
-                <button
-                  key={a}
-                  onClick={() => {
-                    store.createTask({ title: parsed.text, day: today });
-                    go("#/");
-                  }}
-                >
-                  {t("addTaskNamed", { q: parsed.text })}
-                </button>
-              ),
+      {active &&
+        hits.length === 0 &&
+        matching.length === 0 &&
+        intent === null &&
+        !asking &&
+        (meaning?.hits.length ?? 0) === 0 && (
+          <div className="empty">
+            <div>{parsed.text !== "" ? t("noResultsFor", { q: parsed.text }) : t("noResults")}</div>
+            <div className="suggest">
+              {noResultActions(parsed).map((a) =>
+                a === "clear" ? (
+                  <button key={a} onClick={() => setQ(parsed.text)}>
+                    {t("clearFilters")}
+                  </button>
+                ) : a === "note" ? (
+                  <button
+                    key={a}
+                    onClick={() => go(`#/note/${store.createNote({ title: parsed.text }).id}`)}
+                  >
+                    {t("createNoteNamed", { q: parsed.text })}
+                  </button>
+                ) : (
+                  <button
+                    key={a}
+                    onClick={() => {
+                      store.createTask({ title: parsed.text, day: today });
+                      go("#/");
+                    }}
+                  >
+                    {t("addTaskNamed", { q: parsed.text })}
+                  </button>
+                ),
+              )}
+            </div>
+          </div>
+        )}
+      {intent !== null && (
+        <>
+          <div className="label">{t(intentLabel(intent))}</div>
+          <div className="card" data-testid="intent-tasks">
+            {intentHits.length === 0 ? (
+              <div className="sub pad">{t("intentNothing")}</div>
+            ) : (
+              intentHits
+                .slice(0, 30)
+                .map(({ task, day }) => (
+                  <TaskLine key={`${task.id}-${day}`} task={task} today={today} onOpen={setOpen} />
+                ))
             )}
           </div>
-        </div>
+        </>
       )}
       {matching.length > 0 && (
         <>
@@ -129,7 +165,52 @@ export function SearchPage() {
           </div>
         </>
       )}
+      {(asking || (meaning?.hits.length ?? 0) > 0) && (
+        <>
+          <div className="label">{t("recallMeaning")}</div>
+          {meaning?.when && (
+            <div className="sub">{t("recallWhen", { label: meaning.when.label })}</div>
+          )}
+          {meaning?.mode === "words" && <div className="sub">{t("recallWordsOnly")}</div>}
+          {(meaning?.hits.length ?? 0) > 0 && (
+            <div className="card" data-testid="meaning-hits">
+              {meaning?.hits.map((h) => (
+                <a key={h.note_id} className="hit" href={`#/note/${h.note_id}`}>
+                  <b>{h.title || t("untitled")}</b>
+                  <span className="sub">
+                    {new Date(h.updated_at).toLocaleDateString()}
+                    {h.passages.length > 1
+                      ? ` · ${t("recallPassages", { n: h.passages.length })}`
+                      : ""}
+                  </span>
+                  {h.passages.slice(0, 2).map((ps) => (
+                    <span key={ps.seq} className="passage">
+                      {ps.heading !== "" ? `${ps.heading}: ` : ""}
+                      {ps.text}
+                    </span>
+                  ))}
+                </a>
+              ))}
+            </div>
+          )}
+        </>
+      )}
       {open && <TaskSheet task={open} onClose={() => setOpen(null)} />}
     </div>
   );
+}
+
+function intentLabel(intent: TaskIntent) {
+  switch (intent.kind) {
+    case "today":
+      return "intentToday" as const;
+    case "overdue":
+      return "intentOverdue" as const;
+    case "day":
+      return intent.word === "tomorrow"
+        ? ("intentTomorrow" as const)
+        : ("intentYesterday" as const);
+    case "week":
+      return intent.word === "this" ? ("intentThisWeek" as const) : ("intentNextWeek" as const);
+  }
 }

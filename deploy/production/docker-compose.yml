@@ -60,7 +60,21 @@ services:
   # 470 MB into the embeddata volume); after that it needs no network (see docs/deploy-calmnote.md).
   embed:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8@sha256:8de25e75ce39617f17f2f6c77d60a4f75b65e779ed5005420eb1400072a15c1c
-    command: ["--model-id", "${EMBED_MODEL:-intfloat/multilingual-e5-small}", "--port", "80", "--max-client-batch-size", "16", "--max-batch-tokens", "1024", "--max-batch-requests", "2", "--tokenization-workers", "1"]
+    command:
+      [
+        "--model-id",
+        "${EMBED_MODEL:-intfloat/multilingual-e5-small}",
+        "--port",
+        "80",
+        "--max-client-batch-size",
+        "16",
+        "--max-batch-tokens",
+        "1024",
+        "--max-batch-requests",
+        "2",
+        "--tokenization-workers",
+        "1",
+      ]
     volumes:
       - embeddata:/data
     healthcheck:

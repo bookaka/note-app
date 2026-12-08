@@ -91,7 +91,21 @@ services:
   # the embeddata volume; the text of your notes is only ever sent here, on this machine.
   embed:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8@sha256:8de25e75ce39617f17f2f6c77d60a4f75b65e779ed5005420eb1400072a15c1c
-    command: ["--model-id", "${EMBED_MODEL:-intfloat/multilingual-e5-small}", "--port", "80", "--max-client-batch-size", "16", "--max-batch-tokens", "1024", "--max-batch-requests", "2", "--tokenization-workers", "1"]
+    command:
+      [
+        "--model-id",
+        "${EMBED_MODEL:-intfloat/multilingual-e5-small}",
+        "--port",
+        "80",
+        "--max-client-batch-size",
+        "16",
+        "--max-batch-tokens",
+        "1024",
+        "--max-batch-requests",
+        "2",
+        "--tokenization-workers",
+        "1",
+      ]
     ports:
       - "127.0.0.1:${EMBED_PORT:-8090}:80"
     volumes:

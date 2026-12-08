@@ -4,7 +4,7 @@
  */
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NoteRow } from "../../src/components/note-row";
 import { errorKey } from "../../src/errors";
@@ -19,6 +19,8 @@ import {
   wantsNotes,
   wantsTasks,
 } from "../../src/search-query";
+import { taskIntent, tasksFor, type TaskIntent } from "../../src/tasks/intent";
+import { useRecall } from "../../src/sync/use-recall";
 import { useTasks } from "../../src/tasks/use-tasks";
 import { parseVoiceCommand } from "../../src/voice/commands";
 import { useVoice } from "../../src/voice/use-voice";
@@ -58,6 +60,18 @@ export default function SearchScreen() {
     () => (active && wantsTasks(parsed) ? tasks.filter((x) => taskMatches(x, parsed)) : []),
     [tasks, parsed, active],
   );
+
+  // "what do I need to do today": answered from the task list on this device
+  const intent = useMemo(
+    () => (query === "" || hasOperators(parsed) ? null : taskIntent(parsed.text, today)),
+    [query, parsed, today],
+  );
+  const intentHits = useMemo(
+    () => (intent ? tasksFor(intent, tasks, today) : []),
+    [intent, tasks, today],
+  );
+  // "what did I note about the rent": answered by the server from the meaning of your notes
+  const { result: meaning, loading: asking } = useRecall(query);
 
   const command = () =>
     voice.listen((spoken) => {
@@ -157,38 +171,60 @@ export default function SearchScreen() {
             </View>
           </>
         )}
-        {active && found.length === 0 && notes.length === 0 && (
-          <>
-            <Text style={{ color: p.textMuted, textAlign: "center", marginTop: 32 }}>
-              {parsed.text !== "" ? t("noResultsFor", { q: parsed.text }) : t("noResults")}
-            </Text>
-            <View style={{ gap: 8, alignItems: "center" }}>
-              {noResultActions(parsed).map((a) => (
-                <Chip
-                  key={a}
-                  selected={false}
-                  label={
-                    a === "clear"
-                      ? t("clearFilters")
-                      : a === "note"
-                        ? t("createNoteNamed", { q: parsed.text })
-                        : t("addTaskNamed", { q: parsed.text })
-                  }
-                  onPress={() => {
-                    if (a === "clear") setText(parsed.text);
-                    else if (a === "note")
-                      router.push(`/note/${store.createNote({ title: parsed.text }).id}`);
-                    else {
-                      store.createTask({ title: parsed.text, day: today });
-                      router.navigate("/");
+        {active &&
+          found.length === 0 &&
+          notes.length === 0 &&
+          intent === null &&
+          !asking &&
+          (meaning?.hits.length ?? 0) === 0 && (
+            <>
+              <Text style={{ color: p.textMuted, textAlign: "center", marginTop: 32 }}>
+                {parsed.text !== "" ? t("noResultsFor", { q: parsed.text }) : t("noResults")}
+              </Text>
+              <View style={{ gap: 8, alignItems: "center" }}>
+                {noResultActions(parsed).map((a) => (
+                  <Chip
+                    key={a}
+                    selected={false}
+                    label={
+                      a === "clear"
+                        ? t("clearFilters")
+                        : a === "note"
+                          ? t("createNoteNamed", { q: parsed.text })
+                          : t("addTaskNamed", { q: parsed.text })
                     }
-                  }}
-                />
-              ))}
-            </View>
-          </>
-        )}
+                    onPress={() => {
+                      if (a === "clear") setText(parsed.text);
+                      else if (a === "note")
+                        router.push(`/note/${store.createNote({ title: parsed.text }).id}`);
+                      else {
+                        store.createTask({ title: parsed.text, day: today });
+                        router.navigate("/");
+                      }
+                    }}
+                  />
+                ))}
+              </View>
+            </>
+          )}
 
+        {intent !== null && (
+          <View style={{ gap: 8 }}>
+            <SectionLabel>{t(intentLabel(intent))}</SectionLabel>
+            <Card>
+              {intentHits.length === 0 ? (
+                <Text style={{ color: p.textMuted, padding: 16 }}>{t("intentNothing")}</Text>
+              ) : (
+                intentHits.slice(0, 30).map(({ task, day }, i) => (
+                  <View key={`${task.id}-${day}`}>
+                    {i > 0 && <Divider />}
+                    <TaskRow task={task} today={today} showDay={intent.kind !== "today"} />
+                  </View>
+                ))
+              )}
+            </Card>
+          </View>
+        )}
         {found.length > 0 && (
           <View style={{ gap: 8 }}>
             <SectionLabel>{t("groupTasks")}</SectionLabel>
@@ -215,12 +251,76 @@ export default function SearchScreen() {
             </Card>
           </View>
         )}
+        {(asking || (meaning?.hits.length ?? 0) > 0) && (
+          <View style={{ gap: 8 }}>
+            <SectionLabel>{t("recallMeaning")}</SectionLabel>
+            {meaning?.when && (
+              <Text style={{ color: p.textMuted, fontSize: 12.5 }}>
+                {t("recallWhen", { label: meaning.when.label })}
+              </Text>
+            )}
+            {meaning?.mode === "words" && (
+              <Text style={{ color: p.textMuted, fontSize: 12.5 }}>{t("recallWordsOnly")}</Text>
+            )}
+            {asking && meaning === null && <ActivityIndicator />}
+            {(meaning?.hits.length ?? 0) > 0 && (
+              <Card>
+                {meaning?.hits.map((h, i) => (
+                  <View key={h.note_id}>
+                    {i > 0 && <Divider inset={16} />}
+                    <Pressable
+                      onPress={() => router.push(`/note/${h.note_id}`)}
+                      accessibilityRole="link"
+                      style={styles.hit}
+                    >
+                      <Text style={{ fontWeight: "700", fontSize: 15 }} numberOfLines={1}>
+                        {h.title || t("untitled")}
+                      </Text>
+                      <Text style={{ color: p.textMuted, fontSize: 12 }}>
+                        {new Date(h.updated_at).toLocaleDateString()}
+                        {h.passages.length > 1
+                          ? ` · ${t("recallPassages", { n: h.passages.length })}`
+                          : ""}
+                      </Text>
+                      {h.passages.slice(0, 2).map((ps) => (
+                        <Text
+                          key={ps.seq}
+                          style={{ color: p.text, fontSize: 13.5, lineHeight: 19 }}
+                          numberOfLines={3}
+                        >
+                          {ps.heading !== "" ? `${ps.heading}: ` : ""}
+                          {ps.text}
+                        </Text>
+                      ))}
+                    </Pressable>
+                  </View>
+                ))}
+              </Card>
+            )}
+          </View>
+        )}
       </ScrollView>
     </Screen>
   );
 }
 
+function intentLabel(intent: TaskIntent) {
+  switch (intent.kind) {
+    case "today":
+      return "intentToday" as const;
+    case "overdue":
+      return "intentOverdue" as const;
+    case "day":
+      return intent.word === "tomorrow"
+        ? ("intentTomorrow" as const)
+        : ("intentYesterday" as const);
+    case "week":
+      return intent.word === "this" ? ("intentThisWeek" as const) : ("intentNextWeek" as const);
+  }
+}
+
 const styles = StyleSheet.create({
   field: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16 },
   input: { flex: 1, fontSize: 15, paddingVertical: 0 },
+  hit: { paddingHorizontal: 16, paddingVertical: 12, gap: 4 },
 });
