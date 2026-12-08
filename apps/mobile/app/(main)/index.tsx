@@ -5,7 +5,7 @@
  */
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../src/ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GettingStartedCard } from "../../src/components/getting-started-card";
@@ -486,22 +486,11 @@ export default function ChecklistScreen() {
 
         {groups.length === 0 && !(filter === "today" && prog.total > 0) && (
           <View style={{ alignItems: "center", gap: 10, marginTop: 48, paddingHorizontal: 24 }}>
-            <View
-              style={{
-                width: 64,
-                height: 64,
-                borderRadius: 32,
-                backgroundColor: p.accentSoft,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon
-                name={filter === "today" ? "sun" : filter === "upcoming" ? "calendar" : "inbox"}
-                size={28}
-                color={p.accent}
-              />
-            </View>
+            <Image
+              source={LOGO}
+              style={{ width: 72, height: 72, borderRadius: 18 }}
+              accessible={false}
+            />
             <Text style={{ textAlign: "center", color: p.textMuted, lineHeight: 21 }}>
               {filter === "today"
                 ? `${t("dayClearTitle")}
@@ -601,6 +590,8 @@ ${t("dayClearText")}`
 }
 
 const DONE_SHOWN = 5;
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro bundles an image by require
+const LOGO = require("../../assets/icon.png") as number;
 
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },

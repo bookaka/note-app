@@ -2692,3 +2692,9 @@ html {
     animation: none;
   }
 }
+
+.empty-logo {
+  display: block;
+  margin: 0 auto 6px;
+  border-radius: 18px;
+}

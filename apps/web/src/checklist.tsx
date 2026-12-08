@@ -657,12 +657,7 @@ export function ChecklistPage() {
       )}
       {groups.length === 0 && !(filter === "today" && prog.total > 0) && (
         <div className="empty">
-          <span className="empty-icon">
-            <Icon
-              name={filter === "today" ? "sun" : filter === "upcoming" ? "calendar" : "task"}
-              size={28}
-            />
-          </span>
+          <img className="empty-logo" src="icon.svg" alt="" width={72} height={72} />
           <div>
             {filter === "today"
               ? t("dayClearTitle")
