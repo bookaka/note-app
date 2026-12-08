@@ -320,3 +320,16 @@ export function dayKind(
 }
 
 export { toDay };
+
+/** The text with what was read as the given kinds taken out (for a chip's "x"), spaces tidied. */
+export function stripSpans(parsed: Pick<Parsed, "text" | "spans">, kinds: SpanKind[]): string {
+  let out = "";
+  let at = 0;
+  for (const s of parsed.spans) {
+    if (!kinds.includes(s.kind)) continue;
+    out += parsed.text.slice(at, s.start);
+    at = s.end;
+  }
+  out += parsed.text.slice(at);
+  return out.replace(/\s{2,}/g, " ").replace(/^\s+/, "");
+}

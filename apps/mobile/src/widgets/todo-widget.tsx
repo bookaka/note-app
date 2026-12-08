@@ -36,10 +36,12 @@ export function TodoWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
       clickAction="OPEN_APP"
     >
       <FlexWidget style={{ flexDirection: "row", alignItems: "center", width: "match_parent" }}>
-        <TextWidget
-          text={labels.title}
-          style={{ fontSize: 15, fontWeight: "700", color: "#121016", flex: 1 }}
-        />
+        <FlexWidget style={{ flex: 1 }}>
+          <TextWidget
+            text={labels.title}
+            style={{ fontSize: 15, fontWeight: "700", color: "#121016" }}
+          />
+        </FlexWidget>
         {/* + opens the quick add of the app */}
         <FlexWidget
           style={{

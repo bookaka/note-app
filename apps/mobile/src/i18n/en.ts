@@ -590,6 +590,7 @@ export const en: Record<MessageKey, string> = {
   remindBefore: "Remind me before it starts",
   remindNone: "No reminder",
   quickAddTitle: "New task",
+  chipRemove: "Remove",
   quickAddHint: "Try “call client tomorrow 9-10am #work !”",
   taskTitlePlaceholder: "What needs doing?",
   addTaskAction: "Add",

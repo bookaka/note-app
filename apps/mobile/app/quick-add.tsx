@@ -14,7 +14,7 @@ import { useStore, useStoreQuery, useT } from "../src/store/provider";
 import { rangeLabel } from "../src/tasks/dates";
 import { defaultRemind, type TimeValue } from "../src/tasks/edit";
 import { relativeDay } from "../src/tasks/format";
-import { parseQuickAdd } from "../src/tasks/parse";
+import { parseQuickAdd, stripSpans, type SpanKind } from "../src/tasks/parse";
 import { useClock } from "../src/tasks/use-tasks";
 import { useVoice } from "../src/voice/use-voice";
 import { Icon } from "../src/ui/icon";
@@ -38,10 +38,12 @@ export default function QuickAddSheet() {
   const [manual, setManual] = useState<TimeValue | null>(null);
   const [priority, setPriority] = useState<boolean | null>(null);
   const [details, setDetails] = useState(false);
+  /** The day that came with the screen (from the calendar) was taken off by hand. */
+  const [presetCleared, setPresetCleared] = useState(false);
   const parsed = useMemo(() => parseQuickAdd(text, today), [text, today]);
 
   const value: TimeValue = manual ?? {
-    day: parsed.day ?? presetDay ?? null,
+    day: parsed.day ?? (presetCleared ? null : (presetDay ?? null)),
     startMin: parsed.startMin,
     endMin: parsed.endMin,
     remindMin: parsed.startMin !== null ? remind : null,
@@ -86,6 +88,23 @@ export default function QuickAddSheet() {
     at = s.end;
   }
   if (at < parsed.text.length) pieces.push({ key: `t${at}`, text: parsed.text.slice(at) });
+
+  /** A chip's "x": what came from the words leaves the words; what was set by hand is cleared. */
+  const removeChip = (kinds: SpanKind[]) => {
+    setText(stripSpans(parsed, kinds));
+    if (manual !== null) {
+      setManual({
+        ...manual,
+        ...(kinds.includes("date") ? { day: null } : {}),
+        ...(kinds.includes("time") ? { startMin: null, endMin: null, remindMin: null } : {}),
+        ...(kinds.includes("repeat") ? { repeat: "none" as const } : {}),
+      });
+    }
+  };
+  const clearWhen = () => {
+    removeChip(["date", "time"]);
+    if (manual === null) setPresetCleared(true);
+  };
 
   const when = [
     value.day !== null ? relativeDay(lang, value.day, today) : "",
@@ -151,6 +170,16 @@ export default function QuickAddSheet() {
           >
             {when !== "" ? when : t("pickDay")}
           </Text>
+          {when !== "" && (
+            <Pressable
+              onPress={clearWhen}
+              accessibilityRole="button"
+              accessibilityLabel={t("chipRemove")}
+              hitSlop={8}
+            >
+              <Icon name="x" size={14} color={p.textMuted} />
+            </Pressable>
+          )}
         </Pressable>
         {value.remindMin !== null && (
           <View style={[styles.chip, { backgroundColor: p.fill }]}>
@@ -166,11 +195,27 @@ export default function QuickAddSheet() {
             <Text style={{ fontSize: 13, color: p.textMuted }}>
               {value.repeat === "daily" ? t("repeatDaily") : t("repeatWeekly")}
             </Text>
+            <Pressable
+              onPress={() => removeChip(["repeat"])}
+              accessibilityRole="button"
+              accessibilityLabel={t("chipRemove")}
+              hitSlop={8}
+            >
+              <Icon name="x" size={14} color={p.textMuted} />
+            </Pressable>
           </View>
         )}
         {parsed.list !== "" && (
           <View style={[styles.chip, { backgroundColor: p.fill }]}>
             <Text style={{ fontSize: 13, color: p.textMuted }}>{parsed.list}</Text>
+            <Pressable
+              onPress={() => removeChip(["list"])}
+              accessibilityRole="button"
+              accessibilityLabel={t("chipRemove")}
+              hitSlop={8}
+            >
+              <Icon name="x" size={14} color={p.textMuted} />
+            </Pressable>
           </View>
         )}
         <Pressable

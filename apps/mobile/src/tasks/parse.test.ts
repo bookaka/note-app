@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQuickAdd } from "./parse";
+import { parseQuickAdd, stripSpans } from "./parse";
 
 // 2026-11-25 is a Wednesday.
 const TODAY = "2026-11-25";
@@ -116,5 +116,17 @@ describe("quick add (P14)", () => {
     const r = p("gọi A mai 9h #x");
     const parts = r.spans.map((s) => r.text.slice(s.start, s.end));
     expect(parts.sort()).toEqual(["#x", "9h", "mai"]);
+  });
+});
+
+describe("taking a chip out of the words", () => {
+  it("removes the day and time but keeps the title and list", () => {
+    const r = p("gọi A mai 9h #x");
+    expect(stripSpans(r, ["date", "time"])).toBe("gọi A #x");
+    expect(stripSpans(r, ["list"])).toBe("gọi A mai 9h");
+  });
+  it("leaves the text alone when nothing matches", () => {
+    const r = p("buy milk");
+    expect(stripSpans(r, ["date"])).toBe("buy milk");
   });
 });
