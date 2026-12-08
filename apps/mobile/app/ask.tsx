@@ -21,6 +21,7 @@ import {
 } from "react-native";
 import { type Palette, usePalette } from "../src/ui/theme";
 import { Text, TextInput } from "../src/ui/text";
+import { useKeyboardCover } from "../src/ui/use-keyboard-cover";
 import { useStore, useT } from "../src/store/provider";
 import {
   citation,
@@ -39,6 +40,7 @@ export default function ChatScreen() {
   const styles = useStyles();
   const p = usePalette();
   const { t } = useT();
+  const { ref: box, covered } = useKeyboardCover();
   const store = useStore();
   const { client, run } = useAi();
   const params = useLocalSearchParams<{ q?: string; note?: string }>();
@@ -81,111 +83,113 @@ export default function ChatScreen() {
   const open = (id: string) => router.push(`/note/${id}`);
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={90}
-    >
-      <ScrollView
-        ref={scroll}
+    <View ref={box} style={[styles.flex, { paddingBottom: covered }]}>
+      <KeyboardAvoidingView
         style={styles.flex}
-        contentContainerStyle={styles.screen}
-        keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={90}
       >
-        {scoped && (
-          <Text style={styles.meta}>
-            {t("chatAboutNote", { title: scoped.title || t("untitled") })}
-          </Text>
-        )}
-        {turns.length === 0 && (
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>{t("chatEmpty")}</Text>
-            {(["chatExample1", "chatExample2", "chatExample3"] as const).map((k) => (
-              <Pressable
-                key={k}
-                style={styles.example}
-                onPress={() => void send(t(k))}
-                accessibilityRole="button"
-              >
-                <Text style={styles.exampleText}>{t(k)}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-        {turns.map((turn) =>
-          turn.role === "user" ? (
-            <View key={turn.id} style={styles.userBubble}>
-              <Text selectable style={styles.userText}>
-                {turn.text}
-              </Text>
+        <ScrollView
+          ref={scroll}
+          style={styles.flex}
+          contentContainerStyle={styles.screen}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+        >
+          {scoped && (
+            <Text style={styles.meta}>
+              {t("chatAboutNote", { title: scoped.title || t("untitled") })}
+            </Text>
+          )}
+          {turns.length === 0 && (
+            <View style={styles.empty}>
+              <Text style={styles.emptyText}>{t("chatEmpty")}</Text>
+              {(["chatExample1", "chatExample2", "chatExample3"] as const).map((k) => (
+                <Pressable
+                  key={k}
+                  style={styles.example}
+                  onPress={() => void send(t(k))}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.exampleText}>{t(k)}</Text>
+                </Pressable>
+              ))}
             </View>
-          ) : (
-            <Answer
-              key={turn.id}
-              turn={turn}
-              styles={styles}
-              onOpen={open}
-              extraAllowed={allowExtra}
-              onTryExtra={() => {
-                const q = [...turns].reverse().find((x) => x.role === "user")?.text;
-                if (q) {
-                  setAllowExtra(true);
-                  void send(q, true);
-                }
-              }}
-            />
-          ),
-        )}
-        {busy && <ActivityIndicator accessibilityLabel={t("aiThinking")} />}
-      </ScrollView>
+          )}
+          {turns.map((turn) =>
+            turn.role === "user" ? (
+              <View key={turn.id} style={styles.userBubble}>
+                <Text selectable style={styles.userText}>
+                  {turn.text}
+                </Text>
+              </View>
+            ) : (
+              <Answer
+                key={turn.id}
+                turn={turn}
+                styles={styles}
+                onOpen={open}
+                extraAllowed={allowExtra}
+                onTryExtra={() => {
+                  const q = [...turns].reverse().find((x) => x.role === "user")?.text;
+                  if (q) {
+                    setAllowExtra(true);
+                    void send(q, true);
+                  }
+                }}
+              />
+            ),
+          )}
+          {busy && <ActivityIndicator accessibilityLabel={t("aiThinking")} />}
+        </ScrollView>
 
-      <View style={styles.bar}>
-        <View style={styles.extraRow}>
-          <View style={styles.flex}>
-            <Text style={styles.extraTitle}>{t("chatAllowExtra")}</Text>
-            <Text style={styles.metaSmall}>{t("chatAllowExtraHint")}</Text>
+        <View style={styles.bar}>
+          <View style={styles.extraRow}>
+            <View style={styles.flex}>
+              <Text style={styles.extraTitle}>{t("chatAllowExtra")}</Text>
+              <Text style={styles.metaSmall}>{t("chatAllowExtraHint")}</Text>
+            </View>
+            <Switch
+              value={allowExtra}
+              onValueChange={setAllowExtra}
+              trackColor={{ true: p.pink }}
+              accessibilityLabel={t("chatAllowExtra")}
+            />
           </View>
-          <Switch
-            value={allowExtra}
-            onValueChange={setAllowExtra}
-            trackColor={{ true: p.pink }}
-            accessibilityLabel={t("chatAllowExtra")}
-          />
+          <View style={styles.inputRow}>
+            <TextInput
+              style={styles.input}
+              value={input}
+              onChangeText={setInput}
+              placeholder={t("chatPlaceholder")}
+              multiline
+              maxLength={MAX_QUESTION_CHARS}
+              onSubmitEditing={() => void send(input)}
+            />
+            <Pressable
+              style={[styles.send, (busy || input.trim() === "") && styles.sendOff]}
+              onPress={() => void send(input)}
+              disabled={busy || input.trim() === ""}
+              accessibilityRole="button"
+              accessibilityLabel={t("chatSend")}
+            >
+              <Text style={styles.sendText}>{t("chatSend")}</Text>
+            </Pressable>
+          </View>
+          {turns.length > 0 && (
+            <Pressable
+              onPress={() => {
+                setTurns([]);
+                setAllowExtra(false);
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.link}>{t("chatNew")}</Text>
+            </Pressable>
+          )}
         </View>
-        <View style={styles.inputRow}>
-          <TextInput
-            style={styles.input}
-            value={input}
-            onChangeText={setInput}
-            placeholder={t("chatPlaceholder")}
-            multiline
-            maxLength={MAX_QUESTION_CHARS}
-            onSubmitEditing={() => void send(input)}
-          />
-          <Pressable
-            style={[styles.send, (busy || input.trim() === "") && styles.sendOff]}
-            onPress={() => void send(input)}
-            disabled={busy || input.trim() === ""}
-            accessibilityRole="button"
-            accessibilityLabel={t("chatSend")}
-          >
-            <Text style={styles.sendText}>{t("chatSend")}</Text>
-          </Pressable>
-        </View>
-        {turns.length > 0 && (
-          <Pressable
-            onPress={() => {
-              setTurns([]);
-              setAllowExtra(false);
-            }}
-            accessibilityRole="button"
-          >
-            <Text style={styles.link}>{t("chatNew")}</Text>
-          </Pressable>
-        )}
-      </View>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 

@@ -17,6 +17,7 @@ import {
   View,
 } from "react-native";
 import { Text, TextInput } from "../../../src/ui/text";
+import { useKeyboardCover } from "../../../src/ui/use-keyboard-cover";
 import { LockGate } from "../../../src/components/lock-gate";
 import { errorKey } from "../../../src/errors";
 import type { MessageKey } from "../../../src/i18n";
@@ -117,80 +118,86 @@ function Comments({ id }: { id: string }) {
       },
     ]);
 
+  const { ref: box, covered } = useKeyboardCover();
+
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={90}
-    >
-      <Stack.Screen options={{ title: t("comments") }} />
-      {error !== null && <Text style={styles.error}>{t(error)}</Text>}
-      {items === null && error === null && <ActivityIndicator style={styles.loading} />}
-      <FlatList
-        data={items ?? []}
-        keyExtractor={(c) => c.id}
-        ListEmptyComponent={
-          items === null ? undefined : <Text style={styles.empty}>{t("noComments")}</Text>
-        }
-        renderItem={({ item }) => {
-          const mine = item.author?.user_id === self;
-          const canRemove = !item.removed && (mine || owner !== null);
-          return (
-            <Pressable
-              style={styles.comment}
-              onLongPress={canRemove ? () => remove(item) : undefined}
-              accessibilityHint={canRemove ? t("removeCommentHint") : undefined}
-            >
-              <Text style={styles.meta}>
-                {item.author ? handleOf(item.author.email) : t("formerMember")} ·{" "}
-                {time(item.created_at)}
-              </Text>
-              {item.removed ? (
-                <Text style={styles.removed}>{t("commentRemoved")}</Text>
-              ) : (
-                <Text selectable>{item.body}</Text>
-              )}
-            </Pressable>
-          );
-        }}
-      />
-      {candidates.length > 0 && (
-        <View style={styles.mentions}>
-          {candidates.map((p) => (
-            <Pressable
-              key={p.user_id}
-              style={styles.mention}
-              onPress={() => {
-                setText(insertMention(text, p));
-                setPicked((old) => (old.some((o) => o.user_id === p.user_id) ? old : [...old, p]));
-              }}
-              accessibilityRole="button"
-            >
-              <Text>@{handleOf(p.email)}</Text>
-              <Text style={styles.meta}>{p.email}</Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-      <View style={styles.box}>
-        <TextInput
-          style={styles.input}
-          value={text}
-          onChangeText={setText}
-          placeholder={t("writeComment")}
-          multiline
-          maxLength={MAX_CHARS}
+    <View ref={box} style={[styles.screen, { paddingBottom: covered }]}>
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={90}
+      >
+        <Stack.Screen options={{ title: t("comments") }} />
+        {error !== null && <Text style={styles.error}>{t(error)}</Text>}
+        {items === null && error === null && <ActivityIndicator style={styles.loading} />}
+        <FlatList
+          data={items ?? []}
+          keyExtractor={(c) => c.id}
+          ListEmptyComponent={
+            items === null ? undefined : <Text style={styles.empty}>{t("noComments")}</Text>
+          }
+          renderItem={({ item }) => {
+            const mine = item.author?.user_id === self;
+            const canRemove = !item.removed && (mine || owner !== null);
+            return (
+              <Pressable
+                style={styles.comment}
+                onLongPress={canRemove ? () => remove(item) : undefined}
+                accessibilityHint={canRemove ? t("removeCommentHint") : undefined}
+              >
+                <Text style={styles.meta}>
+                  {item.author ? handleOf(item.author.email) : t("formerMember")} ·{" "}
+                  {time(item.created_at)}
+                </Text>
+                {item.removed ? (
+                  <Text style={styles.removed}>{t("commentRemoved")}</Text>
+                ) : (
+                  <Text selectable>{item.body}</Text>
+                )}
+              </Pressable>
+            );
+          }}
         />
-        <Pressable
-          style={[styles.send, (!text.trim() || sending) && styles.disabled]}
-          onPress={send}
-          disabled={!text.trim() || sending}
-          accessibilityRole="button"
-        >
-          <Text style={styles.sendText}>{t("send")}</Text>
-        </Pressable>
-      </View>
-    </KeyboardAvoidingView>
+        {candidates.length > 0 && (
+          <View style={styles.mentions}>
+            {candidates.map((p) => (
+              <Pressable
+                key={p.user_id}
+                style={styles.mention}
+                onPress={() => {
+                  setText(insertMention(text, p));
+                  setPicked((old) =>
+                    old.some((o) => o.user_id === p.user_id) ? old : [...old, p],
+                  );
+                }}
+                accessibilityRole="button"
+              >
+                <Text>@{handleOf(p.email)}</Text>
+                <Text style={styles.meta}>{p.email}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        <View style={styles.box}>
+          <TextInput
+            style={styles.input}
+            value={text}
+            onChangeText={setText}
+            placeholder={t("writeComment")}
+            multiline
+            maxLength={MAX_CHARS}
+          />
+          <Pressable
+            style={[styles.send, (!text.trim() || sending) && styles.disabled]}
+            onPress={send}
+            disabled={!text.trim() || sending}
+            accessibilityRole="button"
+          >
+            <Text style={styles.sendText}>{t("send")}</Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
