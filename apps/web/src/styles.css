@@ -1845,6 +1845,12 @@ kbd {
     display: none;
   }
 }
+/* the chat tab is for a wide screen: on the phone the search page and the note menu lead to it */
+@media (max-width: 720px) {
+  .nav a.wide-only {
+    display: none;
+  }
+}
 /* the Search tab is for the phone: on a wide screen the box and Ctrl K do the same */
 @media (min-width: 721px) {
   .nav a.phone-only {
@@ -2735,4 +2741,127 @@ html {
 }
 .pad {
   padding: 16px;
+}
+
+/* Chat with your notes */
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 220px;
+}
+.chat-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+  margin-top: 12px;
+}
+.chat-example {
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  padding: 11px 14px;
+  cursor: pointer;
+}
+.chat-user {
+  align-self: flex-end;
+  max-width: 85%;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 18px 18px 6px 18px;
+  padding: 10px 14px;
+  white-space: pre-wrap;
+}
+.chat-bot {
+  align-self: flex-start;
+  max-width: 94%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-radius: 18px 18px 18px 6px;
+  padding: 12px 14px;
+  line-height: 1.5;
+}
+.chat-bot p {
+  margin: 0;
+}
+.chat-point {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.chat-cite {
+  color: var(--accent-text);
+  font-weight: 700;
+  font-size: 13px;
+}
+.chat-quote {
+  color: var(--muted);
+  font-style: italic;
+  font-size: 13px;
+}
+.chat-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid var(--hair);
+  padding-top: 8px;
+}
+.chat-sources a {
+  color: var(--accent-text);
+}
+.chat-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px dashed var(--warn);
+  border-radius: 12px;
+  background: var(--fill);
+  padding: 10px;
+}
+.chat-extra b {
+  color: var(--warn);
+  font-size: 13px;
+}
+.chat-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 4px;
+  background: var(--bg);
+  border-top: 1px solid var(--hair);
+}
+.chat-extra-switch {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.chat-form {
+  display: flex;
+  gap: 8px;
+}
+.chat-form .field {
+  flex: 1;
+}
+.linkish {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  font: inherit;
+  color: var(--accent-text);
+  cursor: pointer;
 }

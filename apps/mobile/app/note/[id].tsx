@@ -583,6 +583,14 @@ function NoteEditorScreen() {
           );
       });
   };
+  // Chat limited to this note (the server reads only this one, so it must be on the server).
+  const askAbout = () => {
+    if ((note?.version ?? 0) === 0) {
+      Alert.alert(t("aiNeedsSync"));
+      return;
+    }
+    router.push({ pathname: "/ask", params: { note: id } });
+  };
   const voiceActions = reading
     ? [{ label: t("stopReading"), icon: "volume-x" as const, onPress: () => reading() }]
     : [{ label: t("readAloud"), icon: "volume-2" as const, onPress: startReading }];
@@ -697,6 +705,7 @@ function NoteEditorScreen() {
           actions: [
             ...voiceActions,
             { label: t("aiSummary"), icon: "zap" as const, onPress: summarize },
+            { label: t("chatAboutThis"), icon: "star" as const, onPress: askAbout },
           ],
         },
         { title: t("menuGroupHistory"), actions: historyActions },
@@ -752,6 +761,7 @@ function NoteEditorScreen() {
           actions: [
             ...voiceActions,
             { label: t("aiSummary"), icon: "zap" as const, onPress: summarize },
+            { label: t("chatAboutThis"), icon: "star" as const, onPress: askAbout },
           ],
         },
         { title: t("menuGroupHistory"), actions: historyActions },

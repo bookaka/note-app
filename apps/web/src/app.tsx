@@ -8,6 +8,7 @@ import { NotePage } from "./note";
 import { NotesPage } from "./notes";
 import { PlanPage } from "./plan";
 import { ReviewPage } from "./review";
+import { ChatPage } from "./chat";
 import { SearchPage } from "./search";
 import { SettingsPage, TrashPage } from "./settings";
 import { TeamPage, TeamsPage } from "./teams";
@@ -56,6 +57,7 @@ const TABS = [
   { key: "notes", icon: "note", label: "tabNotes" },
   { key: "focus", icon: "clock", label: "webFocusTitle" },
   { key: "search", icon: "search", label: "tabSearch" },
+  { key: "ask", icon: "spark", label: "askAi" },
 ] as const;
 
 /** Keyboard shortcuts: N new note, T new task, / search, G then C, K or N to go somewhere. */
@@ -119,6 +121,7 @@ const TITLES: Record<
   | "tabCalendar"
   | "tabNotes"
   | "tabSearch"
+  | "askAi"
   | "settings"
   | "trash"
   | "teams"
@@ -135,6 +138,7 @@ const TITLES: Record<
   note: "tabNotes",
   tag: "tabNotes",
   search: "tabSearch",
+  ask: "askAi",
   settings: "settings",
   trash: "trash",
   teams: "teams",
@@ -190,7 +194,7 @@ function Shell({ route }: { route: string[] }) {
           <a
             key={tab.key}
             href={`#/${tab.key}`}
-            className={`${active === tab.key ? "on" : ""}${tab.key === "search" ? " phone-only" : ""}`}
+            className={`${active === tab.key ? "on" : ""}${tab.key === "search" ? " phone-only" : ""}${tab.key === "ask" ? " wide-only" : ""}`}
             aria-current={active === tab.key ? "page" : undefined}
           >
             <Icon name={tab.icon} size={20} /> <span>{t(tab.label)}</span>
@@ -236,6 +240,13 @@ function Shell({ route }: { route: string[] }) {
         {page === "tag" && route[1] && <NotesPage folderId={null} tag={route[1]} />}
         {page === "note" && route[1] && <NotePage key={route[1]} id={route[1]} />}
         {page === "search" && <SearchPage />}
+        {page === "ask" && (
+          <ChatPage
+            key={`${route[1] ?? ""}/${route[2] ?? ""}`}
+            noteId={route[1] && route[1] !== "-" ? route[1] : undefined}
+            first={route[2]}
+          />
+        )}
         {page === "settings" && <SettingsPage />}
         {page === "trash" && <TrashPage />}
         {page === "teams" && <TeamsPage />}

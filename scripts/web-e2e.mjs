@@ -89,6 +89,24 @@ async function waitHealthy(url, ms) {
 }
 
 /**
+ * @param {string} url
+ * @param {number} ms
+ */
+async function waitReachable(url, ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try {
+      await fetch(url);
+      return;
+    } catch {
+      // not listening yet
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`${url} did not start`);
+}
+
+/**
  * @param {string} dbUrl
  * @param {string} email
  * @param {string} password
@@ -152,7 +170,20 @@ async function main() {
   process.env.TEST_DATABASE_ADMIN_URL = testDb.url;
   let dbUrl = null;
   let server = null;
+  let gemini = null;
   try {
+    // the notes chat talks to a stand-in Gemini server (no key, no network) when "ask your notes" is on
+    // (its own process: the test run below blocks this one, which could not answer meanwhile)
+    if (process.env.E2E_EMBED_URL) {
+      const geminiPort = await freePort();
+      const child = spawn(
+        process.execPath,
+        [join(root, "scripts", "fake-gemini.mjs"), String(geminiPort)],
+        { stdio: "ignore" },
+      );
+      gemini = { url: `http://127.0.0.1:${geminiPort}`, child };
+      await waitReachable(gemini.url, 15_000);
+    }
     go(["build", "-o", exe, "./cmd/api"]);
     dbUrl = go(["run", "-tags", "e2e", "./cmd/e2edb", "create"]);
     const port = await freePort();
@@ -172,8 +203,12 @@ async function main() {
         ...(process.env.E2E_EMBED_URL
           ? { EMBED_URL: process.env.E2E_EMBED_URL, EMBED_INDEX_DELAY: "1s" }
           : {}),
+        ...(gemini
+          ? { AI_PROVIDER: "gemini", GEMINI_API_KEY: "e2e-stand-in", GEMINI_BASE_URL: gemini.url }
+          : {}),
       },
-      stdio: ["ignore", "ignore", "inherit"],
+      // E2E_SERVER_LOG=1 shows the server's log (a warning says why a request failed)
+      stdio: ["ignore", process.env.E2E_SERVER_LOG ? "inherit" : "ignore", "inherit"],
     });
     await waitHealthy(url, 60_000);
     const email = "e2e@example.test";
@@ -186,6 +221,7 @@ async function main() {
     fail(error instanceof Error ? error.message : String(error));
   } finally {
     if (server) server.kill();
+    if (gemini) gemini.child.kill();
     await new Promise((r) => setTimeout(r, 500));
     if (dbUrl) {
       try {

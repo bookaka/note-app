@@ -593,6 +593,9 @@ export function NotePage({ id }: { id: string }) {
                 : action("mic", t("readAloud"), startReading))}
             {canDictate() && action("mic", t("dictate"), toggleDictation)}
             {state === "signed_in" && action("spark", t("aiSummary"), () => setPanel("ai"))}
+            {state === "signed_in" &&
+              note.version > 0 &&
+              action("message", t("chatAboutThis"), () => go(`#/ask/${id}`))}
             {state === "signed_in" && (
               <>
                 <div className="label">{t("menuGroupHistory")}</div>

@@ -193,6 +193,11 @@ export function SearchPage() {
               ))}
             </div>
           )}
+          {(meaning?.hits.length ?? 0) > 0 && (
+            <a className="chip" href={`#/ask/-/${encodeURIComponent(q.trim())}`}>
+              {t("recallAsk")}
+            </a>
+          )}
         </>
       )}
       {open && <TaskSheet task={open} onClose={() => setOpen(null)} />}

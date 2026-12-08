@@ -134,6 +134,37 @@ this service, on this machine, never to a third party.
 - Changing `EMBED_MODEL` to another model makes the API index every note again (vectors of different
   models are never compared). A model with another vector size needs a new migration.
 
+### The notes chat (Gemini, optional)
+
+The chat answers questions such as "what is the main point of my rent note" or "which items are
+still open in my shopping list". Unlike the search above, it needs an AI service to write the
+answer, so it is **off until you turn it on** and it is the only place note text leaves the machine.
+
+```bash
+# in /opt/calmnote/.env, then: docker compose up -d api
+AI_PROVIDER=gemini
+GEMINI_API_KEY=...            # from Google AI Studio; never commit it
+GEMINI_MODEL=                 # empty = gemini-2.5-flash
+AI_DAILY_REQUESTS=20          # per person per UTC day
+AI_DAILY_TOKENS=200000
+```
+
+- It needs the embedding service above (the chat finds the passages with the same search). Without
+  `EMBED_URL` the chat route does not exist.
+- What is sent: only the passages of the person's notes that bear on the question (or the one note
+  they asked about), and the conversation. Each person agrees to a notice naming Google Gemini before
+  their first question. Notes they cannot read are never sent.
+- The answer is checked on the server before the app sees it: every point must cite a passage that
+  was sent and quote words that are in it; a point that does not is dropped, and with none left the
+  chat says it could not find the answer. What the AI adds from its own knowledge is shown apart,
+  marked as not from the notes, and only if the person turns "Let the AI add suggestions" on.
+- The key is read from the environment only; it is never logged or returned. A wrong key or an
+  outage shows as "the AI service did not answer" and nothing else breaks.
+- Cost: Gemini bills per token on your key. The daily caps above bound it per person; lower
+  `AI_DAILY_REQUESTS` or set `AI_PROVIDER=` (empty) to turn the chat off at once.
+- Try it once with a real key after the first deploy and read two or three answers against their
+  notes: the checks catch invented points, but whether the wording is good is for you to judge.
+
 ## 6. Backups
 
 ```bash

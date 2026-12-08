@@ -382,6 +382,7 @@ export const en: Record<MessageKey, string> = {
   chatRefused: "The AI service declined to answer this.",
   chatFailed: "Could not get an answer.",
   chatOpenNote: "Open the note",
+  chatAboutThis: "Ask about this note",
   recallAsk: "Ask the chat about this",
   aiNeedsSync: "Wait until this note has been sent to the server.",
   versionHistory: "Version history",

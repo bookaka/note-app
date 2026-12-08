@@ -383,6 +383,7 @@ export const vi = {
   chatRefused: "Dịch vụ AI từ chối trả lời câu này.",
   chatFailed: "Không lấy được câu trả lời.",
   chatOpenNote: "Mở ghi chú",
+  chatAboutThis: "Hỏi về ghi chú này",
   recallAsk: "Hỏi chatbot về điều này",
   aiNeedsSync: "Hãy đợi ghi chú được gửi lên máy chủ.",
   versionHistory: "Lịch sử phiên bản",
