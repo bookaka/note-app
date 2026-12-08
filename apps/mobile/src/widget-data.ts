@@ -43,6 +43,14 @@ export interface WidgetLabels {
   lang?: "vi" | "en";
   /** The quick-add widget's title. */
   quick?: string;
+  /** Texts of the Today widget (absent in snapshots written before it had them). */
+  today?: string; // "Today"
+  left?: string; // "to do"
+  allDone?: string; // "All done"
+  tasksToday?: string; // "{count} done today"
+  calm?: string; // "A calm day."
+  none?: string; // "Nothing planned"
+  add?: string; // "Add a task"
 }
 
 export interface WidgetSnapshot {

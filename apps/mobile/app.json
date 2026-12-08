@@ -65,12 +65,12 @@
             {
               "name": "TodayRing",
               "label": "Hôm nay / Today",
-              "description": "How much of today is done",
+              "description": "How far today is and what is next; resize it for more",
               "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 2,
               "targetCellHeight": 2,
-              "resizeMode": "none",
+              "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 0
             },
             {

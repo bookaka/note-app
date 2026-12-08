@@ -5,7 +5,7 @@
  * draws the widget again from a fresh snapshot. Taps on a note open it through its link.
  */
 import * as FileSystem from "expo-file-system/legacy";
-import type { WidgetTaskHandlerProps } from "react-native-android-widget";
+import { requestWidgetUpdate, type WidgetTaskHandlerProps } from "react-native-android-widget";
 import { sharedStore } from "../store/open";
 import { toDay } from "../tasks/dates";
 import { completeTask } from "../tasks/link";
@@ -14,7 +14,7 @@ import { buildSnapshot, type WidgetSnapshot } from "../widget-data";
 import { widgetTasks } from "../widget-tasks";
 import { QuickWidget, QUICK_WIDGET_NAME } from "./quick-widget";
 import { RingWidget, RING_WIDGET_NAME } from "./ring-widget";
-import { TodoWidget, CHECK_ACTION, CHECK_TASK_ACTION } from "./todo-widget";
+import { ANDROID_WIDGET_NAME, TodoWidget, CHECK_ACTION, CHECK_TASK_ACTION } from "./todo-widget";
 
 export const SNAPSHOT_FILE = () => `${FileSystem.documentDirectory ?? ""}widget-todos.json`;
 
@@ -74,29 +74,45 @@ async function checkTask(
   return next;
 }
 
+/** The widget a name stands for, drawn for the size the launcher gave it. */
+function draw(
+  name: string,
+  snapshot: WidgetSnapshot | null,
+  size: { width: number; height: number },
+) {
+  if (name === RING_WIDGET_NAME) return <RingWidget snapshot={snapshot} size={size} />;
+  if (name === QUICK_WIDGET_NAME)
+    return <QuickWidget label={snapshot?.labels.quick ?? "New task"} />;
+  return <TodoWidget snapshot={snapshot} />;
+}
+
+/** After a tap, every widget of the app shows the new state, not only the one that was tapped. */
+async function refreshAll(snapshot: WidgetSnapshot | null) {
+  for (const widgetName of [RING_WIDGET_NAME, ANDROID_WIDGET_NAME]) {
+    await requestWidgetUpdate({
+      widgetName,
+      renderWidget: (info) => draw(widgetName, snapshot, info),
+    }).catch(() => undefined);
+  }
+}
+
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
+  const info = props.widgetInfo;
   switch (props.widgetAction) {
     case "WIDGET_ADDED":
     case "WIDGET_UPDATE":
-    case "WIDGET_RESIZED": {
-      const snapshot = await readSnapshot();
-      const name = props.widgetInfo.widgetName;
-      props.renderWidget(
-        name === RING_WIDGET_NAME ? (
-          <RingWidget snapshot={snapshot} />
-        ) : name === QUICK_WIDGET_NAME ? (
-          <QuickWidget label={snapshot?.labels.quick ?? "New task"} />
-        ) : (
-          <TodoWidget snapshot={snapshot} />
-        ),
-      );
+    case "WIDGET_RESIZED":
+      props.renderWidget(draw(info.widgetName, await readSnapshot(), info));
       break;
-    }
     case "WIDGET_CLICK":
       if (props.clickAction === CHECK_ACTION) {
-        props.renderWidget(<TodoWidget snapshot={await check(props.clickActionData)} />);
+        const next = await check(props.clickActionData);
+        props.renderWidget(draw(info.widgetName, next, info));
+        await refreshAll(next);
       } else if (props.clickAction === CHECK_TASK_ACTION) {
-        props.renderWidget(<TodoWidget snapshot={await checkTask(props.clickActionData)} />);
+        const next = await checkTask(props.clickActionData);
+        props.renderWidget(draw(info.widgetName, next, info));
+        await refreshAll(next);
       }
       break;
     default:

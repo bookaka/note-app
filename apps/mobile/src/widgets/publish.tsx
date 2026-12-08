@@ -46,7 +46,7 @@ export async function publishSnapshot(snapshot: WidgetSnapshot): Promise<void> {
     });
     await requestWidgetUpdate({
       widgetName: RING_WIDGET_NAME,
-      renderWidget: () => <RingWidget snapshot={snapshot} />,
+      renderWidget: (info) => <RingWidget snapshot={snapshot} size={info} />,
     });
     await requestWidgetUpdate({
       widgetName: QUICK_WIDGET_NAME,
