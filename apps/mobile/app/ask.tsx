@@ -140,7 +140,15 @@ export default function ChatScreen() {
           {turns.length === 0 && (
             <View style={styles.empty}>
               <Text style={styles.emptyText}>{t("chatEmpty")}</Text>
-              {(["chatExample1", "chatExample2", "chatExample3"] as const).map((k) => (
+              {(
+                [
+                  "chatExample1",
+                  "chatExample2",
+                  "chatExample3",
+                  "chatExample4",
+                  "chatExample5",
+                ] as const
+              ).map((k) => (
                 <Pressable
                   key={k}
                   style={styles.example}
@@ -282,6 +290,13 @@ function Answer({
             <Text selectable style={styles.quote}>
               {t("chatInNote")}: “{pt.quote}”
             </Text>
+            {/* nothing is made by itself: the quote opens quick add, to be read and confirmed */}
+            <Pressable
+              onPress={() => router.push({ pathname: "/quick-add", params: { text: pt.quote } })}
+              accessibilityRole="button"
+            >
+              <Text style={styles.link}>{t("chatAddTask")}</Text>
+            </Pressable>
           </View>
         ))}
       {reply.found && reply.sources.length > 0 && (

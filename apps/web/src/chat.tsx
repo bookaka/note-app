@@ -24,6 +24,7 @@ import {
 } from "../../mobile/src/sync/chat";
 import { historyScope, parseHistory, withConversation } from "../../mobile/src/sync/chat-history";
 import { useSession } from "./sync";
+import { TaskSheet } from "./task-sheet";
 
 /** Where the kept conversations are (this browser only; removed at sign-out). */
 export const CHAT_HISTORY_KEY = "calmnote.chat";
@@ -62,6 +63,8 @@ export function ChatPage({ noteId, first }: { noteId?: string; first?: string })
   const [busy, setBusy] = useState(false);
   const [allowExtra, setAllowExtra] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // the words of a point being made into a task: the task sheet opens to be read and confirmed
+  const [taskFrom, setTaskFrom] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const started = useRef(false);
   const scoped = noteId ? store.getNote(noteId) : null;
@@ -179,7 +182,15 @@ export function ChatPage({ noteId, first }: { noteId?: string; first?: string })
             {turns.length === 0 && (
               <div className="chat-empty">
                 <p className="sub">{t("chatEmpty")}</p>
-                {(["chatExample1", "chatExample2", "chatExample3"] as const).map((k) => (
+                {(
+                  [
+                    "chatExample1",
+                    "chatExample2",
+                    "chatExample3",
+                    "chatExample4",
+                    "chatExample5",
+                  ] as const
+                ).map((k) => (
                   <button key={k} className="chat-example" onClick={() => void send(t(k))}>
                     {t(k)}
                   </button>
@@ -195,6 +206,7 @@ export function ChatPage({ noteId, first }: { noteId?: string; first?: string })
                 <Answer
                   key={turn.id}
                   turn={turn}
+                  onAddTask={setTaskFrom}
                   extraAllowed={allowExtra}
                   onTryExtra={() => {
                     const q = [...turns].reverse().find((x) => x.role === "user")?.text;
@@ -266,6 +278,7 @@ export function ChatPage({ noteId, first }: { noteId?: string; first?: string })
           </div>
         </>
       )}
+      {taskFrom !== null && <TaskSheet initialTitle={taskFrom} onClose={() => setTaskFrom(null)} />}
     </div>
   );
 }
@@ -274,10 +287,12 @@ function Answer({
   turn,
   extraAllowed,
   onTryExtra,
+  onAddTask,
 }: {
   turn: ChatTurn;
   extraAllowed: boolean;
   onTryExtra: () => void;
+  onAddTask: (words: string) => void;
 }) {
   const { t } = useT();
   if (turn.failed || !turn.reply) return <div className="chat-bot sub">{turn.text}</div>;
@@ -304,6 +319,9 @@ function Answer({
             <p className="chat-quote">
               {t("chatInNote")}: “{pt.quote}”
             </p>
+            <button className="linkish" onClick={() => onAddTask(pt.quote)}>
+              {t("chatAddTask")}
+            </button>
           </div>
         ))}
       {reply.found && reply.sources.length > 0 && (
