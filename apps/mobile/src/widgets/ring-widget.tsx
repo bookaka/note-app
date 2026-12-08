@@ -2,7 +2,7 @@
  * The progress-ring widget (2 x 2): how many of today's tasks are done, as a ring. A tap opens the
  * app. It reads the same snapshot as the list widget.
  */
-import { FlexWidget, SvgWidget, TextWidget } from "react-native-android-widget";
+import { FlexWidget, OverlapWidget, SvgWidget, TextWidget } from "react-native-android-widget";
 import type { WidgetSnapshot } from "../widget-data";
 import { ringSvg } from "./ring-svg";
 
@@ -30,15 +30,24 @@ export function RingWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
       {total === 0 ? (
         <TextWidget text="—" style={{ fontSize: 28, color: "#6b6577" }} />
       ) : (
-        <FlexWidget
-          style={{ width: 84, height: 84, alignItems: "center", justifyContent: "center" }}
-        >
+        // A flex column would put the text under the ring, outside the 84-point box, where it is
+        // clipped; the overlap widget stacks the text on top of the ring instead.
+        <OverlapWidget style={{ width: 84, height: 84 }}>
           <SvgWidget svg={ringSvg(done, total)} style={{ width: 84, height: 84 }} />
-          <TextWidget
-            text={`${done}/${total}`}
-            style={{ fontSize: 17, fontWeight: "700", color: "#121016" }}
-          />
-        </FlexWidget>
+          <FlexWidget
+            style={{
+              width: "match_parent",
+              height: "match_parent",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <TextWidget
+              text={`${done}/${total}`}
+              style={{ fontSize: 17, fontWeight: "700", color: "#121016" }}
+            />
+          </FlexWidget>
+        </OverlapWidget>
       )}
     </FlexWidget>
   );
