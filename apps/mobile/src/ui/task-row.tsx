@@ -267,13 +267,13 @@ export function TaskRow({
           ...(!done
             ? [
                 {
-                  label: t("focusMinutes", { n: 25 }),
+                  label: `${t("webFocusTitle")} · ${t("focusMinutes", { n: 25 })}`,
                   icon: "clock" as const,
                   onPress: () =>
                     router.push({ pathname: "/focus", params: { id: task.id, minutes: "25" } }),
                 },
                 {
-                  label: t("focusMinutes", { n: 50 }),
+                  label: `${t("webFocusTitle")} · ${t("focusMinutes", { n: 50 })}`,
                   icon: "clock" as const,
                   onPress: () =>
                     router.push({ pathname: "/focus", params: { id: task.id, minutes: "50" } }),

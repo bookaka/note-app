@@ -41,14 +41,13 @@ export function SetTimeSheet({
   return (
     <Modal transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <Sheet onClose={onClose} scroll>
-        <Text style={{ fontSize: 17, fontWeight: "700", color: p.text }} numberOfLines={1}>
-          {task.title}
-        </Text>
-        <TimeFields value={when} onChange={setWhen} today={today} />
-        <View style={styles.bottom}>
-          <Pressable onPress={onClose} accessibilityRole="button" style={{ padding: 10 }}>
-            <Text style={{ fontSize: 15, color: p.textMuted }}>{t("cancel")}</Text>
-          </Pressable>
+        <View style={styles.top}>
+          <Text
+            style={{ flex: 1, fontSize: 17, fontWeight: "700", color: p.text }}
+            numberOfLines={1}
+          >
+            {task.title}
+          </Text>
           <Pressable
             onPress={save}
             accessibilityRole="button"
@@ -57,12 +56,13 @@ export function SetTimeSheet({
             <Text style={{ fontSize: 15, fontWeight: "700", color: INK }}>{t("save")}</Text>
           </Pressable>
         </View>
+        <TimeFields value={when} onChange={setWhen} today={today} />
       </Sheet>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  bottom: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  save: { paddingHorizontal: 22, paddingVertical: 10, borderRadius: 14, borderWidth: 2 },
+  top: { flexDirection: "row", alignItems: "center", gap: 12 },
+  save: { paddingHorizontal: 20, paddingVertical: 8, borderRadius: 14, borderWidth: 2 },
 });

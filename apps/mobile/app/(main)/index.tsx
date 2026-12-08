@@ -64,7 +64,7 @@ function greeting(t: (key: "greetMorning" | "greetAfternoon" | "greetEvening") =
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-const RING = 74;
+const RING = 64;
 const RING_W = 7;
 const RING_R = (RING - RING_W) / 2;
 
@@ -304,7 +304,7 @@ export default function ChecklistScreen() {
               </View>
             </View>
           ) : (
-            <View style={[styles.header, { alignItems: "center", gap: 14 }]}>
+            <View style={[styles.header, { alignItems: "center", gap: 10 }]}>
               {filter === "today" && prog.total > 0 && (
                 <Animated.View
                   accessibilityRole="progressbar"
@@ -346,7 +346,7 @@ export default function ChecklistScreen() {
                   )}
                 </Animated.View>
               )}
-              <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <Text style={{ fontSize: 13, fontWeight: "500", color: p.textMuted }}>
                   {filter === "today" && prog.total === 0 ? `${greeting(t)} · ` : ""}
                   {longDate(lang, today)}
@@ -365,16 +365,19 @@ export default function ChecklistScreen() {
               {prog.total > 0 && (
                 <GlassButton
                   icon="bar-chart-2"
+                  size={38}
                   label={t("reviewTitle")}
                   onPress={() => router.push("/review")}
                 />
               )}
               <GlassButton
                 icon="sunrise"
+                size={38}
                 label={t("planMyDay")}
                 onPress={() => router.push("/plan")}
               />
               <GlassButton
+                size={38}
                 label={t("account")}
                 text={avatar}
                 onPress={() => router.push("/settings")}

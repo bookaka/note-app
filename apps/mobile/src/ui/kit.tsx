@@ -86,7 +86,12 @@ export function SectionLabel({ children, tone }: { children: ReactNode; tone?: "
 export function Title({ children, style }: { children: ReactNode; style?: TextStyle }) {
   const p = usePalette();
   return (
-    <Text style={[{ fontSize: 32, fontWeight: "700", letterSpacing: -0.8, color: p.text }, style]}>
+    <Text
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.7}
+      style={[{ fontSize: 32, fontWeight: "700", letterSpacing: -0.8, color: p.text }, style]}
+    >
       {children}
     </Text>
   );
