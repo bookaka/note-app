@@ -60,7 +60,7 @@
               "targetCellWidth": 3,
               "targetCellHeight": 3,
               "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 0
+              "updatePeriodMillis": 1800000
             },
             {
               "name": "TodayRing",
@@ -71,7 +71,7 @@
               "targetCellWidth": 2,
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 0
+              "updatePeriodMillis": 1800000
             },
             {
               "name": "QuickAdd",

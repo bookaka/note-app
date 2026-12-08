@@ -6,6 +6,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { Text } from "../ui/text";
+import { clearConversations } from "../sync/chat-history-store";
 import { errorKey } from "../errors";
 import { useStore, useStoreQuery, useT } from "../store/provider";
 import { useSession } from "../sync/provider";
@@ -28,7 +29,7 @@ export function AccountSection() {
   const failed = (e: unknown) => Alert.alert(t(errorKey(e)));
   const signOut = () => {
     const unsent = store.unsentCount();
-    const go = () => void session.signOut().catch(failed);
+    const go = () => void session.signOut().then(clearConversations).catch(failed);
     if (unsent === 0) {
       go();
       return;
@@ -45,7 +46,7 @@ export function AccountSection() {
       {
         text: t("signOutEverywhere"),
         style: "destructive",
-        onPress: () => void session.signOutEverywhere().catch(failed),
+        onPress: () => void session.signOutEverywhere().then(clearConversations).catch(failed),
       },
     ]);
 

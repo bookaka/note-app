@@ -5,6 +5,7 @@ import {
   MAX_HISTORY_CHARS,
   MAX_QUESTION_CHARS,
   replyText,
+  requestsLeft,
   sourceOf,
   wireMessages,
   type ChatReply,
@@ -91,6 +92,14 @@ describe("replyText", () => {
     expect(replyText({ ...reply, found: false, points: [], sources: [] })).toContain(
       "nothing found",
     );
+  });
+});
+
+describe("requestsLeft", () => {
+  it("is what remains of the daily cap, never below 0, and null without a cap", () => {
+    expect(requestsLeft({ requests: 3, request_cap: 20 })).toBe(17);
+    expect(requestsLeft({ requests: 25, request_cap: 20 })).toBe(0);
+    expect(requestsLeft({ requests: 0, request_cap: 0 })).toBeNull();
   });
 });
 

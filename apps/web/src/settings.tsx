@@ -1,4 +1,5 @@
 /** Settings: language, appearance, default reminder, account, connected apps; and the trash. */
+import { forgetChats } from "./chat";
 import { useEffect, useMemo, useState } from "react";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { ConnectionsClient, SCOPE_KEYS, type Connection } from "../../mobile/src/sync/connections";
@@ -286,7 +287,10 @@ export function SettingsPage() {
         <button
           className="row menu-row"
           onClick={() => {
-            void session.signOut().then(() => go("#/"));
+            void session.signOut().then(() => {
+              forgetChats();
+              go("#/");
+            });
           }}
         >
           <Icon name="logout" size={18} /> {t("signOut")}
@@ -295,7 +299,10 @@ export function SettingsPage() {
           className="row menu-row"
           onClick={async () => {
             if (await ask(t("confirmSignOutEverywhere")))
-              void session.signOutEverywhere().then(() => go("#/"));
+              void session.signOutEverywhere().then(() => {
+                forgetChats();
+                go("#/");
+              });
           }}
         >
           <Icon name="logout" size={18} /> {t("signOutEverywhere")}

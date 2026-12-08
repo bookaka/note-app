@@ -74,6 +74,35 @@ async function checkTask(
   return next;
 }
 
+/**
+ * The snapshot drawn again from what is in the store now. The app writes the snapshot only while it
+ * runs, so a widget left alone over midnight would still show yesterday's date and tasks; Android
+ * asks for an update about every half hour (app.json), and this makes that update show today. The
+ * old snapshot is kept when the store cannot be read (the widget then shows what it showed).
+ */
+export async function rebuildSnapshot(
+  snapshot: WidgetSnapshot | null,
+  now = Date.now(),
+): Promise<WidgetSnapshot | null> {
+  if (!snapshot) return snapshot;
+  try {
+    const store = sharedStore();
+    if (store.space !== snapshot.space) store.useSpace(snapshot.space);
+    const next = buildSnapshot(
+      store.widgetNotes(),
+      (noteId) => store.loadBody(noteId),
+      now,
+      snapshot.labels,
+      snapshot.space,
+      widgetTasks(store, now, snapshot.labels.lang ?? "en"),
+    );
+    await FileSystem.writeAsStringAsync(SNAPSHOT_FILE(), JSON.stringify(next));
+    return next;
+  } catch {
+    return snapshot;
+  }
+}
+
 /** The widget a name stands for, drawn for the size the launcher gave it. */
 function draw(
   name: string,
@@ -101,6 +130,9 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<
   switch (props.widgetAction) {
     case "WIDGET_ADDED":
     case "WIDGET_UPDATE":
+      // the periodic update: draw today, not what the app last wrote
+      props.renderWidget(draw(info.widgetName, await rebuildSnapshot(await readSnapshot()), info));
+      break;
     case "WIDGET_RESIZED":
       props.renderWidget(draw(info.widgetName, await readSnapshot(), info));
       break;

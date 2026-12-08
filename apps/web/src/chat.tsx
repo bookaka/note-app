@@ -17,11 +17,32 @@ import {
   citation,
   MAX_QUESTION_CHARS,
   replyText,
+  requestsLeft,
   wireMessages,
   type ChatReply,
   type ChatTurn,
 } from "../../mobile/src/sync/chat";
+import { historyScope, parseHistory, withConversation } from "../../mobile/src/sync/chat-history";
 import { useSession } from "./sync";
+
+/** Where the kept conversations are (this browser only; removed at sign-out). */
+export const CHAT_HISTORY_KEY = "calmnote.chat";
+
+function readKept(): string | null {
+  try {
+    return window.localStorage.getItem(CHAT_HISTORY_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function forgetChats(): void {
+  try {
+    window.localStorage.removeItem(CHAT_HISTORY_KEY);
+  } catch {
+    // storage may be blocked
+  }
+}
 
 let turnCounter = 0;
 const nextId = () => `t${++turnCounter}`;
@@ -32,7 +53,11 @@ export function ChatPage({ noteId, first }: { noteId?: string; first?: string })
   const { api, state } = useSession();
   const client = useMemo(() => new AiClient(api), [api]);
   const [status, setStatus] = useState<AiStatus | null>(null);
-  const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const scope = historyScope(noteId);
+  // a question brought from the search page starts a fresh conversation; otherwise the kept one shows
+  const [turns, setTurns] = useState<ChatTurn[]>(() =>
+    first && first.trim() !== "" ? [] : (parseHistory(readKept())[scope] ?? []),
+  );
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [allowExtra, setAllowExtra] = useState(false);
@@ -62,6 +87,14 @@ export function ChatPage({ noteId, first }: { noteId?: string; first?: string })
   }, [client, state]);
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem(CHAT_HISTORY_KEY, withConversation(readKept(), scope, turns));
+    } catch {
+      // storage may be blocked: the chat still works
+    }
+  }, [scope, turns]);
+
+  useEffect(() => {
     end.current?.scrollIntoView?.({ block: "end" });
   }, [turns, busy]);
 
@@ -87,6 +120,10 @@ export function ChatPage({ noteId, first }: { noteId?: string; first?: string })
       ]);
     } finally {
       setBusy(false);
+      void client
+        .status()
+        .then(setStatus)
+        .catch(() => undefined);
     }
   };
 
@@ -203,6 +240,18 @@ export function ChatPage({ noteId, first }: { noteId?: string; first?: string })
                 {t("chatSend")}
               </button>
             </form>
+            {status?.enabled && requestsLeft(status.usage) !== null && (
+              <div className="sub" role="status">
+                {(() => {
+                  const left = requestsLeft(status.usage) ?? 0;
+                  return left === 0
+                    ? t("chatLeftNone")
+                    : left === 1
+                      ? t("chatLeftOne")
+                      : t("chatLeftToday", { count: left });
+                })()}
+              </div>
+            )}
             {turns.length > 0 && (
               <button
                 className="linkish"

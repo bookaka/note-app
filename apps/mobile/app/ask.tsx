@@ -27,10 +27,13 @@ import {
   citation,
   MAX_QUESTION_CHARS,
   replyText,
+  requestsLeft,
   wireMessages,
   type ChatReply,
   type ChatTurn,
 } from "../src/sync/chat";
+import { historyScope } from "../src/sync/chat-history";
+import { loadConversation, saveConversation } from "../src/sync/chat-history-store";
 import { useAi } from "../src/sync/use-ai";
 
 let turnCounter = 0;
@@ -48,6 +51,36 @@ export default function ChatScreen() {
   const scoped = noteId ? store.getNote(noteId) : null;
 
   const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const scope = historyScope(noteId);
+  // what is left of today's cap (read again after each question)
+  const [left, setLeft] = useState<number | null>(null);
+  const refreshLeft = () =>
+    void client
+      .status()
+      .then((st) => setLeft(st.enabled ? requestsLeft(st.usage) : null))
+      .catch(() => undefined);
+  useEffect(() => {
+    refreshLeft();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // the conversation of this scope is kept on the device: shown again when the screen is reopened
+  const loaded = useRef(false);
+  useEffect(() => {
+    let live = true;
+    void loadConversation(scope).then((kept) => {
+      if (!live) return;
+      loaded.current = true;
+      // a question brought from search is asked at once, on a fresh conversation
+      if (kept.length > 0 && typeof params.q !== "string") setTurns(kept);
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope]);
+  useEffect(() => {
+    if (loaded.current) void saveConversation(scope, turns);
+  }, [scope, turns]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [allowExtra, setAllowExtra] = useState(false);
@@ -63,7 +96,10 @@ export default function ChatScreen() {
     setBusy(true);
     const reply = await run(() =>
       client.chat(wireMessages(asked), { noteId, allowExtra: extra }),
-    ).finally(() => setBusy(false));
+    ).finally(() => {
+      setBusy(false);
+      refreshLeft();
+    });
     setTurns((cur) => [
       ...cur,
       reply
@@ -176,6 +212,15 @@ export default function ChatScreen() {
               <Text style={styles.sendText}>{t("chatSend")}</Text>
             </Pressable>
           </View>
+          {left !== null && (
+            <Text style={styles.metaSmall}>
+              {left === 0
+                ? t("chatLeftNone")
+                : left === 1
+                  ? t("chatLeftOne")
+                  : t("chatLeftToday", { count: left })}
+            </Text>
+          )}
           {turns.length > 0 && (
             <Pressable
               onPress={() => {

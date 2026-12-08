@@ -9,6 +9,12 @@ export type ChatReply = components["schemas"]["AIChatReply"];
 export type ChatPoint = ChatReply["points"][number];
 export type ChatSource = ChatReply["sources"][number];
 
+/** Requests left today of the daily cap; null when the server states no cap. */
+export function requestsLeft(usage: { requests: number; request_cap: number }): number | null {
+  if (usage.request_cap <= 0) return null;
+  return Math.max(0, usage.request_cap - usage.requests);
+}
+
 /** The server's limits on a conversation. */
 export const MAX_CHAT_MESSAGES = 12;
 export const MAX_QUESTION_CHARS = 1000;
