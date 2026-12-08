@@ -27,6 +27,7 @@ import {
 } from "../../src/ui/kit";
 import { BAR_SPACE } from "../../src/ui/tab-bar";
 import { TaskRow } from "../../src/ui/task-row";
+import { DaySchedule } from "../../src/ui/day-schedule";
 import { Text } from "../../src/ui/text";
 import { usePullRefresh } from "../../src/ui/pull-refresh";
 import { usePalette } from "../../src/ui/theme";
@@ -49,6 +50,8 @@ export default function CalendarScreen() {
   const { tasks, today } = useTasks();
   const [selected, setSelected] = useState(today);
   const [mode, setMode] = useState<"week" | "month">("week");
+  const [blocks, setBlocks] = useState(false);
+  const [carrying, setCarrying] = useState(false);
   const start = weekStart(selected);
   const weeks = useMemo(
     () =>
@@ -66,6 +69,7 @@ export default function CalendarScreen() {
     <Screen>
       <ScrollView
         refreshControl={refresh}
+        scrollEnabled={!carrying}
         contentContainerStyle={{
           paddingTop: insets.top + 14,
           paddingBottom: BAR_SPACE + 20,
@@ -178,7 +182,25 @@ export default function CalendarScreen() {
           )}
         </View>
 
-        {dayTasks.length === 0 ? (
+        {dayTasks.length > 0 && (
+          <Pressable
+            onPress={() => setBlocks((v) => !v)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: blocks }}
+            style={[
+              styles.add,
+              { backgroundColor: blocks ? p.accentSoft : p.fill, alignSelf: "center" },
+            ]}
+          >
+            <Icon name="clock" size={16} color={blocks ? p.accent : p.textMuted} />
+            <Text style={{ fontWeight: "600", color: blocks ? p.accent : p.textMuted }}>
+              {t("scheduleToggle")}
+            </Text>
+          </Pressable>
+        )}
+        {blocks && dayTasks.length > 0 ? (
+          <DaySchedule tasks={dayTasks} isToday={selected === today} onDragging={setCarrying} />
+        ) : dayTasks.length === 0 ? (
           <View style={{ alignItems: "center", gap: 12, marginTop: 24 }}>
             <Text style={{ color: p.textMuted }}>{t("nothingThisDay")}</Text>
             <Pressable

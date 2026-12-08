@@ -277,6 +277,8 @@ export const vi = {
   reviewQuiet: "Một tuần yên ả. Cũng không sao.",
   reviewNoList: "Không có danh sách",
   scheduleTitle: "Chia giờ",
+  scheduleHold: "Giữ một việc rồi kéo tới giờ.",
+  scheduleToggle: "Chia giờ",
   scheduleNow: "Bây giờ",
   scheduleResize: "Đổi độ dài của {title}",
   scheduleLoose: "Chưa có giờ · kéo vào một giờ",
