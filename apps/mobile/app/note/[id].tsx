@@ -584,6 +584,8 @@ function NoteEditorScreen() {
       });
   };
   // Chat limited to this note (the server reads only this one, so it must be on the server).
+  const showRelated = () => router.push({ pathname: "/note/related/[id]", params: { id } });
+
   const askAbout = () => {
     if ((note?.version ?? 0) === 0) {
       Alert.alert(t("aiNeedsSync"));
@@ -706,6 +708,7 @@ function NoteEditorScreen() {
             ...voiceActions,
             { label: t("aiSummary"), icon: "zap" as const, onPress: summarize },
             { label: t("chatAboutThis"), icon: "star" as const, onPress: askAbout },
+            { label: t("relatedNotes"), icon: "link" as const, onPress: showRelated },
           ],
         },
         { title: t("menuGroupHistory"), actions: historyActions },
@@ -762,6 +765,7 @@ function NoteEditorScreen() {
             ...voiceActions,
             { label: t("aiSummary"), icon: "zap" as const, onPress: summarize },
             { label: t("chatAboutThis"), icon: "star" as const, onPress: askAbout },
+            { label: t("relatedNotes"), icon: "link" as const, onPress: showRelated },
           ],
         },
         { title: t("menuGroupHistory"), actions: historyActions },

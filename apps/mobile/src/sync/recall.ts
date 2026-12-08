@@ -18,10 +18,38 @@ export class RecallClient {
   constructor(private readonly api: ApiClient) {}
 
   ask(question: string, timezone = deviceTimezone()): Promise<RecallResult> {
+    const { text, tag } = splitTagFilter(question);
     return this.api.request<RecallResult>("POST", "/v1/recall", {
-      body: { question: question.trim(), timezone },
+      body: tag ? { question: text, timezone, tag } : { question: text, timezone },
     });
   }
+}
+
+/**
+ * A "#tag" in the question narrows the search to the notes with that tag ("#nhà tiền thuê tháng
+ * trước"). The first one counts; it is taken out of the words searched for (and is the words when
+ * nothing else was typed). Tags are stored lower-case.
+ */
+export function splitTagFilter(question: string): { text: string; tag?: string } {
+  const q = question.trim();
+  const m = /(^|\s)#([\p{L}\p{N}_-]{1,50})(?=\s|$)/u.exec(q);
+  if (!m || m[2] === undefined) return { text: q };
+  const tag = m[2].normalize("NFC").toLowerCase();
+  const rest = (q.slice(0, m.index) + " " + q.slice(m.index + m[0].length))
+    .replace(/\s+/g, " ")
+    .trim();
+  return { text: rest === "" ? tag : rest, tag };
+}
+
+/** The words to look for notes like this one: its title and the start of its text. */
+export function relatedQuestion(title: string, text: string): string {
+  const flat = `${title.trim()}. ${text}`.replace(/\s+/g, " ").trim();
+  return [...flat].slice(0, 400).join("");
+}
+
+/** The hits of a search for related notes, without the note itself, at most `max`. */
+export function relatedHits(result: RecallResult | null, selfId: string, max = 8): RecallHit[] {
+  return (result?.hits ?? []).filter((h) => h.note_id !== selfId).slice(0, max);
 }
 
 export function deviceTimezone(): string {
