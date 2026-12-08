@@ -219,6 +219,29 @@ until=720h` so old images do not fill the 35 GB.
 use. The application id is `me.calmnote.app` (also the iOS bundle id), the link scheme is `calmnote://`. They cannot
 change after the first store upload, so check them once more before it.
 
+### Signing the Android release
+
+`expo prebuild` signs a release with the debug key, which the stores refuse and which anyone can
+copy. `plugins/with-release-signing.js` makes Gradle read your own key from the environment, so
+nothing secret is in the repository:
+
+```bash
+# once: make the key and keep it (and its passwords) somewhere safe and backed up. Losing it means
+# no more updates of the app on Play.
+keytool -genkeypair -v -storetype PKCS12 -keystore calmnote-release.jks -alias calmnote   -keyalg RSA -keysize 2048 -validity 10000
+
+# each release build (all four phone architectures are built unless you narrow them):
+export CALMNOTE_KEYSTORE_PATH=/safe/place/calmnote-release.jks
+export CALMNOTE_KEYSTORE_PASSWORD=...
+export CALMNOTE_KEY_ALIAS=calmnote
+cd apps/mobile && npx expo prebuild --platform android --clean   # picks the plugin up
+cd android && ./gradlew assembleRelease     # or bundleRelease for the Play Store (.aab)
+```
+
+With `CALMNOTE_KEYSTORE_PATH` unset the build still works and is signed with the debug key (fine for
+trying it on a phone). If it is set without the password or alias the build stops. EAS Build
+(`eas build -p android --profile production`) is the other way: it keeps the key for you.
+
 ## After the first deploy
 
 The sizing above is an estimate. For the first week, once a day:
