@@ -55,6 +55,7 @@ export type SettingKey =
   | "planAuto"
   | "reviewReminder"
   | "lastPlanned"
+  | "celebrated"
   | "lastNotifAction"
   | "gettingStarted"
   | "diagnostics";

@@ -47,6 +47,7 @@ import { useToast } from "../../src/ui/toast";
 import * as Haptics from "expo-haptics";
 import Animated, {
   useAnimatedProps,
+  ZoomIn,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
@@ -128,6 +129,16 @@ export default function ChecklistScreen() {
     }
     // when the Checklist is first seen on a day; not when tasks are added later
   }, [today, autoPlan, lastPlanned]);
+  // Everything done: the rest card pops in with a small haptic, once per day.
+  const celebrated = useStoreQuery((s) => s.getSetting("celebrated"));
+  const allDone = filter === "today" && prog.total > 0 && prog.done === prog.total;
+  const firstCelebration = allDone && celebrated !== today;
+  useEffect(() => {
+    if (!firstCelebration) return;
+    store.setSetting("celebrated", today);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+  }, [firstCelebration, today, store]);
+  const [showAllDone, setShowAllDone] = useState(false);
   const next = nextToday(tasks, today, nowMin);
   const fraction = prog.total === 0 ? 0 : prog.done / prog.total;
   // The ring fills smoothly when a task is done.
@@ -457,8 +468,12 @@ export default function ChecklistScreen() {
 
         <GettingStartedCard tasks={allTasks} signedIn={state === "signed_in"} />
 
-        {filter === "today" && prog.total > 0 && prog.done === prog.total && (
-          <View style={styles.restWrap} accessible>
+        {allDone && (
+          <Animated.View
+            style={styles.restWrap}
+            accessible
+            entering={firstCelebration ? ZoomIn.springify().damping(12) : undefined}
+          >
             <View style={[styles.restShadow, { backgroundColor: p.pink }]} pointerEvents="none" />
             <View style={[styles.restCard, { backgroundColor: p.surface, borderColor: p.accent }]}>
               <Text style={{ fontSize: 16, fontWeight: "700" }}>{t("restTitle")}</Text>
@@ -466,7 +481,7 @@ export default function ChecklistScreen() {
                 {t("restText", { n: prog.done })}
               </Text>
             </View>
-          </View>
+          </Animated.View>
         )}
 
         {groups.length === 0 && !(filter === "today" && prog.total > 0) && (
@@ -549,7 +564,10 @@ ${t("dayClearText")}`
               </View>
             )}
             <Card>
-              {g.tasks.map((task, i) => (
+              {(g.key === "done" && !showAllDone && g.tasks.length > DONE_SHOWN
+                ? g.tasks.slice(0, DONE_SHOWN)
+                : g.tasks
+              ).map((task, i) => (
                 <Appear key={task.id} index={i}>
                   {i > 0 && <Divider />}
                   <TaskRow
@@ -563,6 +581,17 @@ ${t("dayClearText")}`
                   />
                 </Appear>
               ))}
+              {g.key === "done" && g.tasks.length > DONE_SHOWN && (
+                <Pressable
+                  onPress={() => setShowAllDone((v) => !v)}
+                  accessibilityRole="button"
+                  style={{ padding: 12, alignItems: "center" }}
+                >
+                  <Text style={{ fontSize: 14, fontWeight: "600", color: p.violetText }}>
+                    {showAllDone ? t("doneShowLess") : t("doneShowAll", { n: g.tasks.length })}
+                  </Text>
+                </Pressable>
+              )}
             </Card>
           </View>
         ))}
@@ -570,6 +599,8 @@ ${t("dayClearText")}`
     </Screen>
   );
 }
+
+const DONE_SHOWN = 5;
 
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },

@@ -1,5 +1,5 @@
 /** Checklist: today's tasks with a progress ring, the next task, quick add and the three views. */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { planChoices, shouldAutoPlan } from "../../mobile/src/tasks/plan";
 import { addDays, isDoneOn, rangeLabel } from "../../mobile/src/tasks/dates";
@@ -304,6 +304,15 @@ export function ChecklistPage() {
   );
   const counts = countTasks(tasks, today);
   const prog = progress(tasks, today);
+  // Everything done: the rest card pops in, once per day.
+  const celebrated = useStoreQuery((x) => x.getSetting("celebrated"));
+  const allDone = filter === "today" && prog.total > 0 && prog.done === prog.total;
+  const firstCelebration = allDone && celebrated !== today;
+  const popped = useRef(false);
+  if (firstCelebration) popped.current = true;
+  useEffect(() => {
+    if (firstCelebration) store.setSetting("celebrated", today);
+  }, [firstCelebration, today, store]);
   // The first time the Checklist is seen on a day, the plan opens by itself (once; Settings turns it off).
   const autoPlan = useStoreQuery((s) => s.getSetting("planAuto"));
   const lastPlanned = useStoreQuery((s) => s.getSetting("lastPlanned"));
@@ -640,8 +649,8 @@ export function ChecklistPage() {
         }}
       />
 
-      {filter === "today" && prog.total > 0 && prog.done === prog.total && (
-        <div className="card rest-card">
+      {allDone && (
+        <div className={`card rest-card${popped.current ? " pop" : ""}`}>
           <b>{t("restTitle")}</b>
           <span className="sub">{t("restText", { n: prog.done })}</span>
         </div>

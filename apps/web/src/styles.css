@@ -2670,3 +2670,25 @@ html {
     display: none;
   }
 }
+
+@keyframes pop {
+  0% {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.rest-card.pop {
+  animation: pop 0.45s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rest-card.pop {
+    animation: none;
+  }
+}
