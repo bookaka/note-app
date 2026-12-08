@@ -81,6 +81,8 @@ type Service struct {
 	provider Provider
 	caps     Caps
 	now      func() time.Time
+	// retriever finds passages for the chat (nil: the chat is off).
+	retriever Retriever
 }
 
 // New returns the service. Zero caps take the defaults (20 requests, 200 000 tokens a day).

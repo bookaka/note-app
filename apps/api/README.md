@@ -105,7 +105,8 @@ separate process (through the `session_revoked` notification). Passwords are not
 | `ATTACHMENTS_DIR`                                                                                            | `data/attachments` | where attachment bytes are stored (compose: the `attachments` volume)                                                 |
 | `ATTACHMENTS_STORE`, `R2_ACCOUNT_ID`, `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `fs`, empty        | `fs` keeps attachment bytes in `ATTACHMENTS_DIR`; `r2` keeps them in a Cloudflare R2 bucket (see "Attachments on R2") |
 | `ATTACHMENT_QUOTA_BYTES`                                                                                     | `1073741824`       | the most attachment bytes one account may upload                                                                      |
-| `AI_PROVIDER`                                                                                                | empty (off)        | the AI service (`disabled`, `echo` for tests; real providers are added in `internal/ai/provider.go`)                  |
+| `AI_PROVIDER`                                                                                                | empty (off)        | the AI service (`disabled`, `gemini`, `echo` for tests); `gemini` needs `GEMINI_API_KEY`                              |
+| `GEMINI_API_KEY`, `GEMINI_MODEL`                                                                             | empty, `gemini-2.5-flash` | the key (server only, never in the repo) and the model of the `gemini` provider                              |
 | `AI_DAILY_REQUESTS`, `AI_DAILY_TOKENS`                                                                       | `20`, `200000`     | AI caps per user per UTC day                                                                                          |
 | `TEST_DATABASE_ADMIN_URL`                                                                                    | empty              | tests only: admin connection used to create one database per test                                                     |
 
@@ -140,6 +141,18 @@ with the vendor's official SDK (for Claude: `github.com/anthropics/anthropic-sdk
 `claude-opus-5-5`), add a case to `ai.NewProvider` that reads its key from the environment, and set
 `AI_PROVIDER=<name>`. Providers only receive text the service already authorized; consent, caps, the
 choice of readable notes and the prompt (note text is data, never instructions) stay in `ai.Service`.
+
+### The notes chat (`POST /v1/ai/chat`)
+
+Mounted with `/v1/recall` (it needs the embedding service). A question finds passages of the notes
+the caller can read (the same search as `/v1/recall`) or reads the one note `note_id` names, and only
+those passages go to the AI service (Gemini in production). The reply is checked in code before it
+is returned (`internal/ai/chat.go`, `verify`): each point must cite a passage that was sent and quote
+words that are in it, otherwise it is dropped; with nothing left, `found` is false. Checklist marks
+(`[x]` / `[ ]`) reach the AI service and a note's checklist is counted by the server. What the AI adds
+from its own knowledge comes back apart, in `extra`, and only when `allow_extra` is true. The key goes
+in a request header and is never logged. Not exercised against the real Gemini API in the repo's
+tests (they use a local stand-in server); try it once with a real key before relying on it.
 
 ## Backups and restore drill
 

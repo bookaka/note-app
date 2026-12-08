@@ -18,7 +18,10 @@ const (
 	CodeAIUnavailable     = "ai_unavailable"
 )
 
-const aiBodyLimit = 16 << 10
+const (
+	aiBodyLimit = 16 << 10
+	aiChatLimit = 96 << 10 // 12 turns of up to 2000 characters, each up to 4 bytes
+)
 
 func (r *Router) registerAI() {
 	r.Register(Spec{Method: http.MethodGet, Path: "/v1/ai", Permission: Authenticated, Handler: r.aiStatus})
@@ -27,6 +30,11 @@ func (r *Router) registerAI() {
 	// are left out, never refused, so a caller learns nothing about them.
 	r.Register(Spec{Method: http.MethodPost, Path: "/v1/ai/summary", Permission: Authenticated, Handler: r.aiSummary, BodyLimit: aiBodyLimit})
 	r.Register(Spec{Method: http.MethodPost, Path: "/v1/ai/ask", Permission: Authenticated, Handler: r.aiAsk, BodyLimit: aiBodyLimit})
+	// The chat finds passages of the notes itself (the same search as /v1/recall, so only notes the
+	// caller can read) and mounts only when that search does.
+	if r.deps.Recall != nil {
+		r.Register(Spec{Method: http.MethodPost, Path: "/v1/ai/chat", Permission: Authenticated, Handler: r.aiChat, BodyLimit: aiChatLimit})
+	}
 }
 
 func (r *Router) aiError(c *gin.Context, err error) {
@@ -127,4 +135,43 @@ func (r *Router) aiAsk(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, a)
+}
+
+type aiChatMessage struct {
+	Role string `json:"role"`
+	Text string `json:"text"`
+}
+
+type aiChatRequest struct {
+	Messages   []aiChatMessage `json:"messages"`
+	NoteID     string          `json:"note_id"`
+	Timezone   string          `json:"timezone"`
+	AllowExtra bool            `json:"allow_extra"`
+}
+
+func (r *Router) aiChat(c *gin.Context) {
+	scope, ok := r.scope(c)
+	if !ok {
+		return
+	}
+	var req aiChatRequest
+	if !BindJSON(c, &req) {
+		return
+	}
+	msgs := make([]ai.Message, len(req.Messages))
+	for i, m := range req.Messages {
+		msgs[i] = ai.Message{Role: m.Role, Text: m.Text}
+	}
+	reply, err := r.deps.AI.Chat(c.Request.Context(), scope, ai.ChatRequest{
+		Messages: msgs, NoteID: req.NoteID, Timezone: req.Timezone, AllowExtra: req.AllowExtra,
+	})
+	if errors.Is(err, ai.ErrInvalid) {
+		Fail(c, ErrValidation("Send 1 to 12 turns that alternate between user and assistant, ending with a question of at most 1000 characters."))
+		return
+	}
+	if err != nil {
+		r.aiError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, reply)
 }

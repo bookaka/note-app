@@ -19,6 +19,8 @@ type recordingProvider struct {
 	mu    sync.Mutex
 	calls []ai.Completion
 	fail  bool
+	// json is what a JSON request (the chat) is answered with.
+	json string
 }
 
 func (p *recordingProvider) Name() string { return "recording" }
@@ -30,6 +32,9 @@ func (p *recordingProvider) Complete(_ context.Context, c ai.Completion) (ai.Res
 		return ai.Result{}, errors.New("provider down")
 	}
 	p.calls = append(p.calls, c)
+	if c.JSON {
+		return ai.Result{Text: p.json, InputTokens: 100, OutputTokens: 20}, nil
+	}
 	return ai.Result{Text: " the answer ", InputTokens: 100, OutputTokens: 20}, nil
 }
 

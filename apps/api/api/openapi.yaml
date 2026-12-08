@@ -1978,6 +1978,63 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/AIUnavailable"
+  /v1/ai/chat:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: aiChat
+      summary: Ask a question about your notes and checklists, answered from them
+      description: |
+        The last message is the question; earlier ones are the conversation so far (turns alternate
+        `user` / `assistant`, 1 to 12 in all). The server finds the passages of your notes that bear on
+        the question (the same search as `/v1/recall`, so only notes you can read), or reads the one note
+        `note_id` names, and sends only those passages to the AI service, which writes the answer.
+        Checklist items keep their mark (`[x]` done, `[ ]` not yet) and a note's checklist is counted by
+        the server, not by the AI.
+
+        The answer is checked before it is returned. Every point of `points` cites passages that were
+        sent and carries a `quote` the server found in them; a point that does not is dropped. When the
+        notes do not hold the answer `found` is false and `points` is empty. When no note matches at all
+        the AI service is not called and no request is counted. `extra` is what the AI adds from its own
+        knowledge, apart from the notes: it is empty unless `allow_extra` is true, and the app must show
+        it as not coming from the notes.
+
+        Needs the AI notice agreed (`403 ai_consent_required`) and counts against the daily cap. The route
+        exists only where `/v1/recall` does.
+      tags:
+        - ai
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AIChatRequest"
+      responses:
+        "200":
+          description: The answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIChatReply"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AIConsentRequired"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/AIUnavailable"
   /v1/recall:
     parameters:
       - $ref: "#/components/parameters/ClientVersion"
@@ -4079,6 +4136,101 @@ components:
           items:
             type: string
             format: uuid
+      additionalProperties: false
+    AIChatRequest:
+      type: object
+      required:
+        - messages
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items:
+            type: object
+            required:
+              - role
+              - text
+            properties:
+              role:
+                type: string
+                enum:
+                  - user
+                  - assistant
+              text:
+                type: string
+                minLength: 1
+                maxLength: 2000
+                description: At most 1000 characters for `user`
+            additionalProperties: false
+        note_id:
+          type: string
+          format: uuid
+          description: Answer from this one note only (a question asked inside that note)
+        timezone:
+          type: string
+          description: IANA name; "hôm qua" and "tuần trước" count from your midnight
+        allow_extra:
+          type: boolean
+          description: Let the AI add what it knows besides your notes, in `extra`
+      additionalProperties: false
+    AIChatReply:
+      type: object
+      required:
+        - found
+        - points
+        - extra
+        - sources
+        - refused
+      properties:
+        found:
+          type: boolean
+          description: False when the notes do not hold the answer
+        points:
+          type: array
+          items:
+            type: object
+            required:
+              - text
+              - quote
+              - sources
+            properties:
+              text:
+                type: string
+              quote:
+                type: string
+                description: Words from the note that the server found in the cited passages
+              sources:
+                type: array
+                items:
+                  type: integer
+                  minimum: 1
+            additionalProperties: false
+        extra:
+          type: string
+          description: Not from the notes; empty unless `allow_extra` was true
+        sources:
+          type: array
+          description: The notes the points cite
+          items:
+            type: object
+            required:
+              - "n"
+              - note_id
+              - title
+            properties:
+              "n":
+                type: integer
+                minimum: 1
+              note_id:
+                type: string
+                format: uuid
+              title:
+                type: string
+            additionalProperties: false
+        refused:
+          type: boolean
+          description: The AI service declined to answer
       additionalProperties: false
     AIAnswer:
       type: object

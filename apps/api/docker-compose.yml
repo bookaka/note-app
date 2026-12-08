@@ -53,6 +53,9 @@ x-api: &api
     R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
     R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
     AI_PROVIDER: ${AI_PROVIDER:-}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GEMINI_MODEL: ${GEMINI_MODEL:-}
+    GEMINI_BASE_URL: ${GEMINI_BASE_URL:-}
     AI_DAILY_REQUESTS: ${AI_DAILY_REQUESTS:-20}
     AI_DAILY_TOKENS: ${AI_DAILY_TOKENS:-200000}
     # Asking your notes: the embedding service below turns note text into vectors (nothing leaves

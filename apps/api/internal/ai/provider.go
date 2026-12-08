@@ -1,8 +1,8 @@
 // Package ai answers questions about notes and summarizes them (P8, BR8, R6.AC6-AC8). Which AI
 // service does the work is a strategy: a Provider, chosen once at start by AI_PROVIDER in
-// NewProvider. None of a real vendor is built in yet; the server ships with the feature off.
+// NewProvider. The server ships with the feature off; "gemini" (gemini.go) is the real one.
 //
-// To add one: implement Provider in its own file (with the vendor's official SDK), add a case to
+// To add one: implement Provider in its own file, add a case to
 // NewProvider that reads its key from the environment, and set AI_PROVIDER. Nothing else changes:
 // permission checks, consent, caps and prompt building live in Service, not in providers.
 package ai
@@ -26,6 +26,10 @@ type Completion struct {
 	System    string
 	Messages  []Message
 	MaxTokens int
+	// Temperature is how freely the service words things; 0 keeps it closest to the given text.
+	Temperature float64
+	// JSON asks for the answer as one JSON document (the prompt says which shape).
+	JSON bool
 }
 
 // Result is a provider's answer and what it cost.
@@ -79,14 +83,17 @@ func (Echo) Complete(_ context.Context, c Completion) (Result, error) {
 // NewProvider returns the provider named by AI_PROVIDER ("" or "disabled": off). getenv gives the
 // provider's own settings (its key). An unknown name is an error, so a typo stops the server.
 func NewProvider(name string, getenv func(string) string) (Provider, error) {
-	_ = getenv // read by real providers when they are added
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "", "disabled", "off":
 		return Disabled{}, nil
 	case "echo":
 		return Echo{}, nil
-	// case "<vendor>": return newVendor(getenv("<VENDOR>_API_KEY"))
+	case "gemini":
+		if getenv == nil {
+			getenv = func(string) string { return "" }
+		}
+		return newGemini(getenv)
 	default:
-		return nil, fmt.Errorf("AI_PROVIDER: %q is not a known provider (known: disabled, echo)", name)
+		return nil, fmt.Errorf("AI_PROVIDER: %q is not a known provider (known: disabled, echo, gemini)", name)
 	}
 }

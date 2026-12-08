@@ -142,6 +142,8 @@ func newAuthEnvOn(t *testing.T, pool *pgxpool.Pool, aliveTTL time.Duration) auth
 	aiSvc := ai.New(pool, permission.New(), yjs.New(), aiProvider, ai.Caps{Requests: 3, Tokens: 1_000_000})
 	noteSvc := notes.New(pool, permission.New())
 	recallEmb := &recalltest.Embedder{}
+	recallSearcher := recall.NewSearcher(pool, recallEmb)
+	aiSvc.WithRetriever(recallSearcher)
 	router := httpapi.NewRouter(httpapi.Deps{
 		DB: pool, Tokens: tokens, Sessions: alive, Logger: log, ServerVersion: "test",
 		Auth: &httpapi.AuthDeps{Accounts: auth.NewPGAccounts(pool), Store: sessions, Throttle: throttle, Boss: handler,
@@ -155,7 +157,7 @@ func newAuthEnvOn(t *testing.T, pool *pgxpool.Pool, aliveTTL time.Duration) auth
 		Shares:      shareSvc,
 		Attachments: attachSvc,
 		AI:          aiSvc,
-		Recall:      recall.NewSearcher(pool, recallEmb),
+		Recall:      recallSearcher,
 		Comments:    comments.New(pool, permission.New()),
 		UserItems:   useritems.New(pool),
 		Links:       links.New(links.NewPGStore(pool), noteSvc, body),

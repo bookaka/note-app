@@ -41,6 +41,9 @@ type Query struct {
 	Tag  string     // only notes with this tag
 	// Limit is the most notes returned (DefaultNotes when 0).
 	Limit int
+	// Full returns each passage whole instead of a short snippet: for an answer written from the
+	// passages, which must not be cut in the middle of a sentence.
+	Full bool
 }
 
 // Passage is a part of a note that matched.
@@ -142,7 +145,7 @@ func (s *Searcher) Search(ctx context.Context, scope permission.Scope, q Query) 
 	if err != nil {
 		return Result{}, err
 	}
-	res.Hits = group(rows, limit)
+	res.Hits = group(rows, limit, q.Full)
 	return res, nil
 }
 
@@ -184,7 +187,7 @@ ORDER BY f.score DESC, c.id
 LIMIT $7 * 2`
 
 // group puts the passages under their notes, scores a note by its best passages and keeps the top.
-func group(rows []row, limit int) []Hit {
+func group(rows []row, limit int, full bool) []Hit {
 	byNote := map[string]*Hit{}
 	var order []string
 	for _, x := range rows {
@@ -199,7 +202,11 @@ func group(rows []row, limit int) []Hit {
 		}
 		if len(h.Passages) < PassagesPerNote {
 			h.Score += x.score // rows come best first, so these are the best passages of the note
-			h.Passages = append(h.Passages, Passage{Seq: x.seq, Heading: x.heading, Text: snippet(x.content)})
+			text := x.content
+			if !full {
+				text = snippet(text)
+			}
+			h.Passages = append(h.Passages, Passage{Seq: x.seq, Heading: x.heading, Text: text})
 		}
 		if x.sim != nil && *x.sim > h.Similarity {
 			h.Similarity = *x.sim

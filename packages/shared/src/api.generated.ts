@@ -1164,6 +1164,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai/chat": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a question about your notes and checklists, answered from them
+         * @description The last message is the question; earlier ones are the conversation so far (turns alternate
+         *     `user` / `assistant`, 1 to 12 in all). The server finds the passages of your notes that bear on
+         *     the question (the same search as `/v1/recall`, so only notes you can read), or reads the one note
+         *     `note_id` names, and sends only those passages to the AI service, which writes the answer.
+         *     Checklist items keep their mark (`[x]` done, `[ ]` not yet) and a note's checklist is counted by
+         *     the server, not by the AI.
+         *
+         *     The answer is checked before it is returned. Every point of `points` cites passages that were
+         *     sent and carries a `quote` the server found in them; a point that does not is dropped. When the
+         *     notes do not hold the answer `found` is false and `points` is empty. When no note matches at all
+         *     the AI service is not called and no request is counted. `extra` is what the AI adds from its own
+         *     knowledge, apart from the notes: it is empty unless `allow_extra` is true, and the app must show
+         *     it as not coming from the notes.
+         *
+         *     Needs the AI notice agreed (`403 ai_consent_required`) and counts against the daily cap. The route
+         *     exists only where `/v1/recall` does.
+         */
+        post: operations["aiChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/recall": {
         parameters: {
             query?: never;
@@ -2114,6 +2153,44 @@ export interface components {
         AIAskRequest: {
             question: string;
             note_ids: string[];
+        };
+        AIChatRequest: {
+            messages: {
+                /** @enum {string} */
+                role: "user" | "assistant";
+                /** @description At most 1000 characters for `user` */
+                text: string;
+            }[];
+            /**
+             * Format: uuid
+             * @description Answer from this one note only (a question asked inside that note)
+             */
+            note_id?: string;
+            /** @description IANA name; "hôm qua" and "tuần trước" count from your midnight */
+            timezone?: string;
+            /** @description Let the AI add what it knows besides your notes, in `extra` */
+            allow_extra?: boolean;
+        };
+        AIChatReply: {
+            /** @description False when the notes do not hold the answer */
+            found: boolean;
+            points: {
+                text: string;
+                /** @description Words from the note that the server found in the cited passages */
+                quote: string;
+                sources: number[];
+            }[];
+            /** @description Not from the notes; empty unless `allow_extra` was true */
+            extra: string;
+            /** @description The notes the points cite */
+            sources: {
+                n: number;
+                /** Format: uuid */
+                note_id: string;
+                title: string;
+            }[];
+            /** @description The AI service declined to answer */
+            refused: boolean;
         };
         AIAnswer: {
             /** @description Plain text */
@@ -4367,6 +4444,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AIAnswer"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AIConsentRequired"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["AIUnavailable"];
+        };
+    };
+    aiChat: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIChatRequest"];
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIChatReply"];
                 };
             };
             400: components["responses"]["ValidationFailed"];
