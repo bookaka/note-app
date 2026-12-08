@@ -74,16 +74,37 @@ test.describe("Focus", () => {
     await page.getByRole("button", { name: "Time blocks" }).click();
     const chip = page.locator(".unscheduled .block-chip", { hasText: "Write report" });
     await expect(chip).toBeVisible();
-    await chip.dragTo(page.locator('.slot[data-hour="14"]'));
-    await expect(page.locator('.slot[data-hour="14"] .block-chip.timed')).toContainText(
-      "Write report",
-    );
-    await expect(page.locator('.slot[data-hour="14"] .block-chip.timed')).toContainText("2:00");
-    await page
-      .locator('.slot[data-hour="14"] .block-chip.timed')
-      .dragTo(page.locator(".unscheduled"));
+    // dropped near the top of the 14:00 row, it starts at 2:00 (the grid snaps to 15 minutes)
+    await chip.dragTo(page.locator('.slot[data-hour="14"]'), { targetPosition: { x: 200, y: 3 } });
+    const block = page.locator(".block .block-chip.timed", { hasText: "Write report" });
+    await expect(block).toContainText("2:00");
+    // pulling the bottom edge down by an hour makes it an hour and a half long
+    const grip = page.getByRole("separator", { name: /Write report/ });
+    const g = (await grip.boundingBox())!;
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 56, { steps: 4 });
+    await page.mouse.up();
+    await expect(block).toContainText("3:30");
+    await block.dragTo(page.locator(".unscheduled"));
     await expect(
       page.locator(".unscheduled .block-chip", { hasText: "Write report" }),
     ).toBeVisible();
+  });
+
+  test("tasks at the same time sit side by side, and today has a line for now", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 1800 });
+    await open(page);
+    await quickAdd(page, "First thing 10am");
+    await quickAdd(page, "Second thing 10am");
+    await open(page, "calendar");
+    await page.getByRole("button", { name: "Time blocks" }).click();
+    const a = (await page.locator(".block", { hasText: "First thing" }).boundingBox())!;
+    const b = (await page.locator(".block", { hasText: "Second thing" }).boundingBox())!;
+    expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+    expect(a.x + a.width).toBeLessThanOrEqual(b.x + 1);
+    await expect(page.locator(".now-line")).toHaveCount(1);
   });
 });

@@ -13,7 +13,15 @@ import { longDate, monthName, weekdayShort } from "../../mobile/src/tasks/format
 import { todayGroups } from "../../mobile/src/tasks/groups";
 import type { Task } from "../../mobile/src/tasks/model";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
-import { blockPatch, clearBlockPatch, DAY_HOURS } from "../../mobile/src/tasks/blocks";
+import {
+  blockPatch,
+  clearBlockPatch,
+  DAY_HOURS,
+  layoutBlocks,
+  lengthOf,
+  resizePatch,
+  snap,
+} from "../../mobile/src/tasks/blocks";
 import { rangeLabel } from "../../mobile/src/tasks/dates";
 import { TaskLine } from "./checklist";
 import { TaskSheet } from "./task-sheet";
@@ -142,31 +150,82 @@ function tasksOn(tasks: Task[], day: string, today: string): Task[] {
     .sort((a, b) => (a.startMin ?? 1440) - (b.startMin ?? 1440) || a.createdAt - b.createdAt);
 }
 
-/** A day split into hours: drag a task onto an hour to give it a time, or off the hours to clear it. */
-function Schedule({ tasks }: { tasks: Task[] }) {
+const HOUR_PX = 56;
+const PX_PER_MIN = HOUR_PX / 60;
+
+function clock(min: number, lang: string): string {
+  return rangeLabel({ startMin: min, endMin: null } as Task, lang as never);
+}
+
+/** A day on a 15-minute grid: drag a task to a time, pull its bottom edge to size it, see overlaps side by side. */
+function Schedule({ tasks, isToday }: { tasks: Task[]; isToday: boolean }) {
   const { t, lang } = useT();
   const store = useStore();
-  const [over, setOver] = useState<string | null>(null);
+  const [over, setOver] = useState<number | "loose" | null>(null);
+  const [live, setLive] = useState<{ id: string; endMin: number } | null>(null);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!isToday) return;
+    const id = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(id);
+  }, [isToday]);
+  const gridRef = useRef<HTMLDivElement>(null);
   const draggable = (x: Task) => x.repeat === "none" && x.parentId === null;
   const open = tasks.filter((x) => x.doneDay === null || x.repeat !== "none");
   const loose = open.filter((x) => x.startMin === null && draggable(x));
-  const hours = Array.from(
-    { length: DAY_HOURS.to - DAY_HOURS.from + 1 },
-    (_, i) => DAY_HOURS.from + i,
+  const timed = open.filter((x) => x.startMin !== null);
+  const startH = Math.min(DAY_HOURS.from, ...timed.map((x) => Math.floor((x.startMin ?? 0) / 60)));
+  const endH = Math.max(
+    DAY_HOURS.to,
+    ...timed.map((x) => Math.floor(((x.startMin ?? 0) + lengthOf(x) - 1) / 60)),
   );
-  const dropOn = (e: React.DragEvent, hour: number | null) => {
+  const hours = Array.from({ length: endH - startH + 1 }, (_, i) => startH + i);
+  const endOf = (x: Task) => (live?.id === x.id ? live.endMin : (x.startMin ?? 0) + lengthOf(x));
+  const layout = layoutBlocks(
+    timed.map((x) => ({ id: x.id, start: x.startMin ?? 0, end: endOf(x) })),
+  );
+  const minuteAt = (clientY: number) => {
+    const r = gridRef.current?.getBoundingClientRect();
+    return r ? startH * 60 + (clientY - r.top) / PX_PER_MIN : startH * 60;
+  };
+  const set = (task: Task, patch: Partial<Task>, message: string) => {
+    const before = { startMin: task.startMin, endMin: task.endMin, remindMin: task.remindMin };
+    store.updateTask(task.id, patch);
+    showToast(message, { label: t("undo"), run: () => store.updateTask(task.id, before) });
+  };
+  const dropOn = (e: React.DragEvent, atMin: number | null) => {
     e.preventDefault();
     setOver(null);
     const task = tasks.find((x) => x.id === e.dataTransfer.getData("text/plain"));
     if (!task || !draggable(task)) return;
-    const before = { startMin: task.startMin, endMin: task.endMin, remindMin: task.remindMin };
-    store.updateTask(task.id, hour === null ? clearBlockPatch : blockPatch(task, hour));
-    showToast(
-      hour === null
-        ? t("blockCleared", { title: task.title })
-        : t("blockSet", { title: task.title, time: `${hour}:00` }),
-      { label: t("undo"), run: () => store.updateTask(task.id, before) },
-    );
+    if (atMin === null) set(task, clearBlockPatch, t("blockCleared", { title: task.title }));
+    else {
+      const patch = blockPatch(task, atMin);
+      set(task, patch, t("blockSet", { title: task.title, time: clock(patch.startMin, lang) }));
+    }
+  };
+  const startResize = (e: React.PointerEvent, x: Task) => {
+    e.preventDefault();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) =>
+      setLive({ id: x.id, endMin: (x.startMin ?? 0) + resizeLen(x, minuteAt(ev.clientY)) });
+    const resizeLen = (task: Task, at: number) =>
+      (resizePatch(task, at).endMin ?? 0) - (task.startMin ?? 0);
+    const up = (ev: PointerEvent) => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      setLive(null);
+      const patch = resizePatch(x, minuteAt(ev.clientY));
+      if (patch.endMin !== (x.endMin ?? (x.startMin ?? 0) + lengthOf(x)))
+        set(
+          x,
+          patch,
+          t("blockSet", { title: x.title, time: rangeLabel({ ...x, ...patch }, lang) }),
+        );
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
   };
   const chip = (x: Task) => (
     <span
@@ -178,6 +237,7 @@ function Schedule({ tasks }: { tasks: Task[] }) {
       {x.title}
     </span>
   );
+  const nowMin = now.getHours() * 60 + now.getMinutes();
   return (
     <div className="card schedule" aria-label={t("scheduleTitle")}>
       <div
@@ -192,36 +252,73 @@ function Schedule({ tasks }: { tasks: Task[] }) {
         <span className="label-s">{t("scheduleLoose")}</span>
         {loose.length === 0 ? <span className="sub">{t("scheduleNoLoose")}</span> : loose.map(chip)}
       </div>
-      {hours.map((h) => {
-        const here = open.filter((x) => x.startMin !== null && Math.floor(x.startMin / 60) === h);
-        return (
-          <div
-            key={h}
-            className={`slot${over === String(h) ? " drop" : ""}`}
-            data-hour={h}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setOver(String(h));
-            }}
-            onDragLeave={() => setOver((cur) => (cur === String(h) ? null : cur))}
-            onDrop={(e) => dropOn(e, h)}
-          >
+      <div
+        className="tgrid"
+        ref={gridRef}
+        style={{ height: hours.length * HOUR_PX }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(snap(minuteAt(e.clientY)));
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
+        }}
+        onDrop={(e) => dropOn(e, minuteAt(e.clientY))}
+      >
+        {hours.map((h) => (
+          <div key={h} className="slot" data-hour={h} style={{ height: HOUR_PX }}>
             <span className="slot-h">{h}:00</span>
-            <span className="slot-body">
-              {here.map((x) => (
-                <span
-                  key={x.id}
-                  className="block-chip timed"
-                  draggable={draggable(x)}
-                  onDragStart={(e) => e.dataTransfer.setData("text/plain", x.id)}
-                >
-                  {x.title} <small>{rangeLabel(x, lang)}</small>
-                </span>
-              ))}
-            </span>
           </div>
-        );
-      })}
+        ))}
+        {typeof over === "number" && (
+          <div
+            className="drop-line"
+            style={{ top: (over - startH * 60) * PX_PER_MIN }}
+            data-time={clock(over, lang)}
+          />
+        )}
+        {isToday && nowMin >= startH * 60 && nowMin <= (endH + 1) * 60 && (
+          <div
+            className="now-line"
+            aria-label={t("scheduleNow")}
+            style={{ top: (nowMin - startH * 60) * PX_PER_MIN }}
+          />
+        )}
+        {timed.map((x) => {
+          const start = x.startMin ?? 0;
+          const end = endOf(x);
+          const pos = layout.get(x.id) ?? { col: 0, cols: 1 };
+          return (
+            <div
+              key={x.id}
+              className="block"
+              style={{
+                top: (start - startH * 60) * PX_PER_MIN,
+                height: Math.max(20, (end - start) * PX_PER_MIN - 2),
+                left: `calc(56px + (100% - 56px) * ${pos.col / pos.cols})`,
+                width: `calc((100% - 56px) / ${pos.cols} - 4px)`,
+              }}
+            >
+              <span
+                className="block-chip timed"
+                draggable={draggable(x)}
+                onDragStart={(e) => e.dataTransfer.setData("text/plain", x.id)}
+              >
+                <span className="block-title">{x.title}</span>{" "}
+                <small>{rangeLabel({ ...x, endMin: end }, lang)}</small>
+              </span>
+              {draggable(x) && (
+                <span
+                  className="block-grip"
+                  role="separator"
+                  aria-label={t("scheduleResize", { title: x.title })}
+                  onPointerDown={(e) => startResize(e, x)}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -352,7 +449,7 @@ export function CalendarPage() {
       >
         {t("scheduleTitle")}
       </button>
-      {hours && <Schedule tasks={dayTasks} />}
+      {hours && <Schedule tasks={dayTasks} isToday={selected === today} />}
       <button className="btn ghost" style={{ alignSelf: "center" }} onClick={() => setOpen("new")}>
         <Icon name="plus" size={16} /> {t("addTask")}
       </button>

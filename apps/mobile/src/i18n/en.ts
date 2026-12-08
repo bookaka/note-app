@@ -276,6 +276,8 @@ export const en: Record<MessageKey, string> = {
   reviewQuiet: "A quiet week. That is allowed.",
   reviewNoList: "No list",
   scheduleTitle: "Time blocks",
+  scheduleNow: "Now",
+  scheduleResize: "Change the length of {title}",
   scheduleLoose: "Not scheduled · drag onto an hour",
   scheduleNoLoose: "Everything has a time.",
   blockSet: "{title} at {time}",
