@@ -27,8 +27,8 @@ The canvas was drawn from screenshots of 28 Nov, so names below are the real one
 - The parser span kinds are `date`, `time`, `repeat`, `list`, `priority` (no `tag`).
 - "Drag into the Calendar": built on a 15-minute grid on both the web (HTML drag, pull the bottom
   edge to resize) and the phone (hold, then drag; a grip under a block resizes). The rules (snap,
-  resize, overlap columns, now line) are shared in `tasks/blocks.ts`. Only the web part has been run
-  in e2e; the phone part is type-checked but not yet tried on a device.
+  resize, overlap columns, now line) are shared in `tasks/blocks.ts`. The web part runs in e2e; the
+  phone part was tried by hand on an Android emulator (drag to a time, resize, Undo toast).
 - Reorder uses the existing `order` column; the plan's `day_order` is not needed.
 - Commits: PROJECT.md says "only when the user asks"; the user asked for commits in this work and
   for detailed English messages with no attribution lines.
@@ -56,8 +56,10 @@ nudge, the note's Checklist banner, the quick-add send button.
 
 ## Still open
 
-- Nothing has been run on a phone or emulator yet: icon, widgets, Plan, Review, Focus, Set time and
-  the phone's time blocks need a native dev build (`me.calmnote.app`; run `expo prebuild --clean`).
+- Tried on an emulator (debug build `me.calmnote.app`): icon, theme, quick add, Plan my day, Set time
+  and the time blocks. Not tried yet: widgets, camera, Review, Focus, the 9 pm nudge, the
+  celebration and the folding done group. Metro's file watcher misses edits on this Windows
+  machine, so restart Metro after each change.
 - The Vietnamese copy has not been read by the user.
 - Outside the code: R2 credentials, `calmnote://auth/google` in `OAUTH_ALLOWED_REDIRECTS`, DNS, tag,
   push and deploy.
