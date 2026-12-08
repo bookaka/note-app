@@ -5,7 +5,7 @@
  * tasks/blocks (the web calendar uses the same ones).
  */
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { PanResponder, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
@@ -82,6 +82,51 @@ function Draggable({
   );
 }
 
+/**
+ * The handle under a block. It uses React Native's PanResponder (plain JS, no worklets) because the
+ * placement rules are ordinary functions; it keeps the touch even inside a scrolling screen.
+ */
+function Grip({
+  label,
+  onStart,
+  onMove,
+  onEnd,
+  onDone,
+}: {
+  label: string;
+  onStart: () => void;
+  onMove: (dy: number) => void;
+  onEnd: (dy: number) => void;
+  onDone: () => void;
+}) {
+  const latest = useRef({ onStart, onMove, onEnd, onDone });
+  latest.current = { onStart, onMove, onEnd, onDone };
+  const responder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => latest.current.onStart(),
+      onPanResponderMove: (_e, g) => latest.current.onMove(g.dy),
+      onPanResponderRelease: (_e, g) => {
+        latest.current.onEnd(g.dy);
+        latest.current.onDone();
+      },
+      onPanResponderTerminate: () => latest.current.onDone(),
+    }),
+  ).current;
+  return (
+    <View
+      {...responder.panHandlers}
+      style={styles.grip}
+      accessibilityRole="adjustable"
+      accessibilityLabel={label}
+    >
+      <View style={styles.gripBar} />
+    </View>
+  );
+}
+
 export function DaySchedule({
   tasks,
   isToday,
@@ -150,21 +195,17 @@ export function DaySchedule({
       );
     });
   };
-  const resizeGesture = (x: Task) =>
-    Gesture.Pan()
-      .onStart(() => runOnJS(onDragging)(true))
-      .onUpdate((e) => {
-        const end = (x.startMin ?? 0) + lengthOf(x) + e.translationY / PX_PER_MIN;
-        runOnJS(setLive)({ id: x.id, endMin: resizePatch(x, end).endMin });
-      })
-      .onEnd((e) => {
-        const end = (x.startMin ?? 0) + lengthOf(x) + e.translationY / PX_PER_MIN;
-        runOnJS(commitResize)(x, end);
-      })
-      .onFinalize(() => {
-        runOnJS(setLive)(null);
-        runOnJS(onDragging)(false);
-      });
+  const resizeMove = (x: Task, dy: number) =>
+    setLive({
+      id: x.id,
+      endMin: resizePatch(x, (x.startMin ?? 0) + lengthOf(x) + dy / PX_PER_MIN).endMin,
+    });
+  const resizeEnd = (x: Task, dy: number) =>
+    commitResize(x, (x.startMin ?? 0) + lengthOf(x) + dy / PX_PER_MIN);
+  const resizeDone = () => {
+    setLive(null);
+    onDragging(false);
+  };
   const commitResize = (x: Task, end: number) => {
     const patch = resizePatch(x, end);
     if (patch.endMin !== (x.startMin ?? 0) + lengthOf(x))
@@ -264,15 +305,13 @@ export function DaySchedule({
                     </View>
                   </Draggable>
                   {draggable(x) && (
-                    <GestureDetector gesture={resizeGesture(x)}>
-                      <View
-                        style={styles.grip}
-                        accessibilityRole="adjustable"
-                        accessibilityLabel={t("scheduleResize", { title: x.title })}
-                      >
-                        <View style={styles.gripBar} />
-                      </View>
-                    </GestureDetector>
+                    <Grip
+                      label={t("scheduleResize", { title: x.title })}
+                      onStart={() => onDragging(true)}
+                      onMove={(dy) => resizeMove(x, dy)}
+                      onEnd={(dy) => resizeEnd(x, dy)}
+                      onDone={resizeDone}
+                    />
                   )}
                 </View>
               </View>
