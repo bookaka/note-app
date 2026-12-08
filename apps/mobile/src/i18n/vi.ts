@@ -301,6 +301,8 @@ export const vi = {
   reviewReminder: "Nhắc nhìn lại buổi tối (21:00)",
   restTitle: "Xong hết rồi. Nghỉ thôi.",
   restText: "Đã xong {n} việc hôm nay. Ngày mai cứ để mai.",
+  doneShowAll: "Xem cả {n} việc đã xong",
+  doneShowLess: "Thu gọn",
   focusLengths: "Thời lượng mỗi phiên",
   focusLength: "Tập trung",
   restLength: "Nghỉ",

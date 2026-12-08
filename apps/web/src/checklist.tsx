@@ -34,6 +34,8 @@ function greeting(t: (key: "greetMorning" | "greetAfternoon" | "greetEvening") =
 /** The task the Focus page should start with (set by the F key on a task). */
 export const FOCUS_TASK_KEY = "note.focus.task";
 
+const DONE_SHOWN = 5;
+
 export function Ring({ done, total }: { done: number; total: number }) {
   const { t } = useT();
   // everything done: the ring becomes a pink tick
@@ -227,6 +229,7 @@ export function ChecklistPage() {
     };
   }, []);
   const [triage, setTriage] = useState<Task[] | null>(null);
+  const [showAllDone, setShowAllDone] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   // Several tasks are picked with a right-click (or Ctrl-click); there is no separate mode button.
   const selecting = picked.size > 0;
@@ -649,7 +652,10 @@ export function ChecklistPage() {
             </div>
           )}
           <div className="card">
-            {g.tasks.map((task) => (
+            {(g.key === "done" && !showAllDone && g.tasks.length > DONE_SHOWN
+              ? g.tasks.slice(0, DONE_SHOWN)
+              : g.tasks
+            ).map((task) => (
               <TaskLine
                 key={task.id}
                 task={task}
@@ -667,6 +673,11 @@ export function ChecklistPage() {
                 }
               />
             ))}
+            {g.key === "done" && g.tasks.length > DONE_SHOWN && (
+              <button className="btn ghost small" onClick={() => setShowAllDone((v) => !v)}>
+                {showAllDone ? t("doneShowLess") : t("doneShowAll", { n: g.tasks.length })}
+              </button>
+            )}
           </div>
         </section>
       ))}

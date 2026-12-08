@@ -300,6 +300,8 @@ export const en: Record<MessageKey, string> = {
   reviewReminder: "Evening review nudge (9 pm)",
   restTitle: "All done. Time to rest.",
   restText: "{n} finished today. Tomorrow can wait.",
+  doneShowAll: "Show all {n} finished",
+  doneShowLess: "Show fewer",
   focusLengths: "Lengths of a session",
   focusLength: "Focus",
   restLength: "Break",
