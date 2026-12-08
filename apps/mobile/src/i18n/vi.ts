@@ -542,6 +542,10 @@ export const vi = {
   shortcutGoNotes: "Đến Ghi chú",
   shortcutGoSearch: "Đến Tìm kiếm",
   shortcutMoveTasks: "Di chuyển giữa các việc",
+  rowFocus: "Tập trung vào {title}",
+  rowTomorrow: "Chuyển {title} sang ngày mai",
+  shortcutDoneTask: "Đánh dấu xong (hoặc bỏ dấu)",
+  shortcutTomorrowTask: "Chuyển việc sang ngày mai",
   shortcutDeleteTask: "Xoá việc (có Hoàn tác ở thông báo)",
   shortcutHelp: "Danh sách này",
   webShortcutsText:

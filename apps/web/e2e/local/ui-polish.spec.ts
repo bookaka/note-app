@@ -251,6 +251,41 @@ test.describe("Focus from a task", () => {
   });
 });
 
+test.describe("A task from the keyboard and the mouse", () => {
+  test("D ticks the task, T moves it to tomorrow (and does not open New task)", async ({
+    page,
+  }) => {
+    await open(page);
+    await quickAdd(page, "Keys one");
+    await quickAdd(page, "Keys two");
+    await tick(page, "Keys one").focus();
+    await page.keyboard.press("d");
+    await expect(tick(page, "Keys one", true)).toBeVisible();
+    // the task moved to the finished group: the keyboard goes back to it
+    await tick(page, "Keys one", true).focus();
+    await page.keyboard.press("d");
+    await expect(tick(page, "Keys one", false)).toBeVisible();
+    await tick(page, "Keys two").focus();
+    await page.keyboard.press("t");
+    await expect(page.getByText("Moved 1 to tomorrow")).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(tick(page, "Keys two")).toHaveCount(0);
+  });
+
+  test("hovering a task shows Focus and Tomorrow buttons", async ({ page }) => {
+    await open(page);
+    await quickAdd(page, "Hover me");
+    const row = page.locator(".row", { hasText: "Hover me" });
+    await row.hover();
+    await row.getByRole("button", { name: /Move Hover me to tomorrow/ }).click();
+    await expect(page.getByText("Moved 1 to tomorrow")).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await row.hover();
+    await row.getByRole("button", { name: /Focus on Hover me/ }).click();
+    await expect(page).toHaveURL(/#\/focus$/);
+  });
+});
+
 test.describe("The New task line", () => {
   test("tints what it understood behind the words", async ({ page }) => {
     await open(page);

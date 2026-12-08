@@ -188,8 +188,55 @@ export function TaskLine({
           <Icon name="flag" size={16} />
         </span>
       )}
+      {!picking && !done && (
+        <span className="row-acts">
+          <button
+            className="icon-btn"
+            aria-label={t("rowFocus", { title: task.title })}
+            title={t("rowFocus", { title: task.title })}
+            onClick={() => focusOn(task.id)}
+          >
+            <Icon name="clock" size={16} />
+          </button>
+          {task.repeat === "none" && (
+            <button
+              className="icon-btn"
+              aria-label={t("rowTomorrow", { title: task.title })}
+              title={t("rowTomorrow", { title: task.title })}
+              onClick={() => toTomorrow(store, task, today, t)}
+            >
+              <Icon name="calendar" size={16} />
+            </button>
+          )}
+        </span>
+      )}
     </div>
   );
+}
+
+/** Focus on one task: the Focus page starts with it. */
+function focusOn(id: string): void {
+  try {
+    localStorage.setItem(FOCUS_TASK_KEY, id);
+  } catch {
+    // without storage the Focus page just starts with the first task
+  }
+  go("#/focus");
+}
+
+/** Moves one task to tomorrow, with Undo in the message. */
+function toTomorrow(
+  store: ReturnType<typeof useStore>,
+  task: Task,
+  today: string,
+  t: ReturnType<typeof useT>["t"],
+): void {
+  const before = task.day;
+  store.updateTask(task.id, { day: addDays(today, 1) });
+  showToast(t("movedToTomorrow", { n: 1 }), {
+    label: t("undo"),
+    run: () => store.updateTask(task.id, { day: before }),
+  });
 }
 
 /** Anything in the app can ask the Checklist to open its New task dialog (the T key, the palette). */
@@ -422,12 +469,19 @@ export function ChecklistPage() {
     } else if ((e.key === "f" || e.key === "F") && row.dataset.taskId) {
       // Focus on this task: the Focus page starts with it
       e.preventDefault();
-      try {
-        localStorage.setItem(FOCUS_TASK_KEY, row.dataset.taskId);
-      } catch {
-        // without storage the Focus page just starts with the first task
-      }
-      go("#/focus");
+      e.stopPropagation();
+      focusOn(row.dataset.taskId);
+    } else if (
+      (e.key === "d" || e.key === "D" || e.key === "t" || e.key === "T") &&
+      row.dataset.taskId
+    ) {
+      // D: done (or not done again), T: tomorrow. Handled here so the global T (new task) stays out.
+      e.preventDefault();
+      e.stopPropagation();
+      const task = all.find((x) => x.id === row.dataset.taskId);
+      if (!task) return;
+      if (e.key.toLowerCase() === "d") completeTask(store, task, !isDoneOn(task, today), today);
+      else if (task.repeat === "none") toTomorrow(store, task, today, t);
     } else if ((e.key === "Delete" || e.key === "Backspace") && row.dataset.taskId) {
       e.preventDefault();
       const nextFocus = ticks[at + 1] ?? ticks[at - 1];

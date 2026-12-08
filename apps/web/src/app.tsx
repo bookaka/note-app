@@ -70,7 +70,7 @@ function useShortcuts(openPalette: () => void, openHelp: () => void): void {
         openPalette();
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
       if (
         el &&
         (el.tagName === "INPUT" ||

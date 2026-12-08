@@ -2654,3 +2654,19 @@ html {
   position: relative;
   z-index: 20;
 }
+
+.row-acts {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.row:hover .row-acts,
+.row:focus-within .row-acts {
+  opacity: 1;
+}
+@media (hover: none) {
+  .row-acts {
+    display: none;
+  }
+}

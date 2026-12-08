@@ -14,6 +14,8 @@ export const SHORTCUTS: { keys: string[]; label: MessageKey }[] = [
   { keys: ["G", "S"], label: "shortcutGoSearch" },
   { keys: ["↑", "↓"], label: "shortcutMoveTasks" },
   { keys: ["F"], label: "shortcutFocusTask" },
+  { keys: ["D"], label: "shortcutDoneTask" },
+  { keys: ["T"], label: "shortcutTomorrowTask" },
   { keys: ["Delete"], label: "shortcutDeleteTask" },
   { keys: ["?"], label: "shortcutHelp" },
 ];
