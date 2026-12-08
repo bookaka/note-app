@@ -591,6 +591,7 @@ export const vi = {
   remindBefore: "Nhắc trước khi bắt đầu",
   remindNone: "Không nhắc",
   quickAddTitle: "Việc mới",
+  setTime: "Đặt giờ",
   chipRemove: "Bỏ",
   quickAddHint: "Thử “gọi khách mai 9h-10h #công-việc !”",
   taskTitlePlaceholder: "Cần làm gì?",

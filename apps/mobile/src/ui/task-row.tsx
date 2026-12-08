@@ -12,6 +12,7 @@ import { completeTask } from "../tasks/link";
 import type { Task } from "../tasks/model";
 import { useStore, useStoreQuery, useT } from "../store/provider";
 import { MenuSheet } from "../components/menu-sheet";
+import { SetTimeSheet } from "./set-time-sheet";
 import { Icon } from "./icon";
 import { Check } from "./kit";
 import { usePalette } from "./theme";
@@ -112,6 +113,7 @@ export function TaskRow({
     });
   // A long press starts multi-select (a gesture of its own: the Pan above would swallow it).
   const [menu, setMenu] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(false);
   const openMenu = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
     // while selecting, a long press keeps its old meaning: it picks the task
@@ -256,6 +258,7 @@ export function TaskRow({
           </Animated.View>
         </View>
       </GestureDetector>
+      {timeOpen && <SetTimeSheet task={task} today={today} onClose={() => setTimeOpen(false)} />}
       <MenuSheet
         visible={menu}
         title={task.title}
@@ -276,6 +279,9 @@ export function TaskRow({
                     router.push({ pathname: "/focus", params: { id: task.id, minutes: "50" } }),
                 },
               ]
+            : []),
+          ...(!done && task.parentId === null
+            ? [{ label: t("setTime"), icon: "clock" as const, onPress: () => setTimeOpen(true) }]
             : []),
           ...(canPostpone ? [{ label: t("moveToTomorrow"), onPress: postpone }] : []),
           { label: t("taskDetails"), onPress: () => router.push(`/task/${task.id}`) },
