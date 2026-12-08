@@ -63,9 +63,9 @@ usermod -aG docker deploy
 
 ```bash
 sudo mkdir -p /opt/calmnote && sudo chown deploy: /opt/calmnote
-scp -r deploy/production/{docker-compose.yml,backup.sh,.env.example,systemd} deploy@SERVER:/opt/calmnote/
+scp -r deploy/production/{docker-compose.yml,backup.sh,check.sh,.env.example,systemd} deploy@SERVER:/opt/calmnote/
 ssh deploy@SERVER
-cd /opt/calmnote && chmod +x backup.sh && cp .env.example .env && chmod 600 .env
+cd /opt/calmnote && chmod +x backup.sh check.sh && cp .env.example .env && chmod 600 .env
 ```
 
 Edit `.env`:
@@ -164,6 +164,13 @@ AI_DAILY_TOKENS=200000
   `AI_DAILY_REQUESTS` or set `AI_PROVIDER=` (empty) to turn the chat off at once.
 - Try it once with a real key after the first deploy and read two or three answers against their
   notes: the checks catch invented points, but whether the wording is good is for you to judge.
+- After changing the model (`GEMINI_MODEL`), run the quality check on your own machine: it asks
+  eight fixed questions of the real API (two the notes cannot answer) and prints how many points the
+  model wrote and how many the checks kept. It costs a few requests and the key stays in your shell:
+  `CALMNOTE_CHAT_EVAL=1 GEMINI_API_KEY=... go test ./internal/ai -run TestChatQualityWithGemini -v`
+  (from `apps/api`). It fails if an answer the notes hold is lost or one they do not hold is shown;
+  a high "dropped" share means the model's quotes are not word for word and the chat will often say
+  "not found".
 
 ## 6. Backups
 
@@ -178,6 +185,20 @@ The script dumps the database (and lists the dump to be sure it can be restored)
 file, uploads both with checksums to `BACKUP_R2_BUCKET/<time>/`, checks they arrived, and deletes
 folders older than `BACKUP_KEEP_DAYS`. Set `BACKUP_PING_URL` to a check-in address (for example a
 healthchecks.io check with a 26-hour period) so a day without a backup is noticed.
+
+### Watching the server
+
+`check.sh` runs every ten minutes (a second systemd timer) and complains about: a container above
+85% of its memory limit (the embedding service is the one to watch on 4 GB), a disk above 85%, a
+container that is not healthy, and more than 1000 chat requests in a UTC day. It is silent when
+all is well. A problem is printed to the journal, fails the run (`systemctl --failed`) and, when
+`ALERT_WEBHOOK_URL` is set in `.env` (a Slack or Discord webhook), is sent there. Change the limits
+with `ALERT_MEM_PERCENT`, `ALERT_DISK_PERCENT` and `ALERT_AI_REQUESTS_PER_DAY`.
+
+```bash
+sudo systemctl enable --now calmnote-check.timer
+./check.sh; echo $?     # by hand: 0 and no output when all is well
+```
 
 Practise a restore before you need one: once after the first backup, then after any change.
 

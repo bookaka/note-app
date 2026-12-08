@@ -19,7 +19,8 @@ function service(name: string): string {
   const parts = services.split(/\n {2}(?=[a-z][a-z-]*:\n)/);
   const part = parts.find((p) => p.startsWith(`${name}:`));
   if (!part) throw new Error(`no service ${name}`);
-  return part;
+  // the comments above the next service belong to it, not to this one
+  return part.replace(/^\s*#.*$/gm, "");
 }
 
 describe("production compose file", () => {
@@ -90,6 +91,27 @@ describe("backup script", () => {
   });
   it("refuses to keep less than a week", () => {
     expect(script).toContain("-ge 7");
+  });
+});
+
+describe("check script", () => {
+  const script = read("deploy", "production", "check.sh");
+  it("watches memory, disk, health and the chat's use, and fails when something is wrong", () => {
+    for (const word of ["MemPerc", "df --output", "Health.Status", "ai_usage", "exit 1"]) {
+      expect(script).toContain(word);
+    }
+  });
+  it("takes its limits and its webhook from .env, none of them written in", () => {
+    expect(script).toContain("ALERT_WEBHOOK_URL");
+    expect(script).not.toMatch(/https?:\/\/hooks\./);
+  });
+  it("has a systemd timer and service next to the backup's", () => {
+    expect(read("deploy", "production", "systemd", "calmnote-check.service")).toContain(
+      "/opt/calmnote/check.sh",
+    );
+    expect(read("deploy", "production", "systemd", "calmnote-check.timer")).toContain(
+      "OnUnitActiveSec",
+    );
   });
 });
 
