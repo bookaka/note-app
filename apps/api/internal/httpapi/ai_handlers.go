@@ -46,7 +46,9 @@ func (r *Router) aiError(c *gin.Context, err error) {
 	case errors.Is(err, ai.ErrCapReached):
 		Fail(c, &APIError{Status: http.StatusTooManyRequests, Code: CodeAICapReached, Message: "You have used today's AI answers. They reset at midnight UTC.", RetryAfter: 3600})
 	case errors.Is(err, ai.ErrUnavailable):
-		r.deps.Logger.Warn("ai provider failed", "request_id", c.GetString(ctxRequestID), "error_type", fmt.Sprintf("%T", errors.Unwrap(err)))
+		// The provider errors are written to name no key and no response text, so they can be logged:
+		// they say what an operator needs ("the service answered 400", "the answer was not in the agreed form").
+		r.deps.Logger.Warn("ai provider failed", "request_id", c.GetString(ctxRequestID), "error_type", fmt.Sprintf("%T", errors.Unwrap(err)), "error", err.Error())
 		Fail(c, &APIError{Status: http.StatusServiceUnavailable, Code: CodeAIUnavailable, Message: "The AI service did not answer. Try again later."})
 	case errors.Is(err, ai.ErrInvalid):
 		Fail(c, ErrValidation("Send a question of at most 1000 characters and 1 to 8 note ids."))

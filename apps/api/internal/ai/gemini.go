@@ -134,8 +134,14 @@ func (g *Gemini) Complete(ctx context.Context, c Completion) (Result, error) {
 	hr.Header.Set("x-goog-api-key", g.key)
 	resp, err := g.client.Do(hr)
 	if err != nil {
-		// the error of net/http holds the URL, which is harmless, but not what a transport put in it
-		return Result{}, errors.New("gemini: no answer from the service")
+		// Say why (a refused connection, a timeout, a cancelled request) but not more: the key is in
+		// a header and never in the error, and the address is the operator's own.
+		cause := "request failed"
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			cause = ue.Err.Error()
+		}
+		return Result{}, fmt.Errorf("gemini: no answer from the service (%s)", cause)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxGeminiReply))
