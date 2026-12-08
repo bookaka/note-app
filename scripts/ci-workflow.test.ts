@@ -36,7 +36,7 @@ describe("CI workflow, Go API job", () => {
 
   it("has a job for the Go API with a Postgres service", () => {
     expect(workflow()).toMatch(/^ {2}api:/m);
-    expect(workflow()).toMatch(/image:\s*postgres:17/);
+    expect(workflow()).toMatch(/image:\s*(?:pgvector\/pgvector:pg|postgres:)17/);
   });
 
   it("sets up Go from the module file and runs format, vet, tests and the race detector", () => {
