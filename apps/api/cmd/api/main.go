@@ -41,6 +41,7 @@ import (
 	"note/api/internal/oauth"
 	"note/api/internal/permission"
 	"note/api/internal/push"
+	"note/api/internal/recall"
 	"note/api/internal/serve"
 	"note/api/internal/shares"
 	"note/api/internal/teams"
@@ -171,6 +172,14 @@ func run(cfg config.Config, log *slog.Logger) error {
 		return err
 	}
 	aiSvc := ai.New(pool, authz, yjs.New(), aiProvider, ai.Caps{Requests: cfg.AIDailyRequests, Tokens: cfg.AIDailyTokens})
+	// Asking your notes: passages and vectors made by the embedding service next to the API (nothing
+	// leaves this machine). Without EMBED_URL the route is not mounted and nothing is indexed.
+	var recallSearcher *recall.Searcher
+	if cfg.EmbedURL != "" {
+		embedder := recall.NewHTTPEmbedder(cfg.EmbedURL, cfg.EmbedModel)
+		recallSearcher = recall.NewSearcher(pool, embedder)
+		go recall.NewIndexer(pool, bodySvc, embedder, log, 20*time.Second).Run(ctx, 15*time.Second)
+	}
 	go purgeLoop(ctx, lifecycleSvc, cfg.PurgeInterval, log)
 	go sweepLoop(ctx, attachmentSvc, log)
 	go cleanupLoop(ctx, flows, noteSvc, log)
@@ -231,6 +240,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 		Shares:      shareSvc,
 		Attachments: attachmentSvc,
 		AI:          aiSvc,
+		Recall:      recallSearcher,
 		Comments:    comments.New(pool, authz),
 		UserItems:   userItems,
 		Agents:      agentGrants,

@@ -23,6 +23,7 @@ import (
 	"note/api/internal/links"
 	"note/api/internal/notes"
 	"note/api/internal/notices"
+	"note/api/internal/recall"
 	"note/api/internal/shares"
 	"note/api/internal/teams"
 	"note/api/internal/useritems"
@@ -67,6 +68,7 @@ type Deps struct {
 	Shares             *shares.Service      // nil = the share routes are not mounted
 	Attachments        *attachments.Service // nil = the attachment routes are not mounted
 	AI                 *ai.Service          // nil = the AI routes are not mounted
+	Recall             *recall.Searcher     // nil = "ask your notes" is not mounted (no embedding service)
 	Comments           *comments.Service    // nil = the comment routes are not mounted (P11)
 	UserItems          *useritems.Service   // nil = the personal item routes are not mounted (P12)
 	Agents             AgentGrants          // nil = the connected-apps routes are not mounted
@@ -146,6 +148,9 @@ func NewRouter(deps Deps) *Router {
 	}
 	if deps.AI != nil {
 		r.registerAI()
+	}
+	if deps.Recall != nil {
+		r.registerRecall()
 	}
 	if deps.Comments != nil {
 		r.registerComments()

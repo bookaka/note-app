@@ -473,5 +473,9 @@ const accessibleSQL = `(n.owner_id = $1::uuid OR EXISTS (
 	JOIN team_members m ON m.team_id = sh.team_id AND m.user_id = sh.recipient_id
 	WHERE sh.note_id = n.id AND sh.recipient_id = $1::uuid))`
 
+// AccessibleSQL is the condition "note n is the caller's or validly shared with them" ($1 is the caller's id).
+// The search over passages uses it, so it never sees a note List would not show.
+const AccessibleSQL = accessibleSQL
+
 // ScanNote reads a row of NoteColumns.
 func ScanNote(row pgx.Row) (Note, error) { return scanNote(row) }

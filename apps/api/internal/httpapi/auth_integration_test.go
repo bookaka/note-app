@@ -43,6 +43,8 @@ import (
 	"note/api/internal/notes"
 	"note/api/internal/notices"
 	"note/api/internal/permission"
+	"note/api/internal/recall"
+	"note/api/internal/recall/recalltest"
 	"note/api/internal/shares"
 	"note/api/internal/teams"
 	"note/api/internal/testdb"
@@ -74,6 +76,7 @@ type authEnv struct {
 	teams       *teams.Service
 	attach      *attachments.Service
 	aiProvider  *recordingProvider
+	recallIndex *recall.Indexer
 }
 
 func newAuthEnv(t *testing.T) authEnv {
@@ -138,6 +141,7 @@ func newAuthEnvOn(t *testing.T, pool *pgxpool.Pool, aliveTTL time.Duration) auth
 	aiProvider := &recordingProvider{}
 	aiSvc := ai.New(pool, permission.New(), yjs.New(), aiProvider, ai.Caps{Requests: 3, Tokens: 1_000_000})
 	noteSvc := notes.New(pool, permission.New())
+	recallEmb := &recalltest.Embedder{}
 	router := httpapi.NewRouter(httpapi.Deps{
 		DB: pool, Tokens: tokens, Sessions: alive, Logger: log, ServerVersion: "test",
 		Auth: &httpapi.AuthDeps{Accounts: auth.NewPGAccounts(pool), Store: sessions, Throttle: throttle, Boss: handler,
@@ -151,6 +155,7 @@ func newAuthEnvOn(t *testing.T, pool *pgxpool.Pool, aliveTTL time.Duration) auth
 		Shares:      shareSvc,
 		Attachments: attachSvc,
 		AI:          aiSvc,
+		Recall:      recall.NewSearcher(pool, recallEmb),
 		Comments:    comments.New(pool, permission.New()),
 		UserItems:   useritems.New(pool),
 		Links:       links.New(links.NewPGStore(pool), noteSvc, body),
@@ -163,7 +168,8 @@ func newAuthEnvOn(t *testing.T, pool *pgxpool.Pool, aliveTTL time.Duration) auth
 	client.RemoteAddr = "198.51.100.1:5000"
 	addUser(t, pool, "owner@example.test", "boss", ownerPassword, false)
 	return authEnv{pool: pool, body: body, life: life, auditOut: auditOut, gone: gone, client: client, handler: router.Handler(), sessions: sessions, signIn: hook,
-		throttle: throttle, clock: clock, sessionTime: offset, teams: teamSvc, attach: attachSvc, aiProvider: aiProvider}
+		throttle: throttle, clock: clock, sessionTime: offset, teams: teamSvc, attach: attachSvc, aiProvider: aiProvider,
+		recallIndex: recall.NewIndexer(pool, body, recallEmb, log, -time.Hour)}
 }
 
 // signInHook wraps the account lookup of the sign-in. After the next successful lookup it runs

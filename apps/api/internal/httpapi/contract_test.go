@@ -36,7 +36,7 @@ var operations = []string{
 	"GET /v1/notes/{id}/shares", "POST /v1/notes/{id}/shares", "DELETE /v1/notes/{id}/shares/{user_id}",
 	"GET /v1/teams/{id}/members/{user_id}/shares",
 	"GET /v1/notes/{id}/attachments", "PUT /v1/notes/{id}/attachments/{attachment_id}", "GET /v1/notes/{id}/attachments/{attachment_id}",
-	"GET /v1/ai", "POST /v1/ai/consent", "POST /v1/ai/summary", "POST /v1/ai/ask",
+	"GET /v1/ai", "POST /v1/ai/consent", "POST /v1/ai/summary", "POST /v1/ai/ask", "POST /v1/recall",
 	"GET /v1/notes/{id}/versions", "GET /v1/notes/{id}/versions/{version_id}",
 	"GET /v1/notes/{id}/comments", "POST /v1/notes/{id}/comments", "DELETE /v1/notes/{id}/comments/{comment_id}",
 	"GET /v1/notes/{id}/people",

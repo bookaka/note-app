@@ -35,6 +35,7 @@ tags:
   - name: shares
   - name: attachments
   - name: ai
+  - name: recall
   - name: comments
   - name: items
   - name: connections
@@ -1977,6 +1978,51 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/AIUnavailable"
+  /v1/recall:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: recallNotes
+      summary: Ask your notes a question in plain words
+      description: |
+        Finds the passages of your notes that best answer the question, by meaning and by words
+        together, and returns them with the note they came from. Only notes you can read are searched
+        (your own and the ones validly shared with you); notes in the trash are never found. Nothing is
+        sent to a third party: the vectors come from an embedding service on the same machine. Without
+        that service the route does not exist (404). When it is down for a moment the search uses words
+        only and says so in `mode`.
+
+        A time in the question ("hôm qua", "tuần trước", "tháng 10", "last month") narrows the search to
+        notes changed in that time and is returned in `when`. The server does not guess a time for a
+        vague phrase such as "bữa trước". `timezone` says where midnight is.
+      tags:
+        - recall
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecallRequest"
+      responses:
+        "200":
+          description: The notes that answer best, best first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecallResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
   /v1/notes/{id}/versions:
     parameters:
       - $ref: "#/components/parameters/NoteId"
@@ -3902,6 +3948,119 @@ components:
         note_id:
           type: string
           format: uuid
+      additionalProperties: false
+    RecallRequest:
+      type: object
+      required:
+        - question
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 500
+        timezone:
+          type: string
+          maxLength: 64
+          description: An IANA time zone name such as `Asia/Ho_Chi_Minh`. UTC when missing or unknown.
+        tag:
+          type: string
+          maxLength: 100
+        limit:
+          type: integer
+          minimum: 0
+          maximum: 20
+          description: The most notes returned. 8 when 0 or missing.
+      additionalProperties: false
+    RecallResult:
+      type: object
+      required:
+        - hits
+        - mode
+        - when
+      properties:
+        hits:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecallHit"
+        mode:
+          type: string
+          enum:
+            - meaning
+            - words
+        when:
+          allOf:
+            - $ref: "#/components/schemas/RecallRange"
+          nullable: true
+          description: The time found in the question, or null.
+      additionalProperties: false
+    RecallRange:
+      type: object
+      required:
+        - from
+        - to
+        - label
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+          description: Exclusive.
+        label:
+          type: string
+          description: The words of the question that were understood as a time.
+      additionalProperties: false
+    RecallHit:
+      type: object
+      required:
+        - note_id
+        - title
+        - tags
+        - updated_at
+        - score
+        - similarity
+        - passages
+      properties:
+        note_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        updated_at:
+          type: string
+          format: date-time
+        score:
+          type: number
+        similarity:
+          type: number
+          description: |
+            Cosine similarity of the closest passage to the question, 0 to 1 (0 when only words were
+            used). The e5 models give most text more than 0.7, so compare hits with each other; it is
+            not a pass mark.
+        passages:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecallPassage"
+      additionalProperties: false
+    RecallPassage:
+      type: object
+      required:
+        - seq
+        - heading
+        - text
+      properties:
+        seq:
+          type: integer
+        heading:
+          type: string
+        text:
+          type: string
+          maxLength: 402
       additionalProperties: false
     AIAskRequest:
       type: object

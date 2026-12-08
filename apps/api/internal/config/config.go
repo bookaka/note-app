@@ -39,6 +39,8 @@ type Config struct {
 	AIProvider            string // "" or "disabled": AI answers off; see internal/ai
 	AIDailyRequests       int    // AI requests per user per UTC day
 	AIDailyTokens         int64  // AI tokens per user per UTC day
+	EmbedURL              string // the embedding service (text-embeddings-inference); empty turns "ask your notes" off
+	EmbedModel            string // its model name, kept with every vector so a changed model is noticed
 	// MCPEnabled turns on the agent endpoint (/mcp) and its sign-in (/oauth/*, /.well-known/*). Off by
 	// default: it lets AI agents act on a person's notes, so the operator chooses to open it.
 	MCPEnabled bool
@@ -251,6 +253,16 @@ func Load(getenv func(string) string) (Config, error) {
 		cfg.Attachments = store
 	}
 	cfg.AIProvider = strings.TrimSpace(getenv("AI_PROVIDER"))
+	cfg.EmbedURL = strings.TrimSpace(getenv("EMBED_URL"))
+	cfg.EmbedModel = strings.TrimSpace(getenv("EMBED_MODEL"))
+	if cfg.EmbedURL != "" {
+		if u, err := url.Parse(cfg.EmbedURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			bad("EMBED_URL", "must be an http or https address, such as http://embed:80")
+		}
+		if cfg.EmbedModel == "" {
+			cfg.EmbedModel = "intfloat/multilingual-e5-small"
+		}
+	}
 	if v := getenv("AI_DAILY_REQUESTS"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 {
@@ -341,6 +353,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Int64("attachment_quota_bytes", c.AttachmentQuotaBytes),
 		slog.Any("attachment_store", c.Attachments),
 		slog.String("ai_provider", c.AIProvider),
+		slog.Bool("recall", c.EmbedURL != ""),
 	)
 }
 

@@ -34,6 +34,8 @@ import (
 	"note/api/internal/notices"
 	"note/api/internal/oauth"
 	"note/api/internal/permission"
+	"note/api/internal/recall"
+	"note/api/internal/recall/recalltest"
 	"note/api/internal/shares"
 	"note/api/internal/teams"
 	"note/api/internal/useritems"
@@ -140,6 +142,7 @@ func newEnv(t *testing.T, mutate func(*Deps)) testEnv {
 	deps.Shares = shares.New(nil, permission.New(), nil)
 	deps.Attachments = attachments.New(nil, permission.New(), nil, 0)
 	deps.AI = ai.New(nil, permission.New(), yjs.New(), nil, ai.Caps{})
+	deps.Recall = recall.NewSearcher(nil, &recalltest.Embedder{})
 	deps.Comments = comments.New(nil, permission.New())
 	deps.UserItems = useritems.New(nil)
 	deps.Agents = noGrants{}
