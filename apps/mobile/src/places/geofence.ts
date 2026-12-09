@@ -9,7 +9,7 @@
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import { notifyNow } from "../expo-reminders";
-import type { LocalStore } from "../store";
+import { GUEST_SPACE, type LocalStore } from "../store";
 import { sharedStore } from "../store/open";
 import { toDay } from "../tasks/dates";
 import { dueTasks, isTrip, parseRegionId, placesToWatch, regionId, type PlaceEvent } from "./logic";
@@ -45,14 +45,22 @@ export async function requestLocationAccess(): Promise<LocationAccess> {
   return background.granted ? "all-the-time" : "only-while-open";
 }
 
+/** How long to wait for a fresh fix before using the last one the phone knows. */
+const FIX_WAIT_MS = 15_000;
+
 /** Where the phone is now (the person standing at the place they are saving), or null. */
 export async function currentPoint(): Promise<{ lat: number; lng: number } | null> {
   try {
     if (!(await Location.getForegroundPermissionsAsync()).granted) {
       if (!(await Location.requestForegroundPermissionsAsync()).granted) return null;
     }
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-    return { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    // A fix can take a long time indoors (or never come): do not leave the person waiting
+    const fresh = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), FIX_WAIT_MS)),
+    ]);
+    const pos = fresh ?? (await Location.getLastKnownPositionAsync());
+    return pos ? { lat: pos.coords.latitude, lng: pos.coords.longitude } : null;
   } catch {
     return null;
   }
@@ -75,6 +83,9 @@ export async function syncGeofences(store: LocalStore, words: Words): Promise<vo
     const sig = watch
       .map((p) => `${regionId(store.space, p.id)}@${p.lat},${p.lng},${p.radius}`)
       .join("|");
+    console.warn(
+      `DBG geofence sync perm watch=${watch.length} places=${store.listPlaces().length} links=${store.placeLinks().length} same=${sig === registered}`,
+    );
     if (sig === registered) return;
     if (watch.length === 0) {
       if (await Location.hasStartedGeofencingAsync(GEOFENCE_TASK)) {
@@ -104,9 +115,14 @@ export async function syncGeofences(store: LocalStore, words: Words): Promise<vo
 export async function onRegionEvent(event: PlaceEvent, identifier: string, now = Date.now()) {
   const parsed = parseRegionId(identifier);
   if (!parsed) return;
-  // Without the app running the store starts in the guest space: use the event's.
+  // Without the app running the store starts in the guest space: use the event's. When the app is
+  // open in another space the event is stale (the regions are set up again for that space), and the
+  // screens must not be switched under the person.
   const store = sharedStore();
-  if (store.space !== parsed.space) store.useSpace(parsed.space);
+  if (store.space !== parsed.space) {
+    if (store.space !== GUEST_SPACE) return;
+    store.useSpace(parsed.space);
+  }
   const place = store.getPlace(parsed.placeId);
   if (!place) return;
   // The system reports where the phone is when a region is registered; that is not a trip. Only a

@@ -32,7 +32,8 @@ export function distanceM(
 export const regionId = (space: string, placeId: string) => `${space}:${placeId}`;
 
 export function parseRegionId(id: string): { space: string; placeId: string } | null {
-  const i = id.indexOf(":");
+  // a space id may hold a colon; a place id (a UUID) never does
+  const i = id.lastIndexOf(":");
   return i > 0 && i < id.length - 1 ? { space: id.slice(0, i), placeId: id.slice(i + 1) } : null;
 }
 

@@ -58,7 +58,7 @@ describe("distanceM", () => {
 describe("region ids", () => {
   it("carry the space and the place and read back", () => {
     expect(parseRegionId(regionId("guest", "p1"))).toEqual({ space: "guest", placeId: "p1" });
-    expect(parseRegionId(regionId("a:b", "p1"))).toEqual({ space: "a", placeId: "b:p1" });
+    expect(parseRegionId(regionId("a:b", "p1"))).toEqual({ space: "a:b", placeId: "p1" });
     expect(parseRegionId("nothing")).toBeNull();
     expect(parseRegionId(":x")).toBeNull();
   });
