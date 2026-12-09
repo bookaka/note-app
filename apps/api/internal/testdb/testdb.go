@@ -98,7 +98,15 @@ func create(t testing.TB, template string) *pgxpool.Pool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pool, err := pgxpool.New(ctx, target)
+	cfg, err := pgxpool.ParseConfig(target)
+	if err != nil {
+		t.Fatalf("testdb: connect: %s", errClass(err))
+	}
+	// pgxpool defaults to max(4, CPUs). A test that holds several transactions at once (for locks)
+	// would pass on a many-core machine and wait forever for a connection on a 2-core CI runner,
+	// so the size must not depend on the machine.
+	cfg.MaxConns = 16
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatalf("testdb: connect: %s", errClass(err))
 	}
