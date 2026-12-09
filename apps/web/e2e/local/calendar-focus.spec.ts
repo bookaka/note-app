@@ -105,8 +105,10 @@ test.describe("Focus", () => {
     const b = (await page.locator(".block", { hasText: "Second thing" }).boundingBox())!;
     expect(Math.abs(a.y - b.y)).toBeLessThan(2);
     expect(a.x + a.width).toBeLessThanOrEqual(b.x + 1);
-    // the line for now sits inside the hours the day shows (at night, outside them, there is none)
-    const hour = new Date().getHours();
+    // the line for now sits inside the hours the day shows (at night, outside them, there is none).
+    // The hour is the browser's (its time zone is pinned in the config), not this process's: on a
+    // runner in UTC the two differ and the check would look at the wrong hours.
+    const hour = await page.evaluate(() => new Date().getHours());
     if (hour >= 8 && hour < 21) await expect(page.locator(".now-line")).toHaveCount(1);
   });
 });
