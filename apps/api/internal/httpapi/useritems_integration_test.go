@@ -117,7 +117,9 @@ func TestUserItemCursorsNeverSkipConcurrentWrites(t *testing.T) {
 	var cursor int64
 	var mu sync.Mutex
 	stop := make(chan struct{})
+	readerDone := make(chan struct{})
 	go func() {
+		defer close(readerDone)
 		for {
 			select {
 			case <-stop:
@@ -125,7 +127,10 @@ func TestUserItemCursorsNeverSkipConcurrentWrites(t *testing.T) {
 			default:
 			}
 			// Not e.items: t.Fatalf must not run outside the test's goroutine.
-			resp := e.client.Do("GET", fmt.Sprintf("/v1/me/items?after=%d", cursor), nil, e.alice...)
+			mu.Lock()
+			after := cursor
+			mu.Unlock()
+			resp := e.client.Do("GET", fmt.Sprintf("/v1/me/items?after=%d", after), nil, e.alice...)
 			if resp.Status != 200 {
 				continue
 			}
@@ -153,6 +158,7 @@ func TestUserItemCursorsNeverSkipConcurrentWrites(t *testing.T) {
 	}
 	wg.Wait()
 	close(stop)
+	<-readerDone
 	p := e.items(t, e.alice, cursor, 0)
 	for _, it := range p.Items {
 		seen[it.ID] = true
