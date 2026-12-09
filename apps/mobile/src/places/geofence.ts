@@ -83,9 +83,6 @@ export async function syncGeofences(store: LocalStore, words: Words): Promise<vo
     const sig = watch
       .map((p) => `${regionId(store.space, p.id)}@${p.lat},${p.lng},${p.radius}`)
       .join("|");
-    console.warn(
-      `DBG geofence sync perm watch=${watch.length} places=${store.listPlaces().length} links=${store.placeLinks().length} same=${sig === registered}`,
-    );
     if (sig === registered) return;
     if (watch.length === 0) {
       if (await Location.hasStartedGeofencingAsync(GEOFENCE_TASK)) {

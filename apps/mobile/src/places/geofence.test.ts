@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalStore } from "../store";
 import { openNodeDb } from "../store/node-db";
 
-const notify = vi.fn(async () => undefined);
+const notify = vi.fn(async (_o?: unknown) => undefined);
 let store: LocalStore;
 
 vi.mock("expo-location", () => ({ GeofencingEventType: { Enter: 1, Exit: 2 }, Accuracy: {} }));
