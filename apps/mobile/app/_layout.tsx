@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import { useEffect } from "react";
 import { getLocales } from "expo-localization";
+import { useFonts } from "expo-font";
 import { Appearance, Pressable, Text as RNText, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
@@ -14,6 +15,7 @@ import { resolveLanguage, translate } from "../src/i18n";
 import { useT } from "../src/store/provider";
 import { StoreProvider } from "../src/store/provider";
 import { SyncProvider } from "../src/sync/provider";
+import { FONT_FILES, familyFor } from "../src/ui/fonts";
 import { ToastProvider } from "../src/ui/toast";
 import { ThemeProvider, usePalette, useThemeSetting } from "../src/ui/theme";
 
@@ -33,7 +35,7 @@ function Screens() {
     headerShown: true,
     headerStyle: { backgroundColor: p.bg },
     headerTintColor: p.text,
-    headerTitleStyle: { fontWeight: "600" as const },
+    headerTitleStyle: { fontFamily: familyFor("600") },
     headerShadowVisible: false,
     contentStyle: { backgroundColor: p.bg },
   };
@@ -92,6 +94,9 @@ function Shell() {
 }
 
 export default function RootLayout() {
+  // the typeface files are bundled, so this is quick; the first frame waits for it
+  const [fontsReady, fontError] = useFonts(FONT_FILES);
+  if (!fontsReady && !fontError) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

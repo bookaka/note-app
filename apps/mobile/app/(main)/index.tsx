@@ -347,7 +347,12 @@ export default function ChecklistScreen() {
                 </Animated.View>
               )}
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text style={{ fontSize: 13, fontWeight: "500", color: p.textMuted }}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  style={{ fontSize: 13, fontWeight: "500", color: p.textMuted }}
+                >
                   {filter === "today" && prog.total === 0 ? `${greeting(t)} · ` : ""}
                   {longDate(lang, today)}
                 </Text>

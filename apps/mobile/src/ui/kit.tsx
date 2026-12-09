@@ -1,7 +1,8 @@
 /** Small building blocks shared by the screens (P14). */
 import * as Haptics from "expo-haptics";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, type TextStyle, View, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, type TextStyle, View, type ViewStyle } from "react-native";
+import { Text } from "./text";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,

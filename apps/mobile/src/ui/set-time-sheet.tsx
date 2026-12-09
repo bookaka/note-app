@@ -1,6 +1,7 @@
 /** "Set time": a small sheet with the day, time, repeat and reminder of one task, opened from its menu. */
 import { useState } from "react";
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./text";
 import { errorKey } from "../errors";
 import { useStore, useT } from "../store/provider";
 import type { TimeValue } from "../tasks/edit";

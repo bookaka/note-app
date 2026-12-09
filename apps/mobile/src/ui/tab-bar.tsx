@@ -4,7 +4,8 @@
  */
 import { router, usePathname } from "expo-router";
 import { useEffect, useRef } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./text";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,

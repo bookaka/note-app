@@ -67,3 +67,14 @@ line of help, and one button only if there is something to do (Teams: Sign in). 
 4. Touch targets at least 44 x 44.
 5. Text readable at 12 and up, contrast at least 4.5 : 1 in both palettes.
 6. A count is never "1 things".
+
+## Typeface
+
+Plus Jakarta Sans (SIL Open Font License), weights 400, 500, 600, 700 and 800, bundled in
+`apps/mobile/assets/fonts`. It was chosen over Roboto, Inter, Manrope and Be Vietnam Pro by setting the
+same Vietnamese lines in each: its stacked marks ("Việc", "Ước", "Nghiêng") stay clear at 13 to 16 pt, and
+it suits the soft, rounded look. React Native picks a file per family name, so `ui/text.tsx` turns a
+style's `fontWeight` into the matching family (`ui/fonts.ts`); use `Text` and `TextInput` from there, never
+the ones from `react-native`. The note editor's web view carries a Latin and Vietnamese subset of the 400,
+600 and 700 files inline (`editor-web/fonts`, built by `pnpm build:editor`). Plus Jakarta Sans is a little
+wider than Roboto, so one-line labels set `numberOfLines={1}` and `adjustsFontSizeToFit`.

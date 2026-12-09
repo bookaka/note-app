@@ -39,6 +39,9 @@ describe("import on the phone", () => {
     expect(r.notes).toBe(2);
     expect(r.folders).toBe(1);
     expect(r.skipped).toBe(2);
+    // the "# Ideas" heading only repeats the title, so it is not in the body
+    const ideas = s.listAllNotes().find((n) => n.title === "Ideas")!;
+    expect(s.loadBody(ideas.id).length).toBeGreaterThan(0);
     const titles = s
       .listAllNotes()
       .map((n) => n.title)

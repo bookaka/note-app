@@ -5,7 +5,8 @@
  */
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "./text";
 import { useStoreQuery, useT } from "../store/provider";
 import { addDays, minutesOf, parseDay, timeLabel, toDay } from "../tasks/dates";
 import {

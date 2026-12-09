@@ -5,11 +5,12 @@ import {
   type TextInputProps,
   type TextProps,
 } from "react-native";
+import { withFont } from "./fonts";
 import { usePalette } from "./theme";
 
 export function Text({ style, ...rest }: TextProps) {
   const p = usePalette();
-  return <RNText {...rest} style={[{ color: p.text }, style]} />;
+  return <RNText {...rest} style={[{ color: p.text }, withFont(style)]} />;
 }
 
 export function TextInput({ style, placeholderTextColor, ...rest }: TextInputProps) {
@@ -20,7 +21,7 @@ export function TextInput({ style, placeholderTextColor, ...rest }: TextInputPro
       placeholderTextColor={placeholderTextColor ?? p.textFaint}
       selectionColor={p.accent}
       keyboardAppearance={p.dark ? "dark" : "light"}
-      style={[{ color: p.text }, style]}
+      style={[{ color: p.text }, withFont(style)]}
     />
   );
 }

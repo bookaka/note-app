@@ -22,6 +22,14 @@ export interface ImportResult {
   skipped: number;
 }
 
+const same = (a: string, b: string) => {
+  const n = (x: string) =>
+    x
+      .toLowerCase()
+      .replace(/[\s_-]+/g, " ")
+      .trim();
+  return n(a) === n(b);
+};
 const TEXT = /\.(md|markdown|txt)$/i;
 const day = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -124,8 +132,12 @@ export async function importFiles(
         folderId: folderFor(it.path),
         tags: it.tags,
       });
-      if (it.markdown.trim() !== "") {
-        const body = markdownBody(it.markdown);
+      // a leading "# Title" that only repeats the note's title is not shown twice
+      const md = it.markdown.replace(/^\s*#\s+(.+)\r?\n?/, (all, h: string) =>
+        same(h, it.name) ? "" : all,
+      );
+      if (md.trim() !== "") {
+        const body = markdownBody(md);
         store.appendBody(note.id, body.update, body.text);
       }
       done++;
