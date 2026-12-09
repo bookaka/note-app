@@ -21,6 +21,8 @@ import {
 } from "react-native";
 import { type Palette, usePalette } from "../src/ui/theme";
 import { Text, TextInput } from "../src/ui/text";
+import { Icon } from "../src/ui/icon";
+import { EmptyState, Screen } from "../src/ui/kit";
 import { useKeyboardCover } from "../src/ui/use-keyboard-cover";
 import { useStore, useT } from "../src/store/provider";
 import {
@@ -119,130 +121,133 @@ export default function ChatScreen() {
   const open = (id: string) => router.push(`/note/${id}`);
 
   return (
-    <View ref={box} style={[styles.flex, { paddingBottom: covered }]}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={90}
-      >
-        <ScrollView
-          ref={scroll}
+    <Screen>
+      <View ref={box} style={[styles.flex, { paddingBottom: covered }]}>
+        <KeyboardAvoidingView
           style={styles.flex}
-          contentContainerStyle={styles.screen}
-          keyboardShouldPersistTaps="handled"
-          onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          keyboardVerticalOffset={90}
         >
-          {scoped && (
-            <Text style={styles.meta}>
-              {t("chatAboutNote", { title: scoped.title || t("untitled") })}
-            </Text>
-          )}
-          {turns.length === 0 && (
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>{t("chatEmpty")}</Text>
-              {(
-                [
-                  "chatExample1",
-                  "chatExample2",
-                  "chatExample3",
-                  "chatExample4",
-                  "chatExample5",
-                ] as const
-              ).map((k) => (
-                <Pressable
-                  key={k}
-                  style={styles.example}
-                  onPress={() => void send(t(k))}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.exampleText}>{t(k)}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-          {turns.map((turn) =>
-            turn.role === "user" ? (
-              <View key={turn.id} style={styles.userBubble}>
-                <Text selectable style={styles.userText}>
-                  {turn.text}
-                </Text>
+          <ScrollView
+            ref={scroll}
+            style={styles.flex}
+            contentContainerStyle={styles.screen}
+            keyboardShouldPersistTaps="handled"
+            onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+          >
+            {scoped && (
+              <Text style={styles.meta}>
+                {t("chatAboutNote", { title: scoped.title || t("untitled") })}
+              </Text>
+            )}
+            {turns.length === 0 && (
+              <View style={styles.empty}>
+                <EmptyState icon="message-circle" title={t("chatEmpty")} />
+                {(
+                  [
+                    "chatExample1",
+                    "chatExample2",
+                    "chatExample3",
+                    "chatExample4",
+                    "chatExample5",
+                  ] as const
+                ).map((k) => (
+                  <Pressable
+                    key={k}
+                    style={styles.example}
+                    onPress={() => void send(t(k))}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.exampleText}>{t(k)}</Text>
+                    <Icon name="arrow-up-right" size={16} color={p.textMuted} />
+                  </Pressable>
+                ))}
               </View>
-            ) : (
-              <Answer
-                key={turn.id}
-                turn={turn}
-                styles={styles}
-                onOpen={open}
-                extraAllowed={allowExtra}
-                onTryExtra={() => {
-                  const q = [...turns].reverse().find((x) => x.role === "user")?.text;
-                  if (q) {
-                    setAllowExtra(true);
-                    void send(q, true);
-                  }
-                }}
-              />
-            ),
-          )}
-          {busy && <ActivityIndicator accessibilityLabel={t("aiThinking")} />}
-        </ScrollView>
+            )}
+            {turns.map((turn) =>
+              turn.role === "user" ? (
+                <View key={turn.id} style={styles.userBubble}>
+                  <Text selectable style={styles.userText}>
+                    {turn.text}
+                  </Text>
+                </View>
+              ) : (
+                <Answer
+                  key={turn.id}
+                  turn={turn}
+                  styles={styles}
+                  onOpen={open}
+                  extraAllowed={allowExtra}
+                  onTryExtra={() => {
+                    const q = [...turns].reverse().find((x) => x.role === "user")?.text;
+                    if (q) {
+                      setAllowExtra(true);
+                      void send(q, true);
+                    }
+                  }}
+                />
+              ),
+            )}
+            {busy && <ActivityIndicator accessibilityLabel={t("aiThinking")} />}
+          </ScrollView>
 
-        <View style={styles.bar}>
-          <View style={styles.extraRow}>
-            <View style={styles.flex}>
-              <Text style={styles.extraTitle}>{t("chatAllowExtra")}</Text>
-              <Text style={styles.metaSmall}>{t("chatAllowExtraHint")}</Text>
+          <View style={styles.bar}>
+            <View style={styles.extraRow}>
+              <View style={styles.flex}>
+                <Text style={styles.extraTitle}>{t("chatAllowExtra")}</Text>
+                <Text style={styles.metaSmall}>{t("chatAllowExtraHint")}</Text>
+              </View>
+              <Switch
+                value={allowExtra}
+                onValueChange={setAllowExtra}
+                trackColor={{ true: p.pink }}
+                accessibilityLabel={t("chatAllowExtra")}
+              />
             </View>
-            <Switch
-              value={allowExtra}
-              onValueChange={setAllowExtra}
-              trackColor={{ true: p.pink }}
-              accessibilityLabel={t("chatAllowExtra")}
-            />
+            <View style={styles.inputRow}>
+              <TextInput
+                style={styles.input}
+                value={input}
+                onChangeText={setInput}
+                placeholder={t("chatPlaceholder")}
+                multiline
+                maxLength={MAX_QUESTION_CHARS}
+                onSubmitEditing={() => void send(input)}
+              />
+              <Pressable
+                style={[styles.send, (busy || input.trim() === "") && styles.sendOff]}
+                onPress={() => void send(input)}
+                disabled={busy || input.trim() === ""}
+                accessibilityRole="button"
+                accessibilityLabel={t("chatSend")}
+              >
+                <Icon name="arrow-up" size={20} color={p.onAccent} />
+              </Pressable>
+            </View>
+            {left !== null && (
+              <Text style={styles.metaSmall}>
+                {left === 0
+                  ? t("chatLeftNone")
+                  : left === 1
+                    ? t("chatLeftOne")
+                    : t("chatLeftToday", { count: left })}
+              </Text>
+            )}
+            {turns.length > 0 && (
+              <Pressable
+                onPress={() => {
+                  setTurns([]);
+                  setAllowExtra(false);
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.link}>{t("chatNew")}</Text>
+              </Pressable>
+            )}
           </View>
-          <View style={styles.inputRow}>
-            <TextInput
-              style={styles.input}
-              value={input}
-              onChangeText={setInput}
-              placeholder={t("chatPlaceholder")}
-              multiline
-              maxLength={MAX_QUESTION_CHARS}
-              onSubmitEditing={() => void send(input)}
-            />
-            <Pressable
-              style={[styles.send, (busy || input.trim() === "") && styles.sendOff]}
-              onPress={() => void send(input)}
-              disabled={busy || input.trim() === ""}
-              accessibilityRole="button"
-              accessibilityLabel={t("chatSend")}
-            >
-              <Text style={styles.sendText}>{t("chatSend")}</Text>
-            </Pressable>
-          </View>
-          {left !== null && (
-            <Text style={styles.metaSmall}>
-              {left === 0
-                ? t("chatLeftNone")
-                : left === 1
-                  ? t("chatLeftOne")
-                  : t("chatLeftToday", { count: left })}
-            </Text>
-          )}
-          {turns.length > 0 && (
-            <Pressable
-              onPress={() => {
-                setTurns([]);
-                setAllowExtra(false);
-              }}
-              accessibilityRole="button"
-            >
-              <Text style={styles.link}>{t("chatNew")}</Text>
-            </Pressable>
-          )}
-        </View>
-      </KeyboardAvoidingView>
-    </View>
+        </KeyboardAvoidingView>
+      </View>
+    </Screen>
   );
 }
 
@@ -338,14 +343,17 @@ const makeStyles = (p: Palette) =>
     empty: { gap: 10, marginTop: 24, alignItems: "stretch" },
     emptyText: { color: p.textMuted, textAlign: "center", marginBottom: 6 },
     example: {
-      borderWidth: 1,
-      borderColor: p.border,
-      borderRadius: 14,
-      paddingHorizontal: 14,
-      paddingVertical: 11,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: p.hairline,
+      borderRadius: 18,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
       backgroundColor: p.surface,
     },
-    exampleText: { color: p.text, fontSize: 14 },
+    exampleText: { flex: 1, color: p.text, fontSize: 15 },
     userBubble: {
       alignSelf: "flex-end",
       maxWidth: "85%",
@@ -392,8 +400,6 @@ const makeStyles = (p: Palette) =>
     bar: {
       gap: 8,
       padding: 12,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: p.hairline,
       backgroundColor: p.bg,
     },
     extraRow: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -401,19 +407,20 @@ const makeStyles = (p: Palette) =>
     inputRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
     input: {
       flex: 1,
-      borderWidth: 1,
-      borderColor: p.border,
-      borderRadius: 18,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
+      backgroundColor: p.fill,
+      borderRadius: 24,
+      paddingHorizontal: 18,
+      paddingVertical: 12,
       maxHeight: 110,
       color: p.text,
     },
     send: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      alignItems: "center",
+      justifyContent: "center",
       backgroundColor: p.accent,
-      borderRadius: 18,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
     },
     sendOff: { opacity: 0.45 },
     sendText: { color: p.onAccent, fontWeight: "700" },

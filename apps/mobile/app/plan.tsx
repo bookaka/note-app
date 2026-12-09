@@ -12,7 +12,8 @@ import { relativeDay } from "../src/tasks/format";
 import type { Task } from "../src/tasks/model";
 import { moveItem, planChoices, startDay, startingOrder } from "../src/tasks/plan";
 import { useTasks } from "../src/tasks/use-tasks";
-import { Check, Divider, GlassButton, Screen, SectionLabel } from "../src/ui/kit";
+import { Button, Divider, GlassButton, Screen, SectionLabel } from "../src/ui/kit";
+import { Icon } from "../src/ui/icon";
 import { Text } from "../src/ui/text";
 import { usePalette } from "../src/ui/theme";
 import { useToast } from "../src/ui/toast";
@@ -68,7 +69,16 @@ export default function PlanScreen() {
                 accessibilityLabel={x.title}
                 style={styles.row}
               >
-                <Check done={picked.has(x.id)} label={x.title} onPress={() => toggle(x.id)} />
+                <View
+                  style={[
+                    styles.pick,
+                    picked.has(x.id)
+                      ? { backgroundColor: p.accent, borderColor: p.accent }
+                      : { borderColor: p.border },
+                  ]}
+                >
+                  {picked.has(x.id) && <Icon name="check" size={15} color={p.onAccent} />}
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 15, fontWeight: "600" }}>{x.title}</Text>
                   <Text style={{ fontSize: 12, color: p.textMuted }}>
@@ -144,39 +154,17 @@ export default function PlanScreen() {
       <View style={[styles.bar, { paddingBottom: insets.bottom + 12, backgroundColor: p.bg }]}>
         {step === 1 ? (
           <>
-            <Pressable
-              onPress={() => router.back()}
-              accessibilityRole="button"
-              style={styles.ghost}
-            >
-              <Text style={{ fontWeight: "700" }}>{t("cancel")}</Text>
-            </Pressable>
-            <Pressable
-              onPress={next}
+            <Button variant="secondary" label={t("cancel")} onPress={() => router.back()} />
+            <Button
+              label={t("planNext", { n: picked.size })}
               disabled={picked.size === 0}
-              accessibilityRole="button"
-              style={[
-                styles.primary,
-                { backgroundColor: p.accent, opacity: picked.size ? 1 : 0.4 },
-              ]}
-            >
-              <Text style={{ color: p.onAccent, fontWeight: "800" }}>
-                {t("planNext", { n: picked.size })}
-              </Text>
-            </Pressable>
+              onPress={next}
+            />
           </>
         ) : (
           <>
-            <Pressable onPress={() => setStep(1)} accessibilityRole="button" style={styles.ghost}>
-              <Text style={{ fontWeight: "700" }}>{t("planBack")}</Text>
-            </Pressable>
-            <Pressable
-              onPress={start}
-              accessibilityRole="button"
-              style={[styles.primary, { backgroundColor: p.accent }]}
-            >
-              <Text style={{ color: p.onAccent, fontWeight: "800" }}>{t("planStart")}</Text>
-            </Pressable>
+            <Button variant="secondary" label={t("planBack")} onPress={() => setStep(1)} />
+            <Button label={t("planStart")} onPress={start} />
           </>
         )}
       </View>
@@ -199,6 +187,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 10,
   },
-  ghost: { height: 46, paddingHorizontal: 18, borderRadius: 23, justifyContent: "center" },
-  primary: { height: 46, paddingHorizontal: 22, borderRadius: 23, justifyContent: "center" },
+  pick: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

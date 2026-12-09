@@ -26,12 +26,25 @@ import { parseVoiceCommand } from "../../src/voice/commands";
 import { useVoice } from "../../src/voice/use-voice";
 import { Glass } from "../../src/ui/glass";
 import { Icon } from "../../src/ui/icon";
-import { Card, Chip, Divider, Screen, SectionLabel, Title } from "../../src/ui/kit";
+import { Card, Chip, Divider, EmptyState, Screen, SectionLabel, Title } from "../../src/ui/kit";
+import type { MessageKey } from "../../src/i18n";
 import { BAR_SPACE } from "../../src/ui/tab-bar";
 import { TaskRow } from "../../src/ui/task-row";
 import { Text, TextInput } from "../../src/ui/text";
 import { usePullRefresh } from "../../src/ui/pull-refresh";
 import { usePalette } from "../../src/ui/theme";
+
+/** The words on the filter chips: people read "Pinned", the search still gets "is:pinned". */
+const OPERATOR_LABEL: Record<(typeof OPERATORS)[number], MessageKey> = {
+  "is:pinned": "filterPinned",
+  "is:task": "filterTasks",
+  "is:note": "filterNotes",
+  "is:open": "filterOpen",
+  "is:done": "filterDone",
+  "after:": "filterAfter",
+  "before:": "filterBefore",
+  "#": "filterTag",
+};
 
 export default function SearchScreen() {
   const { t } = useT();
@@ -146,10 +159,8 @@ export default function SearchScreen() {
 
         {query === "" && (
           <>
-            <Text style={{ color: p.textMuted, textAlign: "center", marginTop: 32 }}>
-              {t("searchHint")}
-            </Text>
-            <Text style={{ color: p.textMuted, textAlign: "center", fontSize: 12.5 }}>
+            <EmptyState icon="search" title={t("searchTitle")} hint={t("searchHint")} />
+            <Text style={{ color: p.textMuted, textAlign: "center", fontSize: 13 }}>
               {t("searchOperators")}
             </Text>
             <View
@@ -158,7 +169,7 @@ export default function SearchScreen() {
               {OPERATORS.map((op) => (
                 <Chip
                   key={op}
-                  label={op}
+                  label={t(OPERATOR_LABEL[op])}
                   selected={false}
                   onPress={() =>
                     setText(

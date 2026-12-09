@@ -17,7 +17,16 @@ import { tintOf } from "../../src/ui/style-colors";
 import { useStore, useStoreQuery, useT } from "../../src/store/provider";
 import { useToast } from "../../src/ui/toast";
 import { useUiState } from "../../src/ui-state";
-import { Card, Divider, GlassButton, Screen, SectionLabel, Title } from "../../src/ui/kit";
+import {
+  Button,
+  Card,
+  Divider,
+  EmptyState,
+  GlassButton,
+  Screen,
+  SectionLabel,
+  Title,
+} from "../../src/ui/kit";
 import { BAR_SPACE } from "../../src/ui/tab-bar";
 import { usePullRefresh } from "../../src/ui/pull-refresh";
 import { usePalette } from "../../src/ui/theme";
@@ -262,55 +271,28 @@ export default function NotesScreen() {
           )}
 
           {notes.length === 0 && (
-            <View style={{ alignItems: "center", gap: 10, marginTop: 40, paddingHorizontal: 24 }}>
-              <View
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 32,
-                  backgroundColor: p.accentSoft,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Icon name="file-text" size={28} color={p.accent} />
-              </View>
-              <Text style={{ fontSize: 17, fontWeight: "700" }}>{t("notesEmptyTitle")}</Text>
-              <Text style={{ textAlign: "center", color: p.textMuted, lineHeight: 21 }}>
-                {t("notesEmptyText")}
-              </Text>
-              <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
-                <Pressable
-                  onPress={newNote}
-                  accessibilityRole="button"
-                  style={pressable({
-                    paddingHorizontal: 18,
-                    height: 40,
-                    borderRadius: 20,
-                    backgroundColor: p.accent,
-                    justifyContent: "center",
-                  })}
-                >
-                  <Text style={{ color: p.onAccent, fontWeight: "700" }}>
-                    {t("writeFirstNote")}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => router.push("/templates")}
-                  accessibilityRole="button"
-                  style={pressable({
-                    paddingHorizontal: 18,
-                    height: 40,
-                    borderRadius: 20,
-                    borderWidth: 1,
-                    borderColor: p.border,
-                    justifyContent: "center",
-                  })}
-                >
-                  <Text style={{ fontWeight: "600" }}>{t("fromTemplate")}</Text>
-                </Pressable>
-              </View>
-            </View>
+            <EmptyState
+              icon="file-text"
+              title={t("notesEmptyTitle")}
+              hint={t("notesEmptyText")}
+              action={
+                <View style={{ gap: 10, alignItems: "stretch" }}>
+                  <Button icon="edit-3" label={t("writeFirstNote")} onPress={newNote} />
+                  <Button
+                    variant="secondary"
+                    icon="camera"
+                    label={t("scanToNote")}
+                    onPress={askScan}
+                  />
+                  <Button
+                    variant="secondary"
+                    icon="layout"
+                    label={t("fromTemplate")}
+                    onPress={() => router.push("/templates")}
+                  />
+                </View>
+              }
+            />
           )}
         </View>
       </ScrollView>

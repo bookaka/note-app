@@ -1,13 +1,13 @@
 /** Review: how the day went, what is still open, one line for the Daily log, and the week. */
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore, useT } from "../src/store/provider";
 import { addDays } from "../src/tasks/dates";
 import { weekdayName, weekdayShort } from "../src/tasks/format";
 import { addToDailyLog, dayReview, weekReview } from "../src/tasks/review";
 import { useTasks } from "../src/tasks/use-tasks";
-import { Chip, Divider, Screen, SectionLabel } from "../src/ui/kit";
+import { Button, Chip, Divider, Screen, SectionLabel } from "../src/ui/kit";
 import { Text, TextInput } from "../src/ui/text";
 import { usePalette } from "../src/ui/theme";
 import { useToast } from "../src/ui/toast";
@@ -76,9 +76,9 @@ export default function ReviewScreen() {
                   <View style={{ padding: 14, gap: 10 }}>
                     <Text style={{ fontSize: 15, fontWeight: "600" }}>{x.title}</Text>
                     <View style={{ flexDirection: "row", gap: 8 }}>
-                      <Chip
+                      <Button
+                        compact
                         label={t("moveToTomorrow")}
-                        selected
                         onPress={() => {
                           const before = x.day;
                           store.updateTask(x.id, { day: addDays(today, 1) });
@@ -89,7 +89,9 @@ export default function ReviewScreen() {
                           });
                         }}
                       />
-                      <Chip
+                      <Button
+                        compact
+                        variant="secondary"
                         label={t("letGo")}
                         onPress={() => {
                           const steps = store.subtasksOf(x.id);
@@ -120,23 +122,17 @@ export default function ReviewScreen() {
             value={line}
             onChangeText={setLine}
             accessibilityLabel={t("reviewLine")}
-            style={[
-              styles.input,
-              { color: p.text, borderColor: p.border, backgroundColor: p.surface },
-            ]}
+            style={[styles.input, { color: p.text, backgroundColor: p.fill }]}
           />
-          <Pressable
+          <Button
+            label={t("reviewSave")}
             disabled={line.trim() === ""}
             onPress={() => {
               addToDailyLog(store, today, line);
               setLine("");
               toast({ message: t("reviewSaved") });
             }}
-            accessibilityRole="button"
-            style={[styles.save, { backgroundColor: p.accent, opacity: line.trim() ? 1 : 0.4 }]}
-          >
-            <Text style={{ color: p.onAccent, fontWeight: "800" }}>{t("reviewSave")}</Text>
-          </Pressable>
+          />
         </View>
 
         <View style={{ gap: 6 }}>
@@ -194,8 +190,7 @@ export default function ReviewScreen() {
 
 const styles = StyleSheet.create({
   card: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
-  input: { height: 48, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 15 },
-  save: { height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
+  input: { height: 48, borderRadius: 16, paddingHorizontal: 16, fontSize: 15 },
   bars: { flexDirection: "row", alignItems: "flex-end", gap: 8, height: 130 },
   col: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 4 },
 });

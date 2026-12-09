@@ -23,20 +23,22 @@ Teams, Quick add, New note, Sign in, task sheet, note editor), read against `DES
 | 5 | "1 tasks done", "1 days left", "1 notes" | Minor | Singular strings for Review, Trash |
 | 6 | Fields: three radii (6, 14, 16) | Minor | Field rule is 48 high, radius 16 (Places, Teams); others to follow |
 
+## Second pass (same day)
+
+| # | Finding | Done |
+|---|---|---|
+| 7 | Search offered raw filters (`is:pinned`, `after:`) | Chips read "Pinned", "Tasks", "Notes", "Not done", "Done", "After a date", "Before a date", "A tag" and still insert the filter; the empty page uses `EmptyState` |
+| 8 | Task sheet: five chip rows before the notes | List and place are folded under "More options" (open when the task already has one); the focus, add and delete buttons use `Button` |
+| 9 | Plan: picked tasks looked like done tasks | A picked task is an ink filled circle with a tick; the footer uses `Button` |
+| 10 | Review: two equal buttons per task; old grey save button | "Move to tomorrow" is the compact primary, "Let go" the compact secondary; save and the field follow the button and field rules |
+| 11 | Chat: outlined boxes, text "Send" | Soft page, `EmptyState`, example questions as cards with an arrow, a pill field and a round send button |
+| 12 | Notes with no notes: three differently drawn buttons | `EmptyState` with Write, Scan to a note and From a template, so scanning can be found |
+| 13 | Section labels 12 pt | 13 pt |
+
 ## Still open (not changed)
 
-- Search shows raw filters (`is:pinned`, `is:task`, `after:`, `before:`, `#`) as chips. Friendly labels
-  ("Pinned", "Tasks", "Notes", "Open", "Done", "After a date", "Tags") that insert the filter would help
-  people who never learned the syntax.
-- The task sheet is dense: five chip rows (day, repeat, reminder, list, place) before the notes. Group
-  into "When" and "More", with the place and list rows collapsed until used.
-- Plan my day: the picked tasks look like done tasks (pink ring with a tick); a plain ring that fills
-  would read as "choose". The footer buttons are glass, unlike the ink `Button`.
-- Review: "Move to tomorrow" and "Let go" are two buttons per task; one primary and a secondary link
-  would lower the weight. The "Add to Daily log" button still uses the old disabled grey.
-- Chat, Settings, Folders and Connected apps were not restyled in this pass.
-- Small labels such as "Anytime" and "Afternoon" on Checklist are 12 pt `textFaint`; use `textMuted`.
-- The dev build's red error bar and "Tools" button were on every screenshot; they are not in release.
-- New features: Scan to a note is a camera icon with no label next to + and folder on Notes (add the
-  words on first use); Places has no map and no "use current location" feedback beyond a toast;
-  Import has no screen on the phone yet.
+- The task sheet's Repeat and Remind rows are still five chips each; a picker would be shorter.
+- Settings, Folders and Connected apps were checked in code only: they already use `Card`, `Divider`,
+  `Segmented` and `SectionLabel`; the settings sheet was not captured on screen.
+- Places has no map; Import has no screen on the phone yet (web only).
+- The dev build's red error bar and "Tools" button are on every screenshot; they are not in release.

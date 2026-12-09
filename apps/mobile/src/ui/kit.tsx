@@ -71,7 +71,7 @@ export function SectionLabel({ children, tone }: { children: ReactNode; tone?: "
   return (
     <Text
       style={{
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: "600",
         letterSpacing: 0.2,
         paddingLeft: 4,

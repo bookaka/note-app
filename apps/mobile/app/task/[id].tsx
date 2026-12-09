@@ -14,7 +14,7 @@ import { useStore, useStoreQuery, useT } from "../../src/store/provider";
 import { noTime, type TimeValue } from "../../src/tasks/edit";
 import { useClock } from "../../src/tasks/use-tasks";
 import { Icon } from "../../src/ui/icon";
-import { Card, Chip } from "../../src/ui/kit";
+import { Button, Card, Chip } from "../../src/ui/kit";
 import { PlaceField, type PlaceChoice } from "../../src/components/place-field";
 import { Sheet } from "../../src/ui/sheet";
 import { Subtasks } from "../../src/ui/subtasks";
@@ -61,6 +61,8 @@ export default function TaskSheet() {
   );
   const [list, setList] = useState(existing?.list ?? "");
   const [priority, setPriority] = useState(existing?.priority ?? false);
+  // list and place are rarely used: tucked away until the task already has one
+  const [moreOpen, setMoreOpen] = useState(false);
   const [place, setPlace] = useState<PlaceChoice | null>(() => {
     const l = existing ? store.placeOfTask(existing.id) : undefined;
     return l ? { placeId: l.placeId, trigger: l.trigger } : null;
@@ -192,31 +194,57 @@ export default function TaskSheet() {
 
       <TimeFields value={when} onChange={setWhen} today={today} />
 
-      <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: 13, color: p.textMuted, paddingLeft: 4 }}>{t("listLabel")}</Text>
-        <TextInput
-          style={[styles.listInput, { color: p.text, backgroundColor: p.fill }]}
-          value={list}
-          onChangeText={setList}
-          placeholder={t("listPlaceholder")}
-          placeholderTextColor={p.textFaint}
-          accessibilityLabel={t("listLabel")}
-        />
-        {lists.length > 0 && (
-          <View style={styles.chips}>
-            {lists.map((l) => (
-              <Chip
-                key={l}
-                label={l}
-                selected={list === l}
-                onPress={() => setList(list === l ? "" : l)}
-              />
-            ))}
-          </View>
-        )}
-      </View>
+      {(() => {
+        const more = moreOpen || list !== "" || place !== null;
+        return (
+          <>
+            <Pressable
+              onPress={() => setMoreOpen(!more)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: more }}
+              style={styles.moreRow}
+            >
+              <Text style={{ fontSize: 14, fontWeight: "600", color: p.textMuted }}>
+                {more ? t("fewerOptions") : t("moreOptions")}
+              </Text>
+              <Icon name={more ? "chevron-up" : "chevron-down"} size={16} color={p.textMuted} />
+            </Pressable>
+            {more && (
+              <>
+                <View style={{ gap: 8 }}>
+                  <Text style={{ fontSize: 13, color: p.textMuted, paddingLeft: 4 }}>
+                    {t("listLabel")}
+                  </Text>
+                  <TextInput
+                    style={[styles.listInput, { color: p.text, backgroundColor: p.fill }]}
+                    value={list}
+                    onChangeText={setList}
+                    placeholder={t("listPlaceholder")}
+                    placeholderTextColor={p.textFaint}
+                    accessibilityLabel={t("listLabel")}
+                  />
+                  {lists.length > 0 && (
+                    <View style={styles.chips}>
+                      {lists.map((l) => (
+                        <Chip
+                          key={l}
+                          label={l}
+                          selected={list === l}
+                          onPress={() => setList(list === l ? "" : l)}
+                        />
+                      ))}
+                    </View>
+                  )}
+                </View>
 
-      {(isNew || existing?.parentId === null) && <PlaceField value={place} onChange={setPlace} />}
+                {(isNew || existing?.parentId === null) && (
+                  <PlaceField value={place} onChange={setPlace} />
+                )}
+              </>
+            )}
+          </>
+        );
+      })()}
 
       {!isNew && existing && <Subtasks parentId={existing.id} today={today} />}
 
@@ -245,43 +273,21 @@ export default function TaskSheet() {
       )}
 
       {!isNew && existing && (
-        <Pressable
+        <Button
+          variant="secondary"
+          icon="clock"
+          label={t("focusOnTask")}
           onPress={() => {
             router.back();
             router.push({ pathname: "/focus", params: { id: existing.id } });
           }}
-          accessibilityRole="button"
-          style={[styles.focus, { backgroundColor: p.accentSoft }]}
-        >
-          <Icon name="clock" size={18} color={p.accent} />
-          <Text style={{ fontSize: 15, fontWeight: "700", color: p.text }}>{t("focusOnTask")}</Text>
-        </Pressable>
+        />
       )}
 
       {isNew ? (
-        <Pressable
-          onPress={add}
-          disabled={title.trim() === ""}
-          accessibilityRole="button"
-          style={[
-            styles.primary,
-            { backgroundColor: p.accent, opacity: title.trim() === "" ? 0.35 : 1 },
-          ]}
-        >
-          <Text style={{ fontSize: 16, fontWeight: "700", color: p.onAccent }}>
-            {t("addTaskAction")}
-          </Text>
-        </Pressable>
+        <Button label={t("addTaskAction")} disabled={title.trim() === ""} onPress={add} />
       ) : (
-        <Pressable
-          onPress={remove}
-          accessibilityRole="button"
-          style={[styles.danger, { backgroundColor: p.dangerSoft }]}
-        >
-          <Text style={{ fontSize: 15, fontWeight: "600", color: p.danger }}>
-            {t("deleteTask")}
-          </Text>
-        </Pressable>
+        <Button variant="danger" label={t("deleteTask")} onPress={remove} />
       )}
     </Sheet>
   );
@@ -291,17 +297,14 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   title: { flex: 1, fontSize: 20, fontWeight: "600", paddingVertical: 4 },
   flag: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  listInput: { height: 42, borderRadius: 14, paddingHorizontal: 14, fontSize: 15 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  noteRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
-  primary: { height: 50, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-  focus: {
-    height: 46,
-    borderRadius: 16,
+  listInput: { height: 48, borderRadius: 16, paddingHorizontal: 16, fontSize: 15 },
+  moreRow: {
     flexDirection: "row",
-    gap: 8,
     alignItems: "center",
     justifyContent: "center",
+    gap: 6,
+    minHeight: 44,
   },
-  danger: { height: 46, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  noteRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
 });
