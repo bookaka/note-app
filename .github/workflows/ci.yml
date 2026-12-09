@@ -69,7 +69,8 @@ jobs:
   web-e2e:
     # The web version in a real browser: everything that lives in the browser, then two browsers and
     # the real server (sign-in, sync between devices, live typing).
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: it now means Ubuntu 26.04, which Playwright 1.57 cannot install browsers on.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: pgvector/pgvector:pg17
