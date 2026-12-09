@@ -35,6 +35,8 @@ import {
 } from "../../src/attachment-files";
 import { AttachmentTooLargeError } from "../../src/store/attachments";
 import { transcriptToMessage } from "../../src/dictation";
+import { scanPhoto } from "../../src/scan-note";
+import { scanMarkdown } from "../../src/scan";
 import { useTasks } from "../../src/tasks/use-tasks";
 import { useDocEmpty } from "../../src/doc-empty";
 import { STARTERS, starterMarkdown, type StarterId } from "../../src/note-starters";
@@ -678,10 +680,40 @@ function NoteEditorScreen() {
       Alert.alert(t("somethingWentWrong"));
     }
   };
+  // A photo read on the phone: its text goes into this note at the cursor, the photo under it.
+  const scanInto = (source: "camera" | "library") => {
+    void scanPhoto(source)
+      .then((s) => {
+        if (!s) return;
+        store.addAttachment({ ...s.picked, id: s.id, noteId: id });
+        store.setOcrText(id, s.id, s.text);
+        if (s.text.trim() === "") showToast({ message: t("scanNoText") });
+        else
+          bridge.send({
+            type: "command",
+            command: { name: "insertMarkdown", markdown: scanMarkdown(s.blocks) },
+          });
+        bridge.send({ type: "command", command: { name: "insertImage", uri: `att:${s.id}` } });
+        void syncNow().catch(() => undefined);
+      })
+      .catch((e: unknown) =>
+        Alert.alert(t(e instanceof CameraDeniedError ? "cameraDenied" : errorKey(e))),
+      );
+  };
   const attachActions = [
     { label: t("addImage"), icon: "image" as const, onPress: () => attach("image") },
     { label: t("takePhoto"), icon: "camera" as const, onPress: () => attach("image", "camera") },
     { label: t("attachFile"), icon: "paperclip" as const, onPress: () => attach("file") },
+    {
+      label: t("scanIntoNote"),
+      icon: "camera" as const,
+      onPress: () =>
+        Alert.alert(t("scanIntoNote"), undefined, [
+          { text: t("takePhoto"), onPress: () => scanInto("camera") },
+          { text: t("scanFromLibrary"), onPress: () => scanInto("library") },
+          { text: t("cancel"), style: "cancel" },
+        ]),
+    },
   ];
   const exportActions = [
     ...(!note.shared && sessionState === "signed_in"

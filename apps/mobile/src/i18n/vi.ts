@@ -320,6 +320,12 @@ export const vi = {
   previousYear: "Năm trước",
   nextYear: "Năm sau",
   yearLabel: "Năm",
+  scanToNote: "Quét thành ghi chú",
+  scanToNoteHint:
+    "Chụp giấy, hóa đơn hoặc bảng trắng. Chữ được đọc ngay trên điện thoại và thành một ghi chú.",
+  scanFromLibrary: "Chọn ảnh có sẵn",
+  scanNoText: "Không thấy chữ trong ảnh. Ghi chú vẫn giữ lại tấm ảnh.",
+  scanIntoNote: "Quét chữ từ ảnh",
   cameraDenied:
     "Chưa được phép dùng camera. Hãy bật quyền camera cho app trong Cài đặt của điện thoại.",
   attachFile: "Đính kèm tệp",

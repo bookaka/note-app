@@ -1,13 +1,15 @@
 /** The notes (P14): folders as rows you open (with a breadcrumb), pinned cards, then the notes. */
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../src/ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NewFolderButton } from "../../src/components/folder-actions";
 import { NoteCard, NoteRow, type Pick } from "../../src/components/note-row";
 import type { FolderNode } from "../../src/store";
+import { errorKey } from "../../src/errors";
 import { useNewNote } from "../../src/new-note";
+import { CameraDeniedError, noteFromScan, scanPhoto } from "../../src/scan-note";
 import { Icon } from "../../src/ui/icon";
 import { Appear, pressable } from "../../src/ui/motion";
 import { tintOf } from "../../src/ui/style-colors";
@@ -73,6 +75,28 @@ export default function NotesScreen() {
     place.kind === "folder" ? `f:${place.id}` : place.kind === "tag" ? `t:${place.tag}` : "all";
   useEffect(() => setPicked(new Set()), [placeKey]);
   const notes = useStoreQuery((s) => s.listNotes(place));
+  // a photo read on the phone becomes a note in the place being shown
+  const scan = (source: "camera" | "library") => {
+    void scanPhoto(source)
+      .then((s) => {
+        if (!s) return;
+        const id = noteFromScan(store, s, {
+          folderId: place.kind === "folder" ? place.id : null,
+          tags: place.kind === "tag" ? [place.tag] : [],
+        });
+        if (s.text.trim() === "") showToast({ message: t("scanNoText") });
+        router.push(`/note/${id}`);
+      })
+      .catch((e: unknown) =>
+        Alert.alert(t(e instanceof CameraDeniedError ? "cameraDenied" : errorKey(e))),
+      );
+  };
+  const askScan = () =>
+    Alert.alert(t("scanToNote"), t("scanToNoteHint"), [
+      { text: t("takePhoto"), onPress: () => scan("camera") },
+      { text: t("scanFromLibrary"), onPress: () => scan("library") },
+      { text: t("cancel"), style: "cancel" },
+    ]);
   const roots = useStoreQuery((s) => s.folderTree());
   const folderName = useStoreQuery((s) =>
     place.kind === "folder" && place.id !== null ? s.getFolder(place.id)?.name : undefined,
@@ -162,6 +186,7 @@ export default function NotesScreen() {
           <View style={styles.header}>
             <Title style={{ flex: 1 }}>{title}</Title>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+              <GlassButton icon="camera" label={t("scanToNote")} onPress={askScan} />
               <NewFolderButton parentId={current?.id ?? null} />
               <GlassButton
                 icon="folder"
