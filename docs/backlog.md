@@ -21,6 +21,18 @@ Noted 2026-12-09. Order is a suggestion, not a promise.
 - The notes chat with a real Gemini key (`CALMNOTE_CHAT_EVAL=1 ... go test ./internal/ai -run TestChatQualityWithGemini -v`).
 - VPS memory with the embedding service (`deploy/production/check.sh` watches it once the timer is on).
 - Web e2e after the latest changes (`E2E_CHANNEL=msedge node scripts/web-e2e.mjs`).
+- Added 2026-12-09, none of it run on a phone yet:
+  - Scan a photo into a note (camera button on the Notes tab, "Scan text from a photo" in a note menu).
+  - Reminders by place: Places screen, "Remind me at a place" in the task sheet, the geofence firing
+    with the app closed, the Android 11+ "Allow all the time" step. Needs a new Android build
+    (`expo prebuild`: two new native modules, `expo-location` and `expo-task-manager`); then read the
+    merged manifest (`ACCESS_BACKGROUND_LOCATION` yes, `FOREGROUND_SERVICE_LOCATION` no). Test on the
+    emulator with `adb emu geo fix <lng> <lat>`.
+  - Import of Google Keep, Evernote, Apple Notes (html/txt) and Todoist files: unit and web e2e
+    tested with hand-made samples, never with a real export (check the Todoist PRIORITY meaning and
+    the real Keep/Evernote files).
+- Reminders by place needs the Play background-location declaration and video (`docs/play-store.md`).
+  Places are kept on the phone only (decided): another device has to set its own.
 
 ## Housekeeping
 - `docs/vibebuild/ROADMAP.md` still says "phone checks open" for several phases and "web sync not run against a server"; re-check and update.

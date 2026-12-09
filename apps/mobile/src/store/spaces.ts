@@ -71,6 +71,8 @@ export function wipeSpace(db: Db, space: string): void {
     db.run("DELETE FROM pins WHERE space = ?", space);
     db.run("DELETE FROM note_parents WHERE space = ?", space);
     db.run("DELETE FROM item_styles WHERE space = ?", space);
+    db.run("DELETE FROM task_places WHERE space = ?", space);
+    db.run("DELETE FROM places WHERE space = ?", space);
     db.run("DELETE FROM tasks WHERE space = ?", space);
     db.run("DELETE FROM item_outbox WHERE space = ?", space);
     db.run("DELETE FROM item_sync WHERE space = ?", space);

@@ -9,7 +9,7 @@
  */
 import type { Db } from "./db";
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 const V1 = `
 CREATE TABLE folders (
@@ -372,6 +372,31 @@ CREATE INDEX tasks_space_day ON tasks (space, day);
 CREATE INDEX tasks_item ON tasks (note_id, item_key);
 `;
 
+/**
+ * V15: places for reminders by location, on this device only (never synced, no outbox row): where
+ * the person set them, and which task reminds at which place when they arrive or leave.
+ */
+const V15 = `
+CREATE TABLE places (
+  id TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  name TEXT NOT NULL,
+  lat REAL NOT NULL,
+  lng REAL NOT NULL,
+  radius_m INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX places_space ON places (space);
+CREATE TABLE task_places (
+  task_id TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  place_id TEXT NOT NULL,
+  trigger TEXT NOT NULL CHECK (trigger IN ('arrive', 'leave')),
+  fired_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX task_places_place ON task_places (place_id);
+`;
+
 const SEARCH_FTS = `CREATE VIRTUAL TABLE search USING fts5 (note_id UNINDEXED, title, body, tags, tokenize = 'unicode61')`;
 export const SEARCH_PLAIN = `CREATE TABLE search (note_id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, tags TEXT NOT NULL)`;
 
@@ -472,6 +497,12 @@ export function migrateTo(db: Db, target: number): { fts: boolean } {
     db.tx(() => {
       db.exec(V14);
       db.exec("PRAGMA user_version = 14");
+    });
+  }
+  if (version < 15 && target >= 15) {
+    db.tx(() => {
+      db.exec(V15);
+      db.exec("PRAGMA user_version = 15");
     });
   }
   const search = db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'search'");

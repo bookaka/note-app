@@ -98,6 +98,19 @@ export async function snoozeTask(o: {
   });
 }
 
+/** A task's notification now (a place was reached or left): with the Done and Snooze buttons. */
+export async function notifyNow(o: { taskId: string; title: string; body: string }): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: o.title,
+      body: o.body,
+      data: { taskId: o.taskId, noteId: "" },
+      categoryIdentifier: TASK_CATEGORY,
+    },
+    trigger: Platform.OS === "android" ? { channelId: CHANNEL } : null,
+  });
+}
+
 /** Takes a notification off the shade (a button of it was used). */
 export async function dismissNotification(identifier: string): Promise<void> {
   await Notifications.dismissNotificationAsync(identifier).catch(() => undefined);

@@ -11,12 +11,40 @@ from time to time: check each item against the current Play Console help when yo
 | Target API 36 | the generated `android/` build (Expo SDK 58) |
 | Release signed with your own key, never in the repo | `docs/deploy-calmnote.md` → "Signing the Android release" |
 | No cleartext (http) traffic in the release; debug builds keep it for Metro | `app.json` + the debug manifest |
-| Only the permissions that are used: internet, microphone (dictation), camera and photos (attach), notifications, biometrics (locked notes), vibrate | `app.json` (`SCHEDULE_EXACT_ALARM` and `SYSTEM_ALERT_WINDOW` are blocked) |
+| Only the permissions that are used: internet, microphone (dictation), camera and photos (attach and scan), notifications, biometrics (locked notes), vibrate, and location (reminders by place; see below) | `app.json` (`SCHEDULE_EXACT_ALARM` and `SYSTEM_ALERT_WINDOW` are blocked) |
 | Delete the account inside the app | Settings → Account → Delete account; `POST /v1/account/erase` |
 | Web page to request deletion | `https://calmnote.me/delete-account.html` |
 | Privacy policy URL | `https://calmnote.me/privacy.html` |
 
 Reminders use inexact alarms (no exact-alarm permission, so no "exact alarm" declaration form). Android may deliver a reminder some minutes late while the phone is in deep sleep (not measured: try it on a real phone).
+
+## Reminders by place: background location (needs the extra Play review)
+
+"Remind me when I arrive home" watches the places the person saved with Android geofencing, which
+works with the app closed, so the app declares `ACCESS_BACKGROUND_LOCATION` (and, with it,
+`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` and `RECEIVE_BOOT_COMPLETED`; there is no
+foreground service, so no `FOREGROUND_SERVICE_LOCATION`). Google reviews this by hand. Before
+submitting:
+
+1. **Permissions declaration form** (Policy → App content → Sensitive app permissions → Location
+   permissions): say the core feature is "task reminders when arriving at or leaving a place the
+   user saved", why foreground-only cannot do it (the reminder must arrive when the app is closed),
+   and that location never leaves the phone.
+2. **Video** (the form asks for one): show the in-app explanation ("Location for reminders"), the
+   permission requests including the phone Settings step for "Allow all the time", the Places
+   screen, a task with "Remind me at a place", and the notification on arriving.
+3. **Prominent disclosure:** the in-app dialog (`locationDisclosureBody` in the i18n files) says
+   location is used even when the app is closed or not in use, and what for. It is shown before any
+   location request, and only when the person first picks a place for a task, never at start. Keep
+   the wording and the form consistent.
+4. **After `expo prebuild`, read the merged manifest:** `ACCESS_BACKGROUND_LOCATION` must be there
+   and `FOREGROUND_SERVICE_LOCATION` must not.
+5. If you decide not to ship this at first, remove the `expo-location` plugin entry from
+   `app.json` and the import of `src/places/geofence` from `index.js`; everything else works without.
+
+In the Data safety form location is **not collected**: it is read on the device to decide, never
+transmitted, and the saved places never leave the phone. Re-read the current definition of
+"collect" when you fill the form.
 
 ## Only you can do
 

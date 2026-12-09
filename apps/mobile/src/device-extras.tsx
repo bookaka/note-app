@@ -23,6 +23,7 @@ import { record } from "./diagnostics";
 import { NetworkError, SessionEndedError, UpgradeRequiredError } from "./sync/api";
 import { systemRecognizer } from "./expo-ocr";
 import { runOcr } from "./ocr";
+import { syncGeofences } from "./places/geofence";
 import { reconcileReminders } from "./reminders";
 import { rangeLabel, toDay } from "./tasks/dates";
 import { completeTask, effectiveTasks } from "./tasks/link";
@@ -120,6 +121,11 @@ export function DeviceExtras() {
           expoScheduler,
           { untitled: t("untitled"), body: t("reminderBody") },
         ).catch((e: unknown) => console.warn(`reminders: ${e instanceof Error ? e.name : ""}`));
+        // Reminders by place: the phone watches the places of tasks that are not done.
+        await syncGeofences(store, {
+          arrive: t("placeArrived", { place: "{place}" }),
+          leave: t("placeLeft", { place: "{place}" }),
+        });
         const snapshot = buildSnapshot(
           store.widgetNotes(),
           (id) => store.loadBody(id),

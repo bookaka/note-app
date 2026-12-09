@@ -326,6 +326,33 @@ export const vi = {
   scanFromLibrary: "Chọn ảnh có sẵn",
   scanNoText: "Không thấy chữ trong ảnh. Ghi chú vẫn giữ lại tấm ảnh.",
   scanIntoNote: "Quét chữ từ ảnh",
+  placeReminder: "Nhắc tôi tại một nơi",
+  placesManage: "Địa điểm…",
+  placeArrive: "Khi tôi đến",
+  placeLeave: "Khi tôi rời đi",
+  placeArrived: "Bạn đang ở {place}",
+  placeLeft: "Bạn vừa rời {place}",
+  placesTitle: "Địa điểm",
+  placesPrivacy:
+    "Địa điểm chỉ nằm trên điện thoại này. Chúng không bao giờ được gửi lên máy chủ hay sang thiết bị khác, nên trên máy khác bạn phải đặt lại.",
+  placesEmpty: "Chưa có địa điểm nào. Hãy đứng tại nơi đó, đặt tên và lưu ở dưới.",
+  placesAdd: "Lưu nơi tôi đang đứng thành địa điểm",
+  placesNameLabel: "Tên (Nhà, Cơ quan…)",
+  placesSaveHere: "Lưu địa điểm này",
+  placeMeters: "{n} m",
+  placeSaved: "Đã lưu địa điểm",
+  placeNoLocation: "Không lấy được vị trí. Hãy bật định vị trên điện thoại rồi thử lại.",
+  placesFull: "Bạn có thể giữ tối đa {n} địa điểm.",
+  placeDeleteConfirm: "Xóa {name}? Các nhắc việc tại nơi này sẽ dừng.",
+  locationDisclosureTitle: "Vị trí cho nhắc việc",
+  locationDisclosureBody:
+    "calmnote dùng vị trí của bạn, kể cả khi app đã đóng hoặc không dùng, chỉ để biết bạn đến hay rời một nơi bạn đã lưu và nhắc việc ở đó. Vị trí không được gửi đi đâu và không được lưu lại; chỉ các địa điểm bạn lưu nằm trên điện thoại này. Bạn có thể dừng bất cứ lúc nào bằng cách xóa địa điểm hoặc tắt vị trí trong Cài đặt.",
+  locationContinue: "Tiếp tục",
+  locationNotNow: "Để sau",
+  locationDenied:
+    "Vị trí chưa được cho phép nên nhắc theo nơi không hoạt động. Hãy bật cho app trong Cài đặt của điện thoại.",
+  locationOnlyWhileOpen:
+    'Vị trí chỉ được dùng khi app đang mở, nên nhắc việc sẽ không đến lúc app đóng. Trong Cài đặt > Vị trí của điện thoại, hãy đặt calmnote ở "Luôn cho phép".',
   cameraDenied:
     "Chưa được phép dùng camera. Hãy bật quyền camera cho app trong Cài đặt của điện thoại.",
   attachFile: "Đính kèm tệp",

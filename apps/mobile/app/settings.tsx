@@ -164,6 +164,8 @@ export default function SettingsSheet() {
           notices.items.length > 0 ? String(notices.items.length) : undefined,
         )}
         <Divider inset={14} />
+        {link("map-pin", t("placesTitle"), () => go("/places"))}
+        <Divider inset={14} />
         {link("trash-2", t("trash"), () => go("/trash"))}
       </Card>
 

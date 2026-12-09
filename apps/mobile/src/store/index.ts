@@ -10,6 +10,7 @@ import * as folders from "./folders";
 import * as attachments from "./attachments";
 import * as items from "./items";
 import * as prefs from "./prefs";
+import * as placeStore from "./places";
 import * as reminders from "./reminders";
 import * as taskStore from "./tasks";
 import * as templates from "./templates";
@@ -32,6 +33,7 @@ import type { Task, TaskInput } from "../tasks/model";
 export type { Folder, FolderNode } from "./folders";
 export type { Note, NoteRow, Place } from "./notes";
 export type { SearchHit } from "./search";
+export type { GeoPlace, PlaceTrigger, TaskPlaceLink } from "./places";
 export type { TrashItem } from "./trash";
 export type { SpaceCounts } from "./spaces";
 export type { RemoteFolder, RemoteNote } from "./remote";
@@ -58,6 +60,7 @@ export type SettingKey =
   | "celebrated"
   | "lastNotifAction"
   | "gettingStarted"
+  | "geoWords"
   | "diagnostics";
 export { InvalidTaskError } from "./tasks";
 export type { Task, TaskInput } from "../tasks/model";
@@ -301,6 +304,18 @@ export class LocalStore {
   deleteTask = (id: string) => this.write(() => taskStore.deleteTask(this.ctx, id));
   reorderTasks = (ids: string[]) => this.write(() => taskStore.reorderTasks(this.ctx, ids));
   restoreTask = (t: Task) => this.write(() => taskStore.restoreTask(this.ctx, t));
+
+  // Places for reminders by location (this device only).
+  listPlaces = () => placeStore.listPlaces(this.ctx);
+  getPlace = (id: string) => placeStore.getPlace(this.ctx, id);
+  addPlace = (input: Parameters<typeof placeStore.addPlace>[1]) =>
+    this.write(() => placeStore.addPlace(this.ctx, input));
+  deletePlace = (id: string) => this.write(() => placeStore.deletePlace(this.ctx, id));
+  setTaskPlace = (taskId: string, link: Parameters<typeof placeStore.setTaskPlace>[2]) =>
+    this.write(() => placeStore.setTaskPlace(this.ctx, taskId, link));
+  placeOfTask = (taskId: string) => placeStore.placeOfTask(this.ctx, taskId);
+  placeLinks = () => placeStore.placeLinks(this.ctx);
+  markPlaceFired = (taskId: string, at: number) => placeStore.markPlaceFired(this.ctx, taskId, at);
 
   // On-device text recognition of images, for search (P12).
   pendingOcr = (limit: number) => attachments.pendingOcr(this.ctx, limit);

@@ -35,6 +35,15 @@
       ],
       "expo-secure-store",
       [
+        "expo-location",
+        {
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": false,
+          "locationAlwaysAndWhenInUsePermission": "Know when you arrive at or leave a place you set, to remind you of a task there. Your location stays on this phone.",
+          "locationWhenInUsePermission": "Save where you are as a place for a reminder. Your location stays on this phone."
+        }
+      ],
+      [
         "expo-speech-recognition",
         {
           "microphonePermission": "Use the microphone to dictate notes and give voice commands.",

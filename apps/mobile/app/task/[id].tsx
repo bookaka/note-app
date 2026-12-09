@@ -15,6 +15,7 @@ import { noTime, type TimeValue } from "../../src/tasks/edit";
 import { useClock } from "../../src/tasks/use-tasks";
 import { Icon } from "../../src/ui/icon";
 import { Card, Chip } from "../../src/ui/kit";
+import { PlaceField, type PlaceChoice } from "../../src/components/place-field";
 import { Sheet } from "../../src/ui/sheet";
 import { Subtasks } from "../../src/ui/subtasks";
 import { TimeFields } from "../../src/ui/time-fields";
@@ -60,9 +61,13 @@ export default function TaskSheet() {
   );
   const [list, setList] = useState(existing?.list ?? "");
   const [priority, setPriority] = useState(existing?.priority ?? false);
+  const [place, setPlace] = useState<PlaceChoice | null>(() => {
+    const l = existing ? store.placeOfTask(existing.id) : undefined;
+    return l ? { placeId: l.placeId, trigger: l.trigger } : null;
+  });
   const gone = useRef(false);
-  const latest = useRef({ title, when, list, priority });
-  latest.current = { title, when, list, priority };
+  const latest = useRef({ title, when, list, priority, place });
+  latest.current = { title, when, list, priority, place };
 
   // An existing task is saved as it is edited, and once more when the sheet closes.
   const flush = () => {
@@ -76,6 +81,10 @@ export default function TaskSheet() {
         list: v.list,
         priority: v.priority,
       });
+      const had = store.placeOfTask(existing.id);
+      if (had?.placeId !== v.place?.placeId || had?.trigger !== v.place?.trigger) {
+        store.setTaskPlace(existing.id, v.place);
+      }
     } catch {
       // an inconsistent edit stays unsaved; the sheet shows nothing wrong until it is closed
     }
@@ -106,7 +115,8 @@ export default function TaskSheet() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
         () => undefined,
       );
-      watchPermission(task.remindMin);
+      if (place) store.setTaskPlace(task.id, place);
+      watchPermission(task.remindMin ?? (place ? 0 : null));
       router.back();
     } catch (e) {
       Alert.alert(t(errorKey(e)));
@@ -150,7 +160,9 @@ export default function TaskSheet() {
     <Sheet
       onClose={() => {
         flush();
-        if (existing) watchPermission(latest.current.when.remindMin);
+        if (existing) {
+          watchPermission(latest.current.when.remindMin ?? (latest.current.place ? 0 : null));
+        }
         router.back();
       }}
       scroll
@@ -203,6 +215,8 @@ export default function TaskSheet() {
           </View>
         )}
       </View>
+
+      {(isNew || existing?.parentId === null) && <PlaceField value={place} onChange={setPlace} />}
 
       {!isNew && existing && <Subtasks parentId={existing.id} today={today} />}
 
