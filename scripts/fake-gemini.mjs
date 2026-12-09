@@ -11,13 +11,17 @@
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 
-/** @param {string} last the last user message: the passages, then "Question: ..." */
+/**
+ * @param {string} last the last user message: the passages, then "Question: ..."
+ * @param {string} system the system prompt
+ */
 function answer(last, system) {
   const m = /<passage n="(\d+)">\nNote: (.*)\n([\s\S]*?)\n<\/passage>/.exec(last);
+  /** @type {{ text: string, quote: string, sources: number[] }[]} */
   const points = [];
   if (m && !/zzz/.test(last)) {
     const line =
-      m[3]
+      (m[3] ?? "")
         .split("\n")
         .map((l) => l.trim())
         .find((l) => l && !/^(Section:|Checklist)/.test(l)) ?? "";

@@ -82,7 +82,7 @@ export async function importFiles(
   };
   for (const f of files) {
     if (/\.zip$/i.test(f.name)) {
-      let entries: Record<string, Uint8Array> = {};
+      let entries: Record<string, Uint8Array>;
       try {
         entries = unzipSync(await f.bytes());
       } catch {

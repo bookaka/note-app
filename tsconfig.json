@@ -19,6 +19,7 @@
     "**/android/**",
     "**/ios/**",
     "apps/mobile/editor-web/**",
-    "apps/web/**"
+    "apps/web/**",
+    "apps/mobile/**"
   ]
 }

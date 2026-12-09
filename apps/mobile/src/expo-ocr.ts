@@ -5,5 +5,5 @@ import type { TextRecognizer } from "./ocr";
 import { fixVietnamese } from "./vi-fix";
 
 export const systemRecognizer: TextRecognizer | null = isSupported
-  ? { recognize: async (uri) => (await extractTextFromImage(uri)).join("\n") }
+  ? { recognize: async (uri) => fixVietnamese((await extractTextFromImage(uri)).join("\n")) }
   : null;

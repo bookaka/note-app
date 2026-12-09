@@ -145,7 +145,7 @@ export function parseCsv(text: string): string[][] {
   let row: string[] = [];
   let field = "";
   let quoted = false;
-  const s = text.replace(/^﻿/, "");
+  const s = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   for (let i = 0; i < s.length; i++) {
     const c = s[i]!;
     if (quoted) {

@@ -6,6 +6,7 @@
 import type { StyleProp, TextStyle } from "react-native";
 import { StyleSheet } from "react-native";
 
+/* eslint-disable @typescript-eslint/no-require-imports -- Metro needs a literal require for each font file */
 export const FONT_FILES = {
   "PlusJakartaSans-400": require("../../assets/fonts/PlusJakartaSans_400Regular.ttf"),
   "PlusJakartaSans-500": require("../../assets/fonts/PlusJakartaSans_500Medium.ttf"),
@@ -13,6 +14,7 @@ export const FONT_FILES = {
   "PlusJakartaSans-700": require("../../assets/fonts/PlusJakartaSans_700Bold.ttf"),
   "PlusJakartaSans-800": require("../../assets/fonts/PlusJakartaSans_800ExtraBold.ttf"),
 };
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 /** The family for a fontWeight (a number, a numeric string, "bold" or "normal"). */
 export function familyFor(weight: TextStyle["fontWeight"] | undefined): string {
