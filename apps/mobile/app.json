@@ -2,13 +2,17 @@
   "expo": {
     "name": "calmnote",
     "slug": "calmnote",
-    "version": "0.0.0",
+    "version": "1.0.0",
     "scheme": "calmnote",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "me.calmnote.app",
-      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
+      "versionCode": 1,
+      "blockedPermissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
         "backgroundImage": "./assets/adaptive-background.png",
@@ -25,7 +29,7 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": false
           }
         }
       ],
