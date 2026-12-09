@@ -44,6 +44,8 @@ export const vi = {
   importPick: "Chọn tệp",
   importReading: "Đang nhập {done}/{total}…",
   importDone: "Đã nhập {notes} ghi chú, {folders} thư mục và {tasks} việc.",
+  importDoneOne: "Đã nhập 1 ghi chú, {folders} thư mục và {tasks} việc.",
+  importSkippedOne: "1 mục không mang sang được (ảnh, tệp hoặc định dạng khác).",
   importSkipped: "{count} mục không mang sang được (ảnh, tệp, định dạng khác).",
   importFailed: "Không đọc được tệp đó.",
   topLevel: "Ngoài cùng",

@@ -77,7 +77,7 @@ export default function ImportScreen() {
               <Text style={{ fontSize: 15, color: failed ? p.danger : p.text }}>
                 {failed
                   ? t("importFailed")
-                  : t("importDone", {
+                  : t(result!.notes === 1 ? "importDoneOne" : "importDone", {
                       notes: result!.notes,
                       folders: result!.folders,
                       tasks: result!.tasks,
@@ -85,7 +85,9 @@ export default function ImportScreen() {
               </Text>
               {result !== null && result.skipped > 0 && (
                 <Text style={{ fontSize: 13, color: p.textMuted }}>
-                  {t("importSkipped", { count: result.skipped })}
+                  {result.skipped === 1
+                    ? t("importSkippedOne")
+                    : t("importSkipped", { count: result.skipped })}
                 </Text>
               )}
             </View>

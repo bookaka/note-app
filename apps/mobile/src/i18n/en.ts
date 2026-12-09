@@ -46,6 +46,8 @@ export const en: Record<MessageKey, string> = {
   importPick: "Choose files",
   importReading: "Importing {done} of {total}…",
   importDone: "Imported {notes} notes, {folders} folders and {tasks} tasks.",
+  importDoneOne: "Imported 1 note, {folders} folders and {tasks} tasks.",
+  importSkippedOne: "1 item could not be carried over (a picture, file or other format).",
   importSkipped: "{count} items could not be carried over (pictures, files, other formats).",
   importFailed: "That file could not be read.",
   topLevel: "Top level",
