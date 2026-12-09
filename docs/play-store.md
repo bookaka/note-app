@@ -16,8 +16,7 @@ from time to time: check each item against the current Play Console help when yo
 | Web page to request deletion | `https://calmnote.me/delete-account.html` |
 | Privacy policy URL | `https://calmnote.me/privacy.html` |
 
-Reminders use inexact alarms (no exact-alarm permission, so no "exact alarm" declaration form). A
-reminder may arrive a minute or two late while the phone is in deep sleep.
+Reminders use inexact alarms (no exact-alarm permission, so no "exact alarm" declaration form). Android may deliver a reminder some minutes late while the phone is in deep sleep (not measured: try it on a real phone).
 
 ## Only you can do
 
