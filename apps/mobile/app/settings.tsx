@@ -166,6 +166,8 @@ export default function SettingsSheet() {
         <Divider inset={14} />
         {link("map-pin", t("placesTitle"), () => go("/places"))}
         <Divider inset={14} />
+        {link("download", t("importTitle"), () => go("/import"))}
+        <Divider inset={14} />
         {link("trash-2", t("trash"), () => go("/trash"))}
       </Card>
 

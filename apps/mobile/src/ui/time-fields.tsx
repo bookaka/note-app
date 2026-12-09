@@ -5,7 +5,7 @@
  */
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useStoreQuery, useT } from "../store/provider";
 import { addDays, minutesOf, parseDay, timeLabel, toDay } from "../tasks/dates";
 import {
@@ -191,7 +191,11 @@ export function TimeFields({
 
       <View style={{ gap: 8 }}>
         <Text style={{ fontSize: 13, color: p.textMuted, paddingLeft: 4 }}>{t("repeatLabel")}</Text>
-        <View style={styles.chips}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.line}
+        >
           {REPEATS.map((r) => (
             <Chip
               key={r}
@@ -200,14 +204,18 @@ export function TimeFields({
               onPress={() => onChange(setRepeat(value, r, today))}
             />
           ))}
-        </View>
+        </ScrollView>
       </View>
 
       <View style={{ gap: 8, opacity: value.startMin !== null ? 1 : 0.4 }}>
         <Text style={{ fontSize: 13, color: p.textMuted, paddingLeft: 4 }}>
           {t("remindBefore")}
         </Text>
-        <View style={styles.chips}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.line}
+        >
           {REMIND.map((m) => (
             <Chip
               key={String(m)}
@@ -216,7 +224,7 @@ export function TimeFields({
               onPress={() => value.startMin !== null && onChange(setRemind(value, m))}
             />
           ))}
-        </View>
+        </ScrollView>
       </View>
     </View>
   );
@@ -224,6 +232,8 @@ export function TimeFields({
 
 const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" },
+  /** One scrolling line of chips: a long list does not take five rows of the sheet. */
+  line: { flexDirection: "row", gap: 6, alignItems: "center", paddingRight: 8 },
   iconChip: {
     width: 36,
     height: 32,

@@ -54,6 +54,7 @@ function Screens() {
       <Stack.Screen name="templates" options={{ ...header, title: t("fromTemplate") }} />
       <Stack.Screen name="teams" options={{ ...header, title: t("teams") }} />
       <Stack.Screen name="ask" options={{ ...header, title: t("askAi") }} />
+      <Stack.Screen name="import" options={{ ...header, title: t("importTitle") }} />
       <Stack.Screen name="trash" options={{ ...header, title: t("trash") }} />
       <Stack.Screen name="places" options={{ ...header, title: t("placesTitle") }} />
       <Stack.Screen name="notices" options={{ ...header, title: t("notices") }} />
