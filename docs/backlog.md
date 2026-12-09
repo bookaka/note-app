@@ -28,10 +28,12 @@ Noted 2026-12-09. Order is a suggestion, not a promise.
   - The system reporting a real enter or exit: tried again with a stepped route away from and back to
     the place (in the background, 20 s per point); the emulator still sent nothing. The notification is only
     covered by a unit test of the handler. Try a real phone.
-  - Vietnamese text: ML Kit's Latin model read it with some wrong marks ("sắm" as "săm", "đ" as "d",
-    "trứng" as "trủứng"). The photo stays in the note so the text can be fixed by hand. The camera
-    itself works on the emulator (capture, confirm, "no text found" message for a picture without text).
-    A real receipt on a real phone is still unchecked.
+  - Vietnamese text: ML Kit has no Vietnamese model, so `src/vi-fix.ts` repairs its output (a stray letter
+    where a vowel with marks was, a dropped vowel, a price's "đ"). On 38 made-up images (fonts, blur, noise,
+    tilt): wrong characters 5.8% to 4.2%, right words 78% to 85%, English and the 164 true lines untouched.
+    Compared and rejected: Tesseract `vie` (more exact lines, more wrong characters), PaddleOCR v5/v6
+    (drops marks), image clean-up before reading (no gain). A wrong tone that spells another real word
+    ("sắm" read as "săm") cannot be fixed offline. Handwriting and a real receipt are unchecked.
   - The import of Google Keep, Evernote, Apple Notes (html/txt) and Todoist files: unit and web e2e
     tested with hand-made samples, never with a real export (check the Todoist PRIORITY meaning).
   - The merged release manifest was read after `expo prebuild`: `ACCESS_BACKGROUND_LOCATION` present,
