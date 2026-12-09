@@ -25,10 +25,13 @@ Noted 2026-12-09. Order is a suggestion, not a promise.
   library (title, bullets, photo in the note), the Places screen, the place in the task sheet, the
   in-app location explanation, the phone's "Allow all the time" step, the system accepting the
   region, and the database upgrade. Not checked:
-  - The system reporting a real enter or exit: the emulator sent none in two minutes of moved
-    locations, so the notification is only covered by a unit test of the handler. Try a real phone.
-  - Taking the photo with the camera, ML Kit on Vietnamese text and a real receipt (the emulator
-    read a "[ ]" box as "U").
+  - The system reporting a real enter or exit: tried again with a stepped route away from and back to
+    the place (in the background, 20 s per point); the emulator still sent nothing. The notification is only
+    covered by a unit test of the handler. Try a real phone.
+  - Vietnamese text: ML Kit's Latin model read it with some wrong marks ("sắm" as "săm", "đ" as "d",
+    "trứng" as "trủứng"). The photo stays in the note so the text can be fixed by hand. The camera
+    itself works on the emulator (capture, confirm, "no text found" message for a picture without text).
+    A real receipt on a real phone is still unchecked.
   - The import of Google Keep, Evernote, Apple Notes (html/txt) and Todoist files: unit and web e2e
     tested with hand-made samples, never with a real export (check the Todoist PRIORITY meaning).
   - The merged release manifest was read after `expo prebuild`: `ACCESS_BACKGROUND_LOCATION` present,
