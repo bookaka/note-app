@@ -9,7 +9,7 @@
  */
 import type { Db } from "./db";
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 const V1 = `
 CREATE TABLE folders (
@@ -397,6 +397,14 @@ CREATE TABLE task_places (
 CREATE INDEX task_places_place ON task_places (place_id);
 `;
 
+/**
+ * V16: whether the phone was last known to be inside a place (null = not known yet). Android reports
+ * the current state when a region is registered; that is not a trip, so only a change counts.
+ */
+const V16 = `
+ALTER TABLE places ADD COLUMN inside INTEGER;
+`;
+
 const SEARCH_FTS = `CREATE VIRTUAL TABLE search USING fts5 (note_id UNINDEXED, title, body, tags, tokenize = 'unicode61')`;
 export const SEARCH_PLAIN = `CREATE TABLE search (note_id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, tags TEXT NOT NULL)`;
 
@@ -503,6 +511,12 @@ export function migrateTo(db: Db, target: number): { fts: boolean } {
     db.tx(() => {
       db.exec(V15);
       db.exec("PRAGMA user_version = 15");
+    });
+  }
+  if (version < 16 && target >= 16) {
+    db.tx(() => {
+      db.exec(V16);
+      db.exec("PRAGMA user_version = 16");
     });
   }
   const search = db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'search'");

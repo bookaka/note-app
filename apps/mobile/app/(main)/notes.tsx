@@ -10,6 +10,7 @@ import type { FolderNode } from "../../src/store";
 import { errorKey } from "../../src/errors";
 import { useNewNote } from "../../src/new-note";
 import { CameraDeniedError, noteFromScan, scanPhoto } from "../../src/scan-note";
+import { useSession } from "../../src/sync/provider";
 import { Icon } from "../../src/ui/icon";
 import { Appear, pressable } from "../../src/ui/motion";
 import { tintOf } from "../../src/ui/style-colors";
@@ -74,6 +75,7 @@ export default function NotesScreen() {
   const placeKey =
     place.kind === "folder" ? `f:${place.id}` : place.kind === "tag" ? `t:${place.tag}` : "all";
   useEffect(() => setPicked(new Set()), [placeKey]);
+  const { syncNow } = useSession();
   const notes = useStoreQuery((s) => s.listNotes(place));
   // a photo read on the phone becomes a note in the place being shown
   const scan = (source: "camera" | "library") => {
@@ -85,6 +87,7 @@ export default function NotesScreen() {
           tags: place.kind === "tag" ? [place.tag] : [],
         });
         if (s.text.trim() === "") showToast({ message: t("scanNoText") });
+        void syncNow().catch(() => undefined); // sends the photo
         router.push(`/note/${id}`);
       })
       .catch((e: unknown) =>

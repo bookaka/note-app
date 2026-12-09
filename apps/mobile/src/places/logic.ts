@@ -57,6 +57,9 @@ export function placesToWatch(
   return places.filter((p) => live.has(p.id)).slice(0, MAX_REGIONS);
 }
 
+/** A report is a trip only if it changes the state last known (a first or repeated one is not). */
+export const isTrip = (was: boolean | null, inside: boolean) => was !== null && was !== inside;
+
 export type PlaceEvent = "enter" | "exit";
 
 /** The tasks to remind about when the person enters or leaves a place. */

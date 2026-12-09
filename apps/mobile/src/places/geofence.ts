@@ -12,7 +12,7 @@ import { notifyNow } from "../expo-reminders";
 import type { LocalStore } from "../store";
 import { sharedStore } from "../store/open";
 import { toDay } from "../tasks/dates";
-import { dueTasks, parseRegionId, placesToWatch, regionId, type PlaceEvent } from "./logic";
+import { dueTasks, isTrip, parseRegionId, placesToWatch, regionId, type PlaceEvent } from "./logic";
 
 export const GEOFENCE_TASK = "calmnote-geofence";
 
@@ -66,7 +66,9 @@ let registered = "";
  */
 export async function syncGeofences(store: LocalStore, words: Words): Promise<void> {
   try {
-    store.setSetting(WORDS_KEY, JSON.stringify(words));
+    // a write wakes the store's listeners, which run this again: write only when it changed
+    const saved = JSON.stringify(words);
+    if (store.getSetting(WORDS_KEY) !== saved) store.setSetting(WORDS_KEY, saved);
     const watch = (await hasBackgroundLocation())
       ? placesToWatch(store.listPlaces(), store.placeLinks(), store.listTasks(), toDay(new Date()))
       : [];
@@ -107,6 +109,12 @@ export async function onRegionEvent(event: PlaceEvent, identifier: string, now =
   if (store.space !== parsed.space) store.useSpace(parsed.space);
   const place = store.getPlace(parsed.placeId);
   if (!place) return;
+  // The system reports where the phone is when a region is registered; that is not a trip. Only a
+  // change from the state last known counts.
+  const inside = event === "enter";
+  const was = place.inside;
+  if (was !== inside) store.setPlaceInside(place.id, inside);
+  if (!isTrip(was, inside)) return;
   let words: Words = { arrive: "{place}", leave: "{place}" };
   try {
     words = { ...words, ...(JSON.parse(store.getSetting(WORDS_KEY) ?? "{}") as Partial<Words>) };

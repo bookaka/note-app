@@ -17,6 +17,8 @@ export interface GeoPlace {
   lng: number;
   /** Radius of the circle, in metres. */
   radius: number;
+  /** Whether the phone was last known to be inside (null = not known yet). */
+  inside: boolean | null;
   createdAt: number;
 }
 
@@ -44,6 +46,7 @@ interface Row {
   lat: number;
   lng: number;
   radius_m: number;
+  inside: number | null;
   created_at: number;
 }
 
@@ -53,6 +56,7 @@ const toPlace = (r: Row): GeoPlace => ({
   lat: r.lat,
   lng: r.lng,
   radius: r.radius_m,
+  inside: r.inside === null ? null : r.inside === 1,
   createdAt: r.created_at,
 });
 
@@ -94,7 +98,7 @@ export function addPlace(
     ctx.space,
   );
   if ((n?.n ?? 0) >= MAX_PLACES) throw new TooManyPlacesError();
-  const p: GeoPlace = { id: ctx.newId(), ...place, createdAt: ctx.now() };
+  const p: GeoPlace = { id: ctx.newId(), ...place, inside: null, createdAt: ctx.now() };
   ctx.db.run(
     "INSERT INTO places (id, space, name, lat, lng, radius_m, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
     p.id,
@@ -106,6 +110,16 @@ export function addPlace(
     p.createdAt,
   );
   return p;
+}
+
+/** Records whether the phone is inside a place (from the system's enter and exit reports). */
+export function setPlaceInside(ctx: StoreContext, id: string, inside: boolean): void {
+  ctx.db.run(
+    "UPDATE places SET inside = ? WHERE id = ? AND space = ?",
+    inside ? 1 : 0,
+    id,
+    ctx.space,
+  );
 }
 
 /** Removes a place and the reminders that pointed at it. */

@@ -315,6 +315,8 @@ export class LocalStore {
     this.write(() => placeStore.setTaskPlace(this.ctx, taskId, link));
   placeOfTask = (taskId: string) => placeStore.placeOfTask(this.ctx, taskId);
   placeLinks = () => placeStore.placeLinks(this.ctx);
+  setPlaceInside = (id: string, inside: boolean) =>
+    this.write(() => placeStore.setPlaceInside(this.ctx, id, inside));
   markPlaceFired = (taskId: string, at: number) => placeStore.markPlaceFired(this.ctx, taskId, at);
 
   // On-device text recognition of images, for search (P12).

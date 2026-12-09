@@ -48,6 +48,16 @@ describe("places for reminders by location", () => {
     );
   });
 
+  it("remembers whether the phone is inside a place", () => {
+    const s = device();
+    const p = s.addPlace(home);
+    expect(s.getPlace(p.id)?.inside).toBeNull();
+    s.setPlaceInside(p.id, true);
+    expect(s.getPlace(p.id)?.inside).toBe(true);
+    s.setPlaceInside(p.id, false);
+    expect(s.getPlace(p.id)?.inside).toBe(false);
+  });
+
   it("stops at a number of places", () => {
     const s = device();
     for (let i = 0; i < MAX_PLACES; i++) s.addPlace({ ...home, name: `P${i}` });

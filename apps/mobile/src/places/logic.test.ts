@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { GeoPlace, TaskPlaceLink } from "../store/places";
 import type { Task } from "../tasks/model";
-import { COOLDOWN_MS, distanceM, dueTasks, parseRegionId, placesToWatch, regionId } from "./logic";
+import {
+  COOLDOWN_MS,
+  distanceM,
+  dueTasks,
+  isTrip,
+  parseRegionId,
+  placesToWatch,
+  regionId,
+} from "./logic";
 
 const task = (id: string, o: Partial<Task> = {}): Task => ({
   id,
@@ -28,6 +36,7 @@ const place = (id: string): GeoPlace => ({
   lat: 10.77,
   lng: 106.7,
   radius: 150,
+  inside: null,
   createdAt: 0,
 });
 const link = (taskId: string, placeId: string, trigger: "arrive" | "leave"): TaskPlaceLink => ({
@@ -76,6 +85,15 @@ describe("placesToWatch", () => {
     expect(
       placesToWatch([place("home")], [link("a", "home", "arrive")], tasks, TODAY),
     ).toHaveLength(1);
+  });
+});
+
+describe("isTrip", () => {
+  it("ignores the first report and repeats, counts a change", () => {
+    expect(isTrip(null, true)).toBe(false);
+    expect(isTrip(true, true)).toBe(false);
+    expect(isTrip(false, true)).toBe(true);
+    expect(isTrip(true, false)).toBe(true);
   });
 });
 
