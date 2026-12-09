@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>calmnote privacy policy</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #fbfbfc;
+        --fg: #1b1b1f;
+        --mut: #5c5c66;
+        --acc: #5b66c9;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111114;
+          --fg: #ececf1;
+          --mut: #a0a0ab;
+          --acc: #9aa3ff;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          16px/1.6 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 24px 16px 64px;
+      }
+      h1 {
+        font-size: 1.6rem;
+        margin: 0.2em 0;
+      }
+      h2 {
+        font-size: 1.15rem;
+        margin: 1.6em 0 0.3em;
+      }
+      a {
+        color: var(--acc);
+      }
+      .mut {
+        color: var(--mut);
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid var(--mut);
+        opacity: 0.3;
+        margin: 2.2em 0;
+      }
+      li {
+        margin: 0.25em 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p><a href="/">← calmnote</a></p>
+      <h1>Privacy policy</h1>
+      <p class="mut">
+        calmnote · calmnote.me · last updated 9 December 2026 · <a href="#vi">Tiếng Việt</a>
+      </p>
+
+      <p>
+        calmnote is a notes and daily-tasks app. This page says what it keeps about you, where, and
+        how to remove it. Short version: your notes are yours, we show no ads, we sell nothing and
+        we use no analytics or advertising tools.
+      </p>
+
+      <h2>What we keep</h2>
+      <ul>
+        <li>
+          <b>Account:</b> your email address and a hash of your password (never the password
+          itself).
+        </li>
+        <li>
+          <b>What you write:</b> notes, tags, folders, tasks, checklists, comments, and the pictures
+          and files you attach. They are stored on our server so they can sync between your devices
+          and the web version.
+        </li>
+        <li>
+          <b>Devices:</b> a sign-in session for each device, and, if you turn on web notifications,
+          the address your browser gives us to send them.
+        </li>
+        <li>
+          <b>Error reports:</b> only when you press "Send" in Settings. The text is shown to you
+          first; emails and tokens are taken out.
+        </li>
+      </ul>
+
+      <h2>Where it lives</h2>
+      <p>
+        On a server we run (a virtual private server) with a PostgreSQL database. Pictures and files
+        are kept in Cloudflare R2 object storage and daily backups of the database in a separate R2
+        bucket, both used only to store and return your data. Connections are encrypted (HTTPS).
+      </p>
+
+      <h2>Search by meaning</h2>
+      <p>
+        "Ask your notes" in search works on our own server with a model we run ourselves. Your note
+        text is not sent to any outside company for this.
+      </p>
+
+      <h2>The notes chat (optional, off until you agree)</h2>
+      <p>
+        If you turn on the chat and agree to the notice, then when you ask a question,
+        <b>only the few passages of your notes that answer it</b> (or the one note you asked about)
+        and your question are sent to Google's Gemini API to write the answer. Nothing else is sent.
+        We check every answer against your notes before showing it. If you never agree, nothing is
+        sent. Google's handling of that text is described in Google's own terms for the Gemini API.
+      </p>
+
+      <h2>Voice input</h2>
+      <p>
+        The microphone button uses your phone's own speech recognition service. Depending on your
+        phone, that service (usually Google's) may process the audio. calmnote does not record or
+        keep audio.
+      </p>
+
+      <h2>Permissions on Android</h2>
+      <ul>
+        <li><b>Camera / photos:</b> only when you attach a picture to a note.</li>
+        <li><b>Microphone:</b> only while you dictate.</li>
+        <li><b>Notifications:</b> for task reminders you set.</li>
+      </ul>
+
+      <h2>Sharing</h2>
+      <p>
+        Your data is seen only by you, by people you share a note or team with (they see what you
+        share), and by the services above that store or process it for us. We do not sell it or use
+        it for advertising.
+      </p>
+
+      <h2>Keeping and deleting</h2>
+      <ul>
+        <li>A note you delete stays in the bin for 30 days, then is removed for good.</li>
+        <li>
+          <b>Delete your account:</b> in the app, Settings → Account → Delete account (also in the
+          web version's Settings). It removes your account and everything you made. Notes other
+          people shared with you stay with them. See
+          <a href="delete-account.html">how to delete your account and data</a>, including if you
+          cannot sign in.
+        </li>
+        <li>
+          Daily backups are kept for 30 days, so removed data disappears from them within 30 days.
+        </li>
+      </ul>
+
+      <h2>Children</h2>
+      <p>calmnote is not made for children under 13 and we do not knowingly keep their data.</p>
+
+      <h2>Changes and contact</h2>
+      <p>
+        If this policy changes we update the date above. Questions or requests:
+        <a href="mailto:support@calmnote.me">support@calmnote.me</a>.
+      </p>
+
+      <hr />
+      <h1 id="vi">Chính sách quyền riêng tư</h1>
+      <p class="mut">Cập nhật lần cuối: 9/12/2026</p>
+      <p>
+        calmnote là ứng dụng ghi chú và việc hằng ngày. Trang này nói rõ app lưu gì về bạn, lưu ở
+        đâu và cách xóa. Tóm tắt: ghi chú là của bạn, không có quảng cáo, không bán dữ liệu, không
+        dùng công cụ phân tích hay quảng cáo.
+      </p>
+      <h2>Chúng tôi lưu gì</h2>
+      <ul>
+        <li><b>Tài khoản:</b> email và mã băm của mật khẩu (không bao giờ lưu mật khẩu gốc).</li>
+        <li>
+          <b>Nội dung bạn viết:</b> ghi chú, thẻ, thư mục, việc cần làm, checklist, bình luận, ảnh
+          và tệp đính kèm. Chúng nằm trên máy chủ để đồng bộ giữa các thiết bị và bản web.
+        </li>
+        <li>
+          <b>Thiết bị:</b> phiên đăng nhập của từng thiết bị và, nếu bạn bật thông báo web, địa chỉ
+          trình duyệt cung cấp để gửi thông báo.
+        </li>
+        <li>
+          <b>Báo lỗi:</b> chỉ khi bạn bấm "Gửi" trong Cài đặt. Bạn xem nội dung trước; email và
+          token đã được gỡ.
+        </li>
+      </ul>
+      <h2>Lưu ở đâu</h2>
+      <p>
+        Trên máy chủ do chúng tôi vận hành (VPS) với cơ sở dữ liệu PostgreSQL. Ảnh và tệp nằm ở kho
+        Cloudflare R2, bản sao lưu hằng ngày nằm ở một bucket R2 riêng; chỉ dùng để lưu và trả lại
+        dữ liệu của bạn. Kết nối được mã hóa (HTTPS).
+      </p>
+      <h2>Tìm theo ý nghĩa</h2>
+      <p>
+        "Hỏi ghi chú" trong tìm kiếm chạy ngay trên máy chủ của chúng tôi bằng mô hình tự vận hành.
+        Nội dung ghi chú không được gửi cho công ty bên ngoài cho việc này.
+      </p>
+      <h2>Chat với ghi chú (tùy chọn, tắt cho đến khi bạn đồng ý)</h2>
+      <p>
+        Nếu bạn bật chat và đồng ý với thông báo, khi bạn đặt câu hỏi,
+        <b>chỉ vài đoạn ghi chú trả lời được câu hỏi</b> (hoặc đúng ghi chú bạn hỏi) cùng câu hỏi
+        được gửi tới Gemini API của Google để viết câu trả lời. Không gửi gì khác. Mọi câu trả lời
+        được đối chiếu với ghi chú trước khi hiện. Nếu không đồng ý, không có gì được gửi. Cách
+        Google xử lý văn bản đó nằm trong điều khoản Gemini API của Google.
+      </p>
+      <h2>Nhập bằng giọng nói</h2>
+      <p>
+        Nút micro dùng dịch vụ nhận dạng giọng nói của điện thoại. Tùy máy, dịch vụ đó (thường của
+        Google) có thể xử lý âm thanh. calmnote không ghi âm hay lưu âm thanh.
+      </p>
+      <h2>Quyền trên Android</h2>
+      <ul>
+        <li><b>Camera / ảnh:</b> chỉ khi bạn đính kèm ảnh vào ghi chú.</li>
+        <li><b>Micro:</b> chỉ khi bạn đọc để nhập.</li>
+        <li><b>Thông báo:</b> cho nhắc việc bạn đặt.</li>
+      </ul>
+      <h2>Chia sẻ</h2>
+      <p>
+        Dữ liệu chỉ do bạn, những người bạn chia sẻ ghi chú hoặc nhóm (họ thấy phần bạn chia sẻ) và
+        các dịch vụ nêu trên (lưu trữ hoặc xử lý hộ chúng tôi) xem được. Chúng tôi không bán và
+        không dùng cho quảng cáo.
+      </p>
+      <h2>Lưu giữ và xóa</h2>
+      <ul>
+        <li>Ghi chú bạn xóa nằm trong thùng rác 30 ngày rồi bị xóa hẳn.</li>
+        <li>
+          <b>Xóa tài khoản:</b> trong app, Cài đặt → Tài khoản → Xóa tài khoản (cũng có trong Cài
+          đặt của bản web). Thao tác xóa tài khoản và mọi thứ bạn tạo. Ghi chú người khác chia sẻ
+          cho bạn vẫn ở lại với họ. Xem
+          <a href="delete-account.html">cách xóa tài khoản và dữ liệu</a>, kể cả khi bạn không đăng
+          nhập được.
+        </li>
+        <li>
+          Bản sao lưu hằng ngày giữ 30 ngày, nên dữ liệu đã xóa biến mất khỏi đó trong vòng 30 ngày.
+        </li>
+      </ul>
+      <h2>Trẻ em</h2>
+      <p>
+        calmnote không dành cho trẻ dưới 13 tuổi và chúng tôi không cố ý lưu dữ liệu của các em.
+      </p>
+      <h2>Thay đổi và liên hệ</h2>
+      <p>
+        Nếu chính sách thay đổi, chúng tôi cập nhật ngày ở trên. Câu hỏi hoặc yêu cầu:
+        <a href="mailto:support@calmnote.me">support@calmnote.me</a>.
+      </p>
+    </main>
+  </body>
+</html>

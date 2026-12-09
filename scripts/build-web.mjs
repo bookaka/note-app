@@ -69,6 +69,9 @@ for (const f of [
   "apple-touch-icon.png",
   "favicon-32.png",
   "og.png",
+  // pages the store listing links to
+  "privacy.html",
+  "delete-account.html",
 ]) {
   copyFileSync(join(web, "public", f), join(dist, f));
 }
