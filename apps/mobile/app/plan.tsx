@@ -12,7 +12,7 @@ import { relativeDay } from "../src/tasks/format";
 import type { Task } from "../src/tasks/model";
 import { moveItem, planChoices, startDay, startingOrder } from "../src/tasks/plan";
 import { useTasks } from "../src/tasks/use-tasks";
-import { Check, Divider, GlassButton, Screen, SectionLabel, Title } from "../src/ui/kit";
+import { Check, Divider, GlassButton, Screen, SectionLabel } from "../src/ui/kit";
 import { Text } from "../src/ui/text";
 import { usePalette } from "../src/ui/theme";
 import { useToast } from "../src/ui/toast";
@@ -91,13 +91,12 @@ export default function PlanScreen() {
       <ScrollView
         contentContainerStyle={{
           padding: 20,
-          paddingTop: insets.top + 14,
+          paddingTop: 8,
           paddingBottom: insets.bottom + 110,
           gap: 14,
         }}
       >
         <View style={{ gap: 4 }}>
-          <Title>{t("planTitle")}</Title>
           <Text style={{ fontSize: 14, color: p.textMuted }}>
             {step === 1 ? t("planPick") : t("planOrderHint")}
           </Text>

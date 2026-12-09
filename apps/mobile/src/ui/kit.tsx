@@ -97,6 +97,96 @@ export function Title({ children, style }: { children: ReactNode; style?: TextSt
   );
 }
 
+/**
+ * The same empty page everywhere: a soft round icon, what is missing, one line of help and, when
+ * there is something to do about it, one button.
+ */
+export function EmptyState({
+  icon,
+  title,
+  hint,
+  action,
+}: {
+  icon: IconName;
+  title: string;
+  hint?: string;
+  action?: ReactNode;
+}) {
+  const p = usePalette();
+  return (
+    <View style={{ alignItems: "center", paddingHorizontal: 32, paddingTop: 72, gap: 8 }}>
+      <View
+        style={{
+          width: 64,
+          height: 64,
+          borderRadius: 32,
+          backgroundColor: p.accentSoft,
+          alignItems: "center",
+          justifyContent: "center",
+          marginBottom: 8,
+        }}
+      >
+        <Icon name={icon} size={28} color={p.pinkText} />
+      </View>
+      <Text style={{ fontSize: 17, fontWeight: "600", color: p.text, textAlign: "center" }}>
+        {title}
+      </Text>
+      {hint ? (
+        <Text style={{ fontSize: 14, lineHeight: 20, color: p.textMuted, textAlign: "center" }}>
+          {hint}
+        </Text>
+      ) : null}
+      {action ? <View style={{ marginTop: 16 }}>{action}</View> : null}
+    </View>
+  );
+}
+
+/**
+ * The one button shape: a 48 high pill. "primary" is the ink (one per screen), "secondary" a soft
+ * fill, "danger" the same fill with red text. A disabled one keeps its shape and fades.
+ */
+export function Button({
+  label,
+  onPress,
+  variant = "primary",
+  disabled,
+  icon,
+  compact,
+}: {
+  label: string;
+  onPress: () => void;
+  variant?: "primary" | "secondary" | "danger";
+  disabled?: boolean;
+  icon?: IconName;
+  compact?: boolean;
+}) {
+  const p = usePalette();
+  const bg = variant === "primary" ? p.accent : p.fill;
+  const fg = variant === "primary" ? p.onAccent : variant === "danger" ? p.danger : p.text;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => ({
+        height: compact ? 36 : 48,
+        paddingHorizontal: compact ? 14 : 22,
+        borderRadius: compact ? 18 : 24,
+        flexDirection: "row",
+        gap: 8,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: bg,
+        opacity: disabled ? 0.4 : pressed ? 0.85 : 1,
+      })}
+    >
+      {icon ? <Icon name={icon} size={compact ? 15 : 18} color={fg} /> : null}
+      <Text style={{ fontSize: compact ? 13 : 15, fontWeight: "600", color: fg }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /** The round tick of a task: empty ring, or filled with a check when done. */
 export function Check({
   done,

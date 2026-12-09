@@ -7,7 +7,7 @@ import { addDays } from "../src/tasks/dates";
 import { weekdayName, weekdayShort } from "../src/tasks/format";
 import { addToDailyLog, dayReview, weekReview } from "../src/tasks/review";
 import { useTasks } from "../src/tasks/use-tasks";
-import { Chip, Divider, Screen, SectionLabel, Title } from "../src/ui/kit";
+import { Chip, Divider, Screen, SectionLabel } from "../src/ui/kit";
 import { Text, TextInput } from "../src/ui/text";
 import { usePalette } from "../src/ui/theme";
 import { useToast } from "../src/ui/toast";
@@ -31,13 +31,12 @@ export default function ReviewScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           padding: 20,
-          paddingTop: insets.top + 14,
+          paddingTop: 8,
           paddingBottom: insets.bottom + 40,
           gap: 14,
         }}
       >
         <View style={{ gap: 4 }}>
-          <Title>{t("reviewTitle")}</Title>
           <Text style={{ fontSize: 14, color: p.textMuted }}>
             {t("reviewDoneOf", { done: day.done.length, total })}
           </Text>
@@ -149,7 +148,9 @@ export default function ReviewScreen() {
               <View
                 style={styles.bars}
                 accessible
-                accessibilityLabel={t("reviewWeekTotal", { n: week.total })}
+                accessibilityLabel={t(week.total === 1 ? "reviewWeekTotalOne" : "reviewWeekTotal", {
+                  n: week.total,
+                })}
               >
                 {week.days.map((d) => (
                   <View key={d.day} style={styles.col}>
@@ -172,7 +173,7 @@ export default function ReviewScreen() {
                 ))}
               </View>
               <Text style={{ color: p.textMuted }}>
-                {t("reviewWeekTotal", { n: week.total })}
+                {t(week.total === 1 ? "reviewWeekTotalOne" : "reviewWeekTotal", { n: week.total })}
                 {week.best ? ` · ${t("reviewBest", { day: weekdayName(lang, week.best) })}` : ""}
               </Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>

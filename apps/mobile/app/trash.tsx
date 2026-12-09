@@ -1,13 +1,13 @@
 /** The trash: binned notes and folder branches, days left, restore and delete forever. */
-import { type Palette, usePalette } from "../src/ui/theme";
-import { useMemo } from "react";
-import { Alert, FlatList, Pressable, StyleSheet, View } from "react-native";
+import { Alert, FlatList, View } from "react-native";
 import { Text } from "../src/ui/text";
 import type { TrashItem } from "../src/store";
 import { useStore, useStoreQuery, useT } from "../src/store/provider";
+import { Button, Card, EmptyState, Screen } from "../src/ui/kit";
+import { usePalette } from "../src/ui/theme";
 
 export default function TrashScreen() {
-  const styles = useStyles();
+  const p = usePalette();
   const { t } = useT();
   const store = useStore();
   const items = useStoreQuery((s) => s.listTrash());
@@ -48,77 +48,50 @@ export default function TrashScreen() {
       },
     ]);
   return (
-    <FlatList
-      data={items}
-      ListHeaderComponent={
-        items.length > 0 ? (
-          <Pressable
-            style={styles.emptyAll}
-            onPress={emptyAll}
-            accessibilityRole="button"
-            accessibilityLabel={t("emptyTrash")}
-          >
-            <Text style={styles.purge}>{t("emptyTrash")}</Text>
-          </Pressable>
-        ) : undefined
-      }
-      keyExtractor={(i) => i.id}
-      ListEmptyComponent={<Text style={styles.empty}>{t("trashEmpty")}</Text>}
-      renderItem={({ item }) => (
-        <View style={styles.row}>
-          <View style={styles.main}>
-            <Text numberOfLines={1} style={styles.label}>
-              {item.kind === "folder" ? "📁 " : ""}
-              {item.label.trim() || t("untitled")}
-            </Text>
-            <Text style={styles.detail}>
-              {t("daysLeft", { count: item.daysLeft })}
-              {item.kind === "folder" ? ` · ${t("noteCount", { count: item.noteCount })}` : ""}
-            </Text>
-          </View>
-          <Pressable style={styles.button} onPress={() => restore(item)}>
-            <Text style={styles.restore}>{t("restore")}</Text>
-          </Pressable>
-          <Pressable
-            style={styles.button}
-            onPress={() => purge(item)}
-            accessibilityLabel={t("deleteForever")}
-          >
-            <Text style={styles.purge}>{t("deleteForever")}</Text>
-          </Pressable>
-        </View>
-      )}
-    />
+    <Screen>
+      <FlatList
+        data={items}
+        contentContainerStyle={{ padding: 16, paddingTop: 8, gap: 12, flexGrow: 1 }}
+        ListHeaderComponent={
+          items.length > 0 ? (
+            <View style={{ alignItems: "flex-end" }}>
+              <Button compact variant="danger" label={t("emptyTrash")} onPress={emptyAll} />
+            </View>
+          ) : undefined
+        }
+        keyExtractor={(i) => i.id}
+        ListEmptyComponent={<EmptyState icon="trash-2" title={t("trashEmpty")} />}
+        renderItem={({ item }) => (
+          <Card style={{ padding: 14, gap: 12 }}>
+            <View style={{ gap: 2 }}>
+              <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "600", color: p.text }}>
+                {item.kind === "folder" ? "📁 " : ""}
+                {item.label.trim() || t("untitled")}
+              </Text>
+              <Text style={{ fontSize: 13, color: p.textMuted }}>
+                {t(item.daysLeft === 1 ? "daysLeftOne" : "daysLeft", { count: item.daysLeft })}
+                {item.kind === "folder"
+                  ? ` · ${t(item.noteCount === 1 ? "noteCountOne" : "noteCount", { count: item.noteCount })}`
+                  : ""}
+              </Text>
+            </View>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Button
+                compact
+                variant="secondary"
+                label={t("restore")}
+                onPress={() => restore(item)}
+              />
+              <Button
+                compact
+                variant="danger"
+                label={t("deleteForever")}
+                onPress={() => purge(item)}
+              />
+            </View>
+          </Card>
+        )}
+      />
+    </Screen>
   );
-}
-
-const makeStyles = (p: Palette) =>
-  StyleSheet.create({
-    empty: { textAlign: "center", marginTop: 48, opacity: 0.6 },
-    row: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: "rgba(127,127,127,0.3)",
-    },
-    main: { flex: 1 },
-    label: { fontSize: 16 },
-    detail: { fontSize: 13, opacity: 0.6, marginTop: 2 },
-    button: { paddingHorizontal: 10, paddingVertical: 6 },
-    restore: { color: p.accent, fontWeight: "600" },
-    purge: { color: p.danger, fontWeight: "600" },
-    emptyAll: {
-      alignSelf: "flex-end",
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      minHeight: 44,
-      justifyContent: "center",
-    },
-  });
-
-function useStyles() {
-  const p = usePalette();
-  return useMemo(() => makeStyles(p), [p]);
 }

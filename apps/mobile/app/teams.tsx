@@ -12,6 +12,7 @@ import { errorKey } from "../src/errors";
 import type { MessageKey } from "../src/i18n";
 import { useT } from "../src/store/provider";
 import { useSession } from "../src/sync/provider";
+import { Button, Card, EmptyState, Screen } from "../src/ui/kit";
 import { TeamsClient, cleanTeamName, extractCode, type Team } from "../src/sync/teams";
 
 export default function TeamsScreen() {
@@ -83,82 +84,80 @@ export default function TeamsScreen() {
 
   if (state !== "signed_in") {
     return (
-      <View style={styles.screen}>
-        <Text style={styles.empty}>{t("teamsSignedOut")}</Text>
-        <Pressable style={styles.button} onPress={() => router.push("/sign-in")}>
-          <Text style={styles.buttonText}>{t("signIn")}</Text>
-        </Pressable>
-      </View>
+      <Screen>
+        <EmptyState
+          icon="users"
+          title={t("teamsSignedOut")}
+          action={<Button label={t("signIn")} onPress={() => router.push("/sign-in")} />}
+        />
+      </Screen>
     );
   }
 
   return (
-    <FlatList
-      data={items ?? []}
-      keyExtractor={(team) => team.id}
-      onRefresh={load}
-      refreshing={false}
-      ListHeaderComponent={
-        <View style={styles.forms}>
-          <View style={styles.inline}>
-            <TextInput
-              style={[styles.input, styles.grow]}
-              value={name}
-              onChangeText={(v) => {
-                setName(v);
-                setPendingId(null);
-              }}
-              placeholder={t("teamName")}
-              maxLength={100}
-            />
+    <Screen>
+      <FlatList
+        data={items ?? []}
+        contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
+        ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+        keyExtractor={(team) => team.id}
+        onRefresh={load}
+        refreshing={false}
+        ListHeaderComponent={
+          <View style={styles.forms}>
+            <View style={styles.inline}>
+              <TextInput
+                style={[styles.input, styles.grow]}
+                value={name}
+                onChangeText={(v) => {
+                  setName(v);
+                  setPendingId(null);
+                }}
+                placeholder={t("teamName")}
+                maxLength={100}
+              />
+              <Button label={t("create")} disabled={busy} onPress={() => void create()} />
+            </View>
+            <View style={styles.inline}>
+              <TextInput
+                style={[styles.input, styles.grow]}
+                value={code}
+                onChangeText={setCode}
+                placeholder={t("invitationCode")}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Button
+                label={t("join")}
+                variant="secondary"
+                disabled={busy}
+                onPress={() => void join()}
+              />
+            </View>
+            {error !== null && <Text style={styles.error}>{t(error)}</Text>}
+            <Text style={styles.header}>{t("teams")}</Text>
+          </View>
+        }
+        ListEmptyComponent={
+          items === null ? undefined : <EmptyState icon="users" title={t("noTeams")} />
+        }
+        renderItem={({ item }) => (
+          <Card style={{ marginHorizontal: 16 }}>
             <Pressable
-              style={[styles.button, busy && styles.busy]}
-              disabled={busy}
-              onPress={() => void create()}
+              style={styles.row}
+              onPress={() => router.push(`/team/${item.id}`)}
               accessibilityRole="button"
             >
-              <Text style={styles.buttonText}>{t("create")}</Text>
+              <Text style={styles.name}>{item.name}</Text>
+              <Text style={styles.meta}>
+                {t(item.role === "owner" ? "roleOwner" : "roleMember")} ·{" "}
+                {t("memberCount", { count: item.member_count })}
+              </Text>
             </Pressable>
-          </View>
-          <View style={styles.inline}>
-            <TextInput
-              style={[styles.input, styles.grow]}
-              value={code}
-              onChangeText={setCode}
-              placeholder={t("invitationCode")}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            <Pressable
-              style={[styles.button, busy && styles.busy]}
-              disabled={busy}
-              onPress={() => void join()}
-              accessibilityRole="button"
-            >
-              <Text style={styles.buttonText}>{t("join")}</Text>
-            </Pressable>
-          </View>
-          {error !== null && <Text style={styles.error}>{t(error)}</Text>}
-          <Text style={styles.header}>{t("teams")}</Text>
-        </View>
-      }
-      ListEmptyComponent={
-        items === null ? undefined : <Text style={styles.empty}>{t("noTeams")}</Text>
-      }
-      renderItem={({ item }) => (
-        <Pressable
-          style={styles.row}
-          onPress={() => router.push(`/team/${item.id}`)}
-          accessibilityRole="button"
-        >
-          <Text style={styles.name}>{item.name}</Text>
-          <Text style={styles.meta}>
-            {t(item.role === "owner" ? "roleOwner" : "roleMember")} ·{" "}
-            {t("memberCount", { count: item.member_count })}
-          </Text>
-        </Pressable>
-      )}
-    />
+          </Card>
+        )}
+      />
+    </Screen>
   );
 }
 
@@ -169,11 +168,11 @@ const makeStyles = (p: Palette) =>
     inline: { flexDirection: "row", gap: 8, alignItems: "center" },
     grow: { flex: 1 },
     input: {
-      borderWidth: 1,
-      borderColor: p.border,
-      borderRadius: 8,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
+      backgroundColor: p.fill,
+      color: p.text,
+      borderRadius: 16,
+      height: 48,
+      paddingHorizontal: 18,
     },
     button: {
       backgroundColor: p.accent,
@@ -187,9 +186,9 @@ const makeStyles = (p: Palette) =>
     error: { color: p.danger },
     header: { fontSize: 12, fontWeight: "600", opacity: 0.6, marginTop: 8 },
     empty: { padding: 24, opacity: 0.6, textAlign: "center" },
-    row: { paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
-    name: { fontSize: 16 },
-    meta: { fontSize: 12, opacity: 0.6 },
+    row: { paddingHorizontal: 16, paddingVertical: 14, gap: 2 },
+    name: { fontSize: 16, fontWeight: "600", color: p.text },
+    meta: { fontSize: 13, color: p.textMuted },
   });
 
 function useStyles() {

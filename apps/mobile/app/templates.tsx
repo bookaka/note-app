@@ -2,10 +2,9 @@
  * New note from a template (P11): the built-in templates in the app's language and the user's own
  * (saved from a note's menu), which can be removed here. The note lands where the list is.
  */
-import { type Palette, usePalette } from "../src/ui/theme";
-import { useMemo } from "react";
-import { router, Stack } from "expo-router";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { usePalette } from "../src/ui/theme";
+import { router } from "expo-router";
+import { Alert, Pressable, ScrollView, View } from "react-native";
 import { Text } from "../src/ui/text";
 import { errorKey } from "../src/errors";
 import type { MessageKey } from "../src/i18n";
@@ -17,6 +16,8 @@ import {
   type BuiltinTemplate,
 } from "../src/templates";
 import { useUiState } from "../src/ui-state";
+import { Icon } from "../src/ui/icon";
+import { Card, Divider, Screen, SectionLabel } from "../src/ui/kit";
 
 const BUILTIN_NAME: Record<BuiltinTemplate, MessageKey> = {
   meeting: "templateMeeting",
@@ -25,7 +26,6 @@ const BUILTIN_NAME: Record<BuiltinTemplate, MessageKey> = {
 };
 
 export default function TemplatesScreen() {
-  const styles = useStyles();
   const { t, lang } = useT();
   const store = useStore();
   const place = useUiState((s) => s.place);
@@ -53,55 +53,69 @@ export default function TemplatesScreen() {
       { text: t("delete"), style: "destructive", onPress: () => store.deleteTemplate(id) },
     ]);
 
-  return (
-    <ScrollView contentContainerStyle={styles.screen}>
-      <Stack.Screen options={{ title: t("fromTemplate"), headerShown: true }} />
-      <Text style={styles.section}>{t("builtinTemplates")}</Text>
-      {BUILTIN_TEMPLATES.map((k) => (
+  const pal = usePalette();
+  const row = (key: string, name: string, onOpen: () => void, onRemove?: () => void) => (
+    <View key={key} style={{ flexDirection: "row", alignItems: "center", minHeight: 56 }}>
+      <Pressable
+        style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, padding: 14 }}
+        onPress={onOpen}
+        accessibilityRole="button"
+      >
+        <Icon name="file-text" size={20} color={pal.pinkText} />
+        <Text style={{ fontSize: 16, color: pal.text }}>{name}</Text>
+      </Pressable>
+      {onRemove && (
         <Pressable
-          key={k}
-          style={styles.row}
-          onPress={() => create(t(BUILTIN_NAME[k]), builtinTemplateState(k, lang))}
+          onPress={onRemove}
+          hitSlop={8}
           accessibilityRole="button"
+          accessibilityLabel={t("remove")}
+          style={{ padding: 14 }}
         >
-          <Text>{t(BUILTIN_NAME[k])}</Text>
+          <Icon name="trash-2" size={18} color={pal.danger} />
         </Pressable>
-      ))}
-      <Text style={styles.section}>{t("myTemplates")}</Text>
-      {mine.length === 0 && <Text style={styles.hint}>{t("noTemplates")}</Text>}
-      {mine.map((tpl) => (
-        <View key={tpl.id} style={styles.row}>
-          <Pressable
-            style={styles.grow}
-            onPress={() => create(tpl.name, store.templateBody(tpl.id))}
-            accessibilityRole="button"
-          >
-            <Text>{tpl.name}</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => remove(tpl.id, tpl.name)}
-            hitSlop={8}
-            accessibilityRole="button"
-          >
-            <Text style={styles.remove}>{t("remove")}</Text>
-          </Pressable>
-        </View>
-      ))}
-    </ScrollView>
+      )}
+    </View>
   );
-}
 
-const makeStyles = (p: Palette) =>
-  StyleSheet.create({
-    screen: { padding: 16 },
-    section: { marginTop: 8, marginBottom: 4, fontWeight: "600" },
-    row: { flexDirection: "row", alignItems: "center", paddingVertical: 12 },
-    grow: { flex: 1 },
-    hint: { opacity: 0.6 },
-    remove: { color: p.danger },
-  });
-
-function useStyles() {
-  const p = usePalette();
-  return useMemo(() => makeStyles(p), [p]);
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 8, gap: 8 }}>
+        <SectionLabel>{t("builtinTemplates")}</SectionLabel>
+        <Card>
+          {BUILTIN_TEMPLATES.map((k, i) => (
+            <View key={k}>
+              {i > 0 && <Divider inset={46} />}
+              {row(k, t(BUILTIN_NAME[k]), () =>
+                create(t(BUILTIN_NAME[k]), builtinTemplateState(k, lang)),
+              )}
+            </View>
+          ))}
+        </Card>
+        <View style={{ height: 8 }} />
+        <SectionLabel>{t("myTemplates")}</SectionLabel>
+        {mine.length === 0 ? (
+          <Text
+            style={{ fontSize: 14, lineHeight: 20, color: pal.textMuted, paddingHorizontal: 4 }}
+          >
+            {t("noTemplates")}
+          </Text>
+        ) : (
+          <Card>
+            {mine.map((tpl, i) => (
+              <View key={tpl.id}>
+                {i > 0 && <Divider inset={46} />}
+                {row(
+                  tpl.id,
+                  tpl.name,
+                  () => create(tpl.name, store.templateBody(tpl.id)),
+                  () => remove(tpl.id, tpl.name),
+                )}
+              </View>
+            ))}
+          </Card>
+        )}
+      </ScrollView>
+    </Screen>
+  );
 }
