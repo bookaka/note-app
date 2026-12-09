@@ -316,7 +316,7 @@ export const vi = {
   starterJournal: "Nhật ký ngày",
   emptyNoteLink: "Liên kết ghi chú khác bằng [[",
   noteTasksBanner: "Trong Checklist từ ghi chú này · {n}",
-  planAuto: "Mở Lên kế hoạch mỗi sáng",
+  planAuto: "Mở màn hình lên kế hoạch mỗi sáng",
   reviewNudgeTitle: "Hôm nay thế nào?",
   reviewNudgeBody: "Một phút nhìn lại và quyết việc còn dang dở.",
   reviewReminder: "Nhắc nhìn lại buổi tối (21:00)",
