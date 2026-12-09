@@ -86,7 +86,6 @@ export function ChatPage({ noteId, first }: { noteId?: string; first?: string })
       .status()
       .then(setStatus)
       .catch((e: unknown) => setError(explain(e)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, state]);
 
   useEffect(() => {
@@ -135,7 +134,6 @@ export function ChatPage({ noteId, first }: { noteId?: string; first?: string })
     if (!ready || started.current || !first || first.trim() === "") return;
     started.current = true;
     void send(first);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, first]);
 
   if (state !== "signed_in") {

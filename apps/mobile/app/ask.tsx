@@ -63,7 +63,6 @@ export default function ChatScreen() {
       .catch(() => undefined);
   useEffect(() => {
     refreshLeft();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // the conversation of this scope is kept on the device: shown again when the screen is reopened
   const loaded = useRef(false);
@@ -78,7 +77,6 @@ export default function ChatScreen() {
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope]);
   useEffect(() => {
     if (loaded.current) void saveConversation(scope, turns);
@@ -115,7 +113,6 @@ export default function ChatScreen() {
     if (started.current || typeof params.q !== "string" || params.q.trim() === "") return;
     started.current = true;
     void send(params.q);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.q]);
 
   const open = (id: string) => router.push(`/note/${id}`);
