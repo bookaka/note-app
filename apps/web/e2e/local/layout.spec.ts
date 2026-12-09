@@ -64,7 +64,7 @@ for (const scheme of SCHEMES) {
         // view and clicks at once, so the click lands where the element was while the page is still
         // moving: on a small phone, where a long title pushes the editor below the screen, that was
         // the bottom bar's Search tab. Reduced motion is what the page itself honours.
-        reducedMotion: "reduce",
+        contextOptions: { reducedMotion: "reduce" },
         hasTouch: size.width < 800,
         isMobile: size.width < 800,
       });
