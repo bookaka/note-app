@@ -21,16 +21,19 @@ Noted 2026-12-09. Order is a suggestion, not a promise.
 - The notes chat with a real Gemini key (`CALMNOTE_CHAT_EVAL=1 ... go test ./internal/ai -run TestChatQualityWithGemini -v`).
 - VPS memory with the embedding service (`deploy/production/check.sh` watches it once the timer is on).
 - Web e2e after the latest changes (`E2E_CHANNEL=msedge node scripts/web-e2e.mjs`).
-- Added 2026-12-09, none of it run on a phone yet:
-  - Scan a photo into a note (camera button on the Notes tab, "Scan text from a photo" in a note menu).
-  - Reminders by place: Places screen, "Remind me at a place" in the task sheet, the geofence firing
-    with the app closed, the Android 11+ "Allow all the time" step. Needs a new Android build
-    (`expo prebuild`: two new native modules, `expo-location` and `expo-task-manager`); then read the
-    merged manifest (`ACCESS_BACKGROUND_LOCATION` yes, `FOREGROUND_SERVICE_LOCATION` no). Test on the
-    emulator with `adb emu geo fix <lng> <lat>`.
-  - Import of Google Keep, Evernote, Apple Notes (html/txt) and Todoist files: unit and web e2e
-    tested with hand-made samples, never with a real export (check the Todoist PRIORITY meaning and
-    the real Keep/Evernote files).
+- Added 2026-12-09. Checked on an Android 15 emulator (x86_64 debug build): the scan from the photo
+  library (title, bullets, photo in the note), the Places screen, the place in the task sheet, the
+  in-app location explanation, the phone's "Allow all the time" step, the system accepting the
+  region, and the database upgrade. Not checked:
+  - The system reporting a real enter or exit: the emulator sent none in two minutes of moved
+    locations, so the notification is only covered by a unit test of the handler. Try a real phone.
+  - Taking the photo with the camera, ML Kit on Vietnamese text and a real receipt (the emulator
+    read a "[ ]" box as "U").
+  - The import of Google Keep, Evernote, Apple Notes (html/txt) and Todoist files: unit and web e2e
+    tested with hand-made samples, never with a real export (check the Todoist PRIORITY meaning).
+  - The merged release manifest was read after `expo prebuild`: `ACCESS_BACKGROUND_LOCATION` present,
+    `FOREGROUND_SERVICE_LOCATION` absent. Test location on the emulator with `adb emu geo fix <lng> <lat>`
+    (it only answers when the app asks for high accuracy).
 - Reminders by place needs the Play background-location declaration and video (`docs/play-store.md`).
   Places are kept on the phone only (decided): another device has to set its own.
 
