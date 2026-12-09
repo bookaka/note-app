@@ -7,7 +7,18 @@ import { appendBody, compactBody, loadBody } from "./bodies";
 import type { StoreContext } from "./context";
 import type { Db } from "./db";
 import * as folders from "./folders";
+import * as attachments from "./attachments";
+import * as items from "./items";
+import * as prefs from "./prefs";
+import * as placeStore from "./places";
+import * as reminders from "./reminders";
+import * as taskStore from "./tasks";
+import * as templates from "./templates";
+import * as widget from "./widget";
+import { noteLinks } from "./links";
 import * as notes from "./notes";
+import * as pages from "./pages";
+import * as styles from "./styles";
 import { pendingOutbox } from "./outbox";
 import { mergeOutbox } from "./outbox-merge";
 import * as remote from "./remote";
@@ -17,10 +28,12 @@ import { migrate } from "./schema";
 import { search } from "./search";
 import * as spaces from "./spaces";
 import { listTrash, purgeExpired } from "./trash";
+import type { Task, TaskInput } from "../tasks/model";
 
 export type { Folder, FolderNode } from "./folders";
 export type { Note, NoteRow, Place } from "./notes";
 export type { SearchHit } from "./search";
+export type { GeoPlace, PlaceTrigger, TaskPlaceLink } from "./places";
 export type { TrashItem } from "./trash";
 export type { SpaceCounts } from "./spaces";
 export type { RemoteFolder, RemoteNote } from "./remote";
@@ -29,9 +42,29 @@ export type { OutboxRow } from "./outbox";
 export { GUEST_SPACE } from "./spaces";
 export { FolderCycleError, FolderInTrashError, FolderNotFoundError } from "./folders";
 export { NoteNotFoundError } from "./notes";
+export { PageCycleError } from "./pages";
+export type { Style, StyleColor } from "./styles";
+export { STYLE_COLORS, STYLE_ICONS } from "./styles";
 export { InvalidNameError, InvalidTagError, InvalidTitleError } from "./text";
 
-export type SettingKey = "language" | "serverUrl";
+export type SettingKey =
+  | "language"
+  | "serverUrl"
+  | "voiceConsent"
+  | "theme"
+  | "defaultRemind"
+  | "morningSummary"
+  | "planAuto"
+  | "reviewReminder"
+  | "lastPlanned"
+  | "celebrated"
+  | "lastNotifAction"
+  | "gettingStarted"
+  | "geoWords"
+  | "diagnostics";
+export { InvalidTaskError } from "./tasks";
+export type { Task, TaskInput } from "../tasks/model";
+export type ThemeSetting = "system" | "light" | "dark";
 export type LanguageSetting = "system" | "vi" | "en";
 
 export interface LocalStoreOptions {
@@ -107,6 +140,27 @@ export class LocalStore {
     this.write(() => notes.moveNote(this.ctx, id, folderId));
   deleteNote = (id: string) => this.write(() => notes.deleteNote(this.ctx, id));
   restoreNote = (id: string) => this.write(() => notes.restoreNote(this.ctx, id));
+  /** Several notes to the trash (or back) as one change, so one Undo brings them all back. */
+  deleteNotes = (ids: string[]) =>
+    this.write(() =>
+      this.ctx.db.tx(() => {
+        for (const id of ids) this.skipMissing(() => notes.deleteNote(this.ctx, id));
+      }),
+    );
+  restoreNotes = (ids: string[]) =>
+    this.write(() =>
+      this.ctx.db.tx(() => {
+        for (const id of ids) this.skipMissing(() => notes.restoreNote(this.ctx, id));
+      }),
+    );
+  /** A note purged in the meantime is not a reason to leave the others undone. */
+  private skipMissing(fn: () => unknown): void {
+    try {
+      fn();
+    } catch (error) {
+      if (!(error instanceof notes.NoteNotFoundError)) throw error;
+    }
+  }
   purgeNote = (id: string) => this.write(() => notes.purgeNote(this.ctx, id));
   discardIfEmpty = (id: string) =>
     this.write(
@@ -115,6 +169,16 @@ export class LocalStore {
     );
   getNote = (id: string) => notes.getNote(this.ctx, id);
   listNotes = (place: notes.Place) => notes.listNotes(this.ctx, place);
+  setStyle = (id: string, style: styles.Style | null) =>
+    this.write(() => styles.setStyle(this.ctx, id, style));
+  listStyles = () => styles.listStyles(this.ctx);
+  noteLinks = (noteId: string) => noteLinks(this.ctx, noteId);
+  listAllNotes = () => notes.listAllNotes(this.ctx);
+  listChildNotes = (parentId: string) => notes.listChildNotes(this.ctx, parentId);
+  ancestorsOf = (noteId: string) => pages.ancestorsOf(this.ctx, noteId);
+  parentOf = (noteId: string) => pages.parentOf(this.ctx, noteId);
+  setParent = (noteId: string, parentId: string | null) =>
+    this.write(() => pages.setParent(this.ctx, noteId, parentId));
   listTags = () => notes.listTags(this.ctx);
 
   // Bodies and search
@@ -161,6 +225,9 @@ export class LocalStore {
   syncWarnings = () => sync.syncWarnings(this.ctx);
   applyRemoteNote = (n: RemoteNote) => this.write(() => remote.applyRemoteNote(this.ctx, n));
   applyRemoteFolder = (f: RemoteFolder) => this.write(() => remote.applyRemoteFolder(this.ctx, f));
+  /** This account no longer has a shared note (it left it, or the feed said revoked). */
+  removeShared = (id: string, warn = true) =>
+    this.write(() => remote.removeShared(this.ctx, id, warn));
   removePurged = (entity: "note" | "folder", id: string) =>
     this.write(() => remote.removePurged(this.ctx, entity, id));
   storeRemoteBody = (noteId: string, update: Uint8Array) =>
@@ -172,6 +239,90 @@ export class LocalStore {
       (applied) => applied > 0,
     );
   docQueue = (limit: number) => sync.docQueue(this.ctx, limit);
+  // Attachments (P6).
+  addAttachment = (a: Parameters<typeof attachments.addAttachment>[1]) =>
+    this.write(() => attachments.addAttachment(this.ctx, a));
+  getAttachment = (noteId: string, id: string) => attachments.getAttachment(this.ctx, noteId, id);
+  pendingUploads = (limit: number) => attachments.pendingUploads(this.ctx, limit);
+  markUploaded = (noteId: string, id: string) =>
+    this.write(() => attachments.markUploaded(this.ctx, noteId, id));
+  dropAttachment = (noteId: string, id: string) =>
+    this.write(() => attachments.dropAttachment(this.ctx, noteId, id));
+  noteRemoteAttachment = (a: Parameters<typeof attachments.noteRemoteAttachment>[1]) =>
+    this.write(() => attachments.noteRemoteAttachment(this.ctx, a));
+  markDownloaded = (noteId: string, id: string, localUri: string) =>
+    this.write(() => attachments.markDownloaded(this.ctx, noteId, id, localUri));
+  referencedFiles = () => attachments.referencedFiles(this.ctx);
+  // Reminders and widget pins (P10).
+  addReminder = (r: { noteId: string; at: number; repeat: reminders.Repeat }) =>
+    this.write(() => reminders.addReminder(this.ctx, r));
+  removeReminder = (id: string) => this.write(() => reminders.removeReminder(this.ctx, id));
+  noteReminders = (noteId: string) => reminders.noteReminders(this.ctx, noteId);
+  activeReminders = () => reminders.activeReminders(this.ctx);
+  pinToWidget = (noteId: string, pinned: boolean) =>
+    this.write(() => widget.pinToWidget(this.ctx, noteId, pinned));
+  isPinnedToWidget = (noteId: string) => widget.isPinnedToWidget(this.ctx, noteId);
+  widgetNotes = () => widget.widgetNotes(this.ctx);
+  // Per-device note preferences and templates (P11).
+  notePrefs = (noteId: string) => prefs.notePrefs(this.ctx, noteId);
+  setPinned = (noteId: string, pinned: boolean) =>
+    this.write(() => prefs.setPinned(this.ctx, noteId, pinned));
+  setLocked = (noteId: string, locked: boolean) =>
+    this.write(() => prefs.setLocked(this.ctx, noteId, locked));
+  markOpened = (noteId: string) => this.write(() => prefs.markOpened(this.ctx, noteId));
+  recentNotes = (limit?: number) =>
+    notes.getNoteRows(this.ctx, prefs.recentNoteIds(this.ctx, limit));
+  lockedNoteIds = () => prefs.lockedNoteIds(this.ctx);
+  listTemplates = () => templates.listTemplates(this.ctx);
+  saveTemplate = (name: string, body: Uint8Array) =>
+    this.write(() => templates.saveTemplate(this.ctx, name, body));
+  deleteTemplate = (id: string) => this.write(() => templates.deleteTemplate(this.ctx, id));
+  templateBody = (id: string) => templates.templateBody(this.ctx, id);
+  // Personal items synced between one person's devices (P12).
+  queuedItems = (limit: number) => items.queuedItems(this.ctx, limit);
+  ackItem = (kind: items.ItemKind, id: string, rev: number) =>
+    items.ackItem(this.ctx, kind, id, rev);
+  applyRemoteItems = (list: items.RemoteItem[]) =>
+    this.write(
+      () => items.applyRemoteItems(this.ctx, list),
+      (n) => n > 0,
+    );
+  itemCursor = () => items.itemCursor(this.ctx);
+  setItemCursor = (cursor: number) => items.setItemCursor(this.ctx, cursor);
+  // Tasks (P14).
+  listTasks = () => taskStore.listTasks(this.ctx);
+  getTask = (id: string) => taskStore.getTask(this.ctx, id);
+  subtasksOf = (parentId: string) => taskStore.subtasksOf(this.ctx, parentId);
+  taskForItem = (noteId: string, itemKey: string) =>
+    taskStore.taskForItem(this.ctx, noteId, itemKey);
+  tasksOfNote = (noteId: string) => taskStore.tasksOfNote(this.ctx, noteId);
+  createTask = (input: TaskInput) => this.write(() => taskStore.createTask(this.ctx, input));
+  updateTask = (id: string, patch: Parameters<typeof taskStore.updateTask>[2]) =>
+    this.write(() => taskStore.updateTask(this.ctx, id, patch));
+  setTaskDone = (id: string, done: boolean, today: string) =>
+    this.write(() => taskStore.setTaskDone(this.ctx, id, done, today));
+  deleteTask = (id: string) => this.write(() => taskStore.deleteTask(this.ctx, id));
+  reorderTasks = (ids: string[]) => this.write(() => taskStore.reorderTasks(this.ctx, ids));
+  restoreTask = (t: Task) => this.write(() => taskStore.restoreTask(this.ctx, t));
+
+  // Places for reminders by location (this device only).
+  listPlaces = () => placeStore.listPlaces(this.ctx);
+  getPlace = (id: string) => placeStore.getPlace(this.ctx, id);
+  addPlace = (input: Parameters<typeof placeStore.addPlace>[1]) =>
+    this.write(() => placeStore.addPlace(this.ctx, input));
+  deletePlace = (id: string) => this.write(() => placeStore.deletePlace(this.ctx, id));
+  setTaskPlace = (taskId: string, link: Parameters<typeof placeStore.setTaskPlace>[2]) =>
+    this.write(() => placeStore.setTaskPlace(this.ctx, taskId, link));
+  placeOfTask = (taskId: string) => placeStore.placeOfTask(this.ctx, taskId);
+  placeLinks = () => placeStore.placeLinks(this.ctx);
+  setPlaceInside = (id: string, inside: boolean) =>
+    this.write(() => placeStore.setPlaceInside(this.ctx, id, inside));
+  markPlaceFired = (taskId: string, at: number) => placeStore.markPlaceFired(this.ctx, taskId, at);
+
+  // On-device text recognition of images, for search (P12).
+  pendingOcr = (limit: number) => attachments.pendingOcr(this.ctx, limit);
+  setOcrText = (noteId: string, id: string, text: string) =>
+    this.write(() => attachments.setOcrText(this.ctx, noteId, id, text));
   storeDoc = (noteId: string, update: Uint8Array | null) =>
     this.write(() => sync.storeDoc(this.ctx, noteId, update));
 

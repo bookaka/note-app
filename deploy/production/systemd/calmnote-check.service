@@ -1,0 +1,11 @@
+[Unit]
+Description=calmnote.me memory, disk, health and chat usage check
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Change the path if the stack lives somewhere else. A problem makes the run fail (see `systemctl
+# --failed` and the journal) and is sent to ALERT_WEBHOOK_URL when that is set in .env.
+WorkingDirectory=/opt/calmnote
+ExecStart=/opt/calmnote/check.sh

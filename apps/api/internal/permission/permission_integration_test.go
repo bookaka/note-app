@@ -121,7 +121,7 @@ func TestAStrangerCannotTellAnyStateApartAndMissingLooksTheSame(t *testing.T) {
 			t.Errorf("a malformed actor %q: %v", bad, err)
 		}
 	}
-	if _, err := f.authorize(f.owner, f.live, permission.Action("share")); !errors.Is(err, permission.ErrForbiddenOrMissing) {
+	if _, err := f.authorize(f.owner, f.live, permission.Action("bogus")); !errors.Is(err, permission.ErrForbiddenOrMissing) {
 		t.Errorf("an unknown action must be denied: %v", err)
 	}
 }
@@ -325,7 +325,7 @@ func TestAuthorizeFolderOwnerGetsAGrantWithItsVersion(t *testing.T) {
 	if _, err := f.authorizeFolder(f.owner, "A1A1A1A1-A1A1-4A1A-8A1A-A1A1A1A1A1A1", permission.Read); err != nil {
 		t.Errorf("an upper-case id: %v", err)
 	}
-	if _, err := f.authorizeFolder(f.owner, f.live, permission.Action("share")); !errors.Is(err, permission.ErrForbiddenOrMissing) {
+	if _, err := f.authorizeFolder(f.owner, f.live, permission.Action("bogus")); !errors.Is(err, permission.ErrForbiddenOrMissing) {
 		t.Errorf("an unknown action must be denied: %v", err)
 	}
 }

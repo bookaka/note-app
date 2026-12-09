@@ -132,7 +132,9 @@ func TestSocketLimitsInTotalAndBeforeAuth(t *testing.T) {
 	if n := e.hub.Count(); n != 6 {
 		t.Fatalf("%d sockets open, want 6", n)
 	}
-	if code := e.authed(tok).closed(5 * time.Second); code != live.CodeLimit {
+	// The limit is applied when the socket connects: it is closed before it could sign in, so the
+	// test only waits for the close (writing an auth frame could race with it on a slow machine).
+	if code := e.dial("").closed(5 * time.Second); code != live.CodeLimit {
 		t.Errorf("seventh socket: close %d, want 4006", code)
 	}
 	// Closing one frees a place.

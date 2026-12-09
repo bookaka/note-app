@@ -15,6 +15,10 @@ import (
 // must list exactly these, no more and no less.
 var operations = []string{
 	"GET /health", "GET /version", "GET /openapi.yaml",
+	"GET /v1/me/connections", "DELETE /v1/me/connections/{id}",
+	"GET /v1/push", "PUT /v1/push/subscription", "POST /v1/push/unsubscribe",
+	"POST /v1/diagnostics", "POST /v1/account/erase",
+	"GET /v1/notes/{id}/link", "POST /v1/notes/{id}/link", "DELETE /v1/notes/{id}/link", "GET /v1/public/notes/{token}",
 	"POST /v1/auth/login", "POST /v1/auth/refresh", "POST /v1/auth/logout", "POST /v1/auth/logout-all", "POST /v1/auth/password", "GET /v1/me",
 	"POST /v1/auth/google/start", "GET /v1/auth/google/callback", "POST /v1/auth/exchange",
 	"POST /v1/auth/google/link/start", "POST /v1/auth/google/link/complete", "DELETE /v1/auth/google",
@@ -25,6 +29,18 @@ var operations = []string{
 	"GET /v1/notices", "POST /v1/notices/{id}/read",
 	"POST /v1/folders", "GET /v1/folders", "PATCH /v1/folders/{id}",
 	"DELETE /v1/folders/{id}", "POST /v1/folders/{id}/restore", "DELETE /v1/folders/{id}/permanent",
+	"GET /v1/teams", "POST /v1/teams", "GET /v1/teams/{id}", "PATCH /v1/teams/{id}", "DELETE /v1/teams/{id}",
+	"GET /v1/teams/{id}/invitations", "POST /v1/teams/{id}/invitations", "DELETE /v1/teams/{id}/invitations/{invitation_id}",
+	"PATCH /v1/teams/{id}/members/{user_id}", "DELETE /v1/teams/{id}/members/{user_id}",
+	"POST /v1/invitations/preview", "POST /v1/invitations/accept", "POST /v1/invitations/join",
+	"GET /v1/notes/{id}/shares", "POST /v1/notes/{id}/shares", "DELETE /v1/notes/{id}/shares/{user_id}",
+	"GET /v1/teams/{id}/members/{user_id}/shares",
+	"GET /v1/notes/{id}/attachments", "PUT /v1/notes/{id}/attachments/{attachment_id}", "GET /v1/notes/{id}/attachments/{attachment_id}",
+	"GET /v1/ai", "POST /v1/ai/consent", "POST /v1/ai/summary", "POST /v1/ai/ask", "POST /v1/ai/chat", "POST /v1/recall",
+	"GET /v1/notes/{id}/versions", "GET /v1/notes/{id}/versions/{version_id}",
+	"GET /v1/notes/{id}/comments", "POST /v1/notes/{id}/comments", "DELETE /v1/notes/{id}/comments/{comment_id}",
+	"GET /v1/notes/{id}/people",
+	"GET /v1/me/items", "PUT /v1/me/items/{kind}/{item_id}", "DELETE /v1/me/items/{kind}/{item_id}",
 }
 
 // public endpoints need no bearer token.
@@ -32,12 +48,17 @@ var public = map[string]bool{
 	"GET /health": true, "GET /version": true, "GET /openapi.yaml": true,
 	"POST /v1/auth/login": true, "POST /v1/auth/refresh": true, "POST /v1/auth/google/start": true,
 	"GET /v1/auth/google/callback": true, "POST /v1/auth/exchange": true,
+	"POST /v1/invitations/preview": true, "POST /v1/invitations/accept": true,
+	"GET /v1/public/notes/{token}": true,
 }
 
 var errorCodes = []string{
 	"unauthenticated", "forbidden_or_missing", "note_deleted", "note_purged", "id_unavailable",
 	"idempotency_mismatch", "validation_failed", "rate_limited", "upgrade_required",
 	"payload_too_large", "internal", "conflict", "current_password_wrong", "folder_cycle", "folder_unavailable", "folder_purged",
+	"team_limit_reached", "account_limit_reached", "account_exists", "invitation_invalid",
+	"invitation_limit_reached", "already_member", "last_owner", "not_owner", "share_unavailable", "quota_exceeded",
+	"ai_disabled", "ai_consent_required", "ai_cap_reached", "ai_unavailable",
 }
 
 func loadSpec(t testing.TB) *openapi3.T {

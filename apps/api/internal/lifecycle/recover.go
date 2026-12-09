@@ -65,11 +65,16 @@ func (s *Service) RecoverEdit(ctx context.Context, scope permission.Scope, noteI
 		if err != nil {
 			return err
 		}
-		orig, err := s.authz.Authorize(ctx, tx, scope.Actor(), noteID, permission.Restore)
-		if err != nil {
-			return err // a stranger: not found; purged: 410
+		// Recover: the owner or a recipient of a valid share (S8); a stranger is not found, a
+		// purged note is 410, a note restored meanwhile is ErrNotDeleted.
+		orig, err := s.authz.Authorize(ctx, tx, scope.Actor(), noteID, permission.Recover)
+		if errors.Is(err, permission.ErrNotDeletedForRecover) {
+			return ErrNotDeleted
 		}
-		if !orig.Is(permission.Restore) || !orig.HeldBy(tx) {
+		if err != nil {
+			return err
+		}
+		if !orig.Is(permission.Recover) || !orig.HeldBy(tx) {
 			return permission.ErrForbiddenOrMissing
 		}
 		if !orig.Deleted() {
@@ -184,16 +189,23 @@ func (s *Service) makeCopy(ctx context.Context, tx pgx.Tx, orig permission.Grant
 		 SELECT $1::uuid, data, client_ref FROM yjs_updates WHERE note_id = $2::uuid ORDER BY id`, id, orig.NoteID()); err != nil {
 		return "", err
 	}
+	// The copy's text refers to the same att: ids: it gets rows of its own for the same blobs (P6, A3).
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO attachments (note_id, id, uploaded_by, kind, mime, name, size, sha256, created_at)
+		 SELECT $1::uuid, id, uploaded_by, kind, mime, name, size, sha256, created_at FROM attachments WHERE note_id = $2::uuid`,
+		id, orig.NoteID()); err != nil {
+		return "", err
+	}
 	if _, err := changelog.Append(ctx, tx, editor, id, changelog.KindUpsert, 1); err != nil {
 		return "", err
 	}
 	payload, _ := json.Marshal(map[string]string{"recovered_note_id": id, "editor_id": editor})
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO notices (user_id, kind, note_id, payload) VALUES ($1::uuid, $2, $3::uuid, $4)`,
-		orig.Actor(), NoticeEditAfterDelete, orig.NoteID(), payload); err != nil {
+		orig.Owner(), NoticeEditAfterDelete, orig.NoteID(), payload); err != nil {
 		return "", err
 	}
-	if _, err := changelog.Append(ctx, tx, orig.Actor(), orig.NoteID(), changelog.KindNotice, orig.Version()); err != nil {
+	if _, err := changelog.Append(ctx, tx, orig.Owner(), orig.NoteID(), changelog.KindNotice, orig.Version()); err != nil {
 		return "", err
 	}
 	return id, nil

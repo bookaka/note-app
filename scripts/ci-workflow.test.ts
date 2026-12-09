@@ -16,7 +16,7 @@ describe("CI workflow", () => {
     const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
       scripts: Record<string, string>;
     };
-    const used = [...workflow.matchAll(/run:\s*pnpm\s+(?!install)([a-z:-]+)/g)].map((m) => m[1]);
+    const used = [...workflow.matchAll(/run:\s*pnpm\s+(?!install)([a-z0-9:-]+)/g)].map((m) => m[1]);
     expect(used.length).toBeGreaterThan(0);
     for (const name of used) {
       expect(Object.keys(pkg.scripts), `script "${name}" used in CI`).toContain(name);
@@ -36,7 +36,7 @@ describe("CI workflow, Go API job", () => {
 
   it("has a job for the Go API with a Postgres service", () => {
     expect(workflow()).toMatch(/^ {2}api:/m);
-    expect(workflow()).toMatch(/image:\s*postgres:17/);
+    expect(workflow()).toMatch(/image:\s*(?:pgvector\/pgvector:pg|postgres:)17/);
   });
 
   it("sets up Go from the module file and runs format, vet, tests and the race detector", () => {
@@ -46,6 +46,10 @@ describe("CI workflow, Go API job", () => {
       expect(text).toMatch(new RegExp(String.raw`run:\s*pnpm\s+${name}\b`));
     }
     expect(text).toMatch(/go test -race -tags integration/);
+  });
+
+  it("scans the Go API for known vulnerabilities with a pinned govulncheck", () => {
+    expect(workflow()).toMatch(/govulncheck@v\d+\.\d+\.\d+ \.\/\.\.\./);
   });
 
   it("gives the integration tests an admin URL without putting a password in the file", () => {

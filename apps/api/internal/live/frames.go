@@ -40,6 +40,9 @@ type inFrame struct {
 
 var errBadFrame = errors.New("live: invalid frame")
 
+// maxCursorLen caps a cursor frame's data (P11): two Yjs relative positions as JSON are ~150 bytes.
+const maxCursorLen = 512
+
 // maxTokenLen caps the auth frame's token: an access token (JWT) is about 300 characters, and the
 // HTTP API takes at most 1024 too.
 const maxTokenLen = 1024
@@ -70,7 +73,7 @@ func parseFrame(raw []byte) (parsed, error) {
 			return parsed{}, errBadFrame
 		}
 		p.token, p.clientVersion = f.Token, f.ClientVersion
-	case "open", "update", "close_note":
+	case "open", "update", "close_note", "cursor":
 		note := strings.ToLower(f.Note)
 		if !noteShape.MatchString(note) {
 			return parsed{}, errBadFrame
@@ -92,6 +95,14 @@ func parseFrame(raw []byte) (parsed, error) {
 				return parsed{}, errBadFrame
 			}
 			p.data, p.ref = data, f.Ref
+		}
+		if f.T == "cursor" {
+			// Opaque to the server; empty clears the sender's cursor.
+			data, err := base64.StdEncoding.DecodeString(f.Data)
+			if err != nil || len(data) > maxCursorLen {
+				return parsed{}, errBadFrame
+			}
+			p.data = data
 		}
 	case "ping":
 	default:
@@ -133,6 +144,33 @@ func updateFrame(note string, data []byte) []byte {
 		Note string `json:"note"`
 		Data string `json:"data"`
 	}{"update", note, b64(data)})
+}
+
+// PresentUser is one person with the note open (P5 presence).
+type PresentUser struct {
+	UserID string `json:"user_id"`
+	Email  string `json:"email"`
+}
+
+func presenceFrame(note string, users []PresentUser) []byte {
+	return mustJSON(struct {
+		T     string        `json:"t"`
+		Note  string        `json:"note"`
+		Users []PresentUser `json:"users"`
+	}{"presence", note, users})
+}
+
+// cursorFrame is another device's cursor in a note both have open (P11). from tells devices of
+// one person apart; data is the client's own encoding (empty: the cursor is gone).
+func cursorFrame(note, from string, user PresentUser, data []byte) []byte {
+	return mustJSON(struct {
+		T      string `json:"t"`
+		Note   string `json:"note"`
+		From   string `json:"from"`
+		UserID string `json:"user_id"`
+		Email  string `json:"email"`
+		Data   string `json:"data"`
+	}{"cursor", note, from, user.UserID, user.Email, b64(data)})
 }
 
 func deniedFrame(note string) []byte {

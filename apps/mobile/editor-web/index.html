@@ -7,30 +7,36 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, interactive-widget=resizes-content"
     />
     <style>
+      __FONTS__
+      /* The app sends its theme (light or dark) over the bridge; these are the light defaults. */
+      :root {
+        --bg: #ffffff;
+        --text: #121016;
+        --muted: #6b6577;
+        --accent: #121016;
+        --accent-soft: #ffe1ec;
+        --pink: #ff5c93;
+        --hairline: #ebe6ef;
+        --fill: #efebf2;
+        --surface: #ffffff;
+        --glass: rgba(255, 255, 255, 0.62);
+        color-scheme: light;
+      }
       html,
       body {
         margin: 0;
         padding: 0;
         height: 100%;
-        font-family: sans-serif;
-        background: #ffffff;
-        color: #111111;
-      }
-      #toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-        padding: 6px;
-        background: #f3f4f6;
-        border-bottom: 1px solid #d1d5db;
-        flex: 0 0 auto;
-      }
-      #toolbar button {
-        font-size: 15px;
-        padding: 6px 9px;
-        border: 1px solid #9ca3af;
-        border-radius: 6px;
-        background: #ffffff;
+        font-family:
+          "Plus Jakarta Sans",
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        -webkit-tap-highlight-color: transparent;
       }
       html {
         overflow: hidden;
@@ -46,56 +52,809 @@
       #editor {
         flex: 1 1 auto;
         overflow-y: auto;
-        padding: 10px 12px 20vh;
+        padding: 6px 22px 110px;
+      }
+      /* With a mouse, a margin on the left holds the block handle (block-handle.ts). */
+      @media (pointer: fine) {
+        #editor {
+          padding-left: 64px;
+        }
+      }
+      .block-handle {
+        position: fixed;
+        z-index: 19;
+        display: flex;
+        gap: 0;
+      }
+      .handle-btn {
+        width: 24px;
+        height: 26px;
+        padding: 0;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 15px;
+        line-height: 1;
+        cursor: grab;
+      }
+      .handle-btn:hover {
+        background: var(--fill);
+        color: var(--text);
+      }
+      .handle-menu {
+        padding: 6px;
+      }
+      .ProseMirror > :first-child {
+        margin-top: 0;
       }
       .ProseMirror {
         outline: none;
         min-height: 50vh;
         font-size: 17px;
-        line-height: 1.45;
+        line-height: 1.55;
+        caret-color: var(--accent);
+      }
+      .ProseMirror ::selection {
+        background: var(--accent-soft);
       }
       .ProseMirror h1,
       .ProseMirror h2,
       .ProseMirror h3 {
-        margin: 0.6em 0 0.3em;
+        margin: 0.9em 0 0.3em;
+        letter-spacing: -0.015em;
+        line-height: 1.25;
       }
       .ProseMirror p {
-        margin: 0.3em 0;
+        margin: 0.35em 0;
+      }
+      .ProseMirror a {
+        color: var(--accent);
+      }
+      .ProseMirror blockquote {
+        margin: 0.6em 0;
+        padding-left: 14px;
+        border-left: 3px solid var(--hairline);
+        color: var(--muted);
+      }
+      .ProseMirror code,
+      .ProseMirror pre {
+        background: var(--fill);
+        border-radius: 8px;
+      }
+      .ProseMirror code {
+        padding: 1px 5px;
+      }
+      .ProseMirror pre {
+        padding: 10px 12px;
+        overflow-x: auto;
       }
       .ProseMirror img {
         max-width: 100%;
         height: auto;
+        border-radius: 12px;
       }
+
+      /* Checklists: a pink box with an ink edge and tick when done. */
       ul[data-type="taskList"] {
         list-style: none;
-        padding-left: 4px;
+        padding-left: 2px;
       }
       ul[data-type="taskList"] li {
         display: flex;
         align-items: flex-start;
-        gap: 8px;
+        gap: 10px;
       }
       ul[data-type="taskList"] li > label {
-        margin-top: 3px;
+        /* the box is centred on the first line of text: the paragraph's own top margin (0.35em)
+           plus half of what is left of the line (1.55em) after the 20px box */
+        margin-top: calc(0.35em + (1.55em - 20px) / 2);
+        flex: none;
+        display: flex;
       }
       ul[data-type="taskList"] li > div {
         flex: 1;
+        min-width: 0;
+      }
+      ul[data-type="taskList"] input[type="checkbox"] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 20px;
+        height: 20px;
+        margin: 0;
+        border-radius: 6px;
+        border: 1.6px solid var(--muted);
+        background: transparent;
+        display: grid;
+        place-content: center;
+      }
+      ul[data-type="taskList"] input[type="checkbox"]:checked {
+        background: var(--pink);
+        border: 2px solid #121016;
+      }
+      ul[data-type="taskList"] input[type="checkbox"]:checked::after {
+        content: "";
+        width: 9px;
+        height: 5px;
+        border-left: 2px solid #121016;
+        border-bottom: 2px solid #121016;
+        transform: rotate(-45deg) translate(1px, -1px);
+      }
+      ul[data-type="taskList"] li[data-checked="true"] > div {
+        color: var(--muted);
+        text-decoration: line-through;
+      }
+      ul[data-type="taskList"] li[data-checked="true"] .task-chip {
+        text-decoration: none;
+      }
+
+      /* The time of a checklist item (P14). */
+      .task-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: 8px;
+        padding: 1px 8px;
+        height: 22px;
+        border: 0;
+        border-radius: 11px;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        vertical-align: 1px;
+        user-select: none;
+        -webkit-user-select: none;
+        background: var(--fill);
+        color: var(--muted);
+      }
+      .task-chip.idle {
+        padding: 0 6px;
+        background: transparent;
+        opacity: 0.55;
+      }
+      .task-chip.accent {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .task-chip.danger {
+        background: rgba(220, 80, 66, 0.14);
+        color: #d8574a;
+      }
+      /* The time of an item that has a task: its own line under the text. */
+      .task-line {
+        display: inline-flex;
+        vertical-align: top;
+        align-items: center;
+        gap: 8px;
+        margin: -2px 0 4px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--accent);
+        user-select: none;
+        -webkit-user-select: none;
+        text-decoration: none;
+      }
+      .task-line .remind {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        color: var(--muted);
+      }
+      .task-line.danger {
+        color: #d8574a;
+      }
+      .task-line.done {
+        color: var(--muted);
+        opacity: 0.75;
+      }
+      .task-chip.done {
+        text-decoration: none;
+        opacity: 0.7;
+      }
+
+      /* The "/" menu. */
+      .slash-menu {
+        position: fixed;
+        left: 14px;
+        right: 14px;
+        max-width: 360px;
+        max-height: 280px;
+        overflow-y: auto;
+        z-index: 20;
+        padding: 6px;
+        border-radius: 18px;
+        background: var(--surface);
+        border: 2px solid var(--text);
+        box-shadow: 4px 4px 0 var(--pink);
+      }
+      .slash-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 10px;
+        border-radius: 12px;
+      }
+      .slash-item.on {
+        background: var(--accent-soft);
+      }
+      .slash-icon {
+        flex: none;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--accent-soft);
+        border: 1.5px solid var(--text);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 14px;
+      }
+      .slash-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .slash-text b {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .slash-text i {
+        font-style: normal;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .slash-group {
+        padding: 8px 10px 3px;
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .slash-group:first-child {
+        padding-top: 4px;
+      }
+
+      /* The bar over selected text (mouse and trackpad only). */
+      .bubble {
+        position: fixed;
+        z-index: 21;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 4px;
+        border-radius: 14px;
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        box-shadow: 0 10px 30px rgba(20, 20, 40, 0.2);
+        max-width: calc(100% - 16px);
+      }
+      .bubble-btn {
+        min-width: 32px;
+        height: 32px;
+        padding: 0 6px;
+        border: 0;
+        border-radius: 9px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .bubble-btn.wide {
+        padding: 0 10px;
+        margin-right: 2px;
+        border-right: 1px solid var(--hairline);
+        border-radius: 9px 0 0 9px;
+      }
+      .bubble-btn:hover {
+        background: var(--fill);
+      }
+      .bubble-btn.on {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .bubble-input {
+        width: 280px;
+        max-width: 100%;
+        height: 32px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--fill);
+        color: var(--text);
+        font: inherit;
+        font-size: 14px;
+        outline: none;
+      }
+      .bubble-list {
+        display: flex;
+        flex-direction: column;
+        min-width: 200px;
+        max-height: min(380px, 70vh);
+        overflow-y: auto;
+      }
+      .bubble-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-size: 14px;
+        text-align: left;
+        cursor: pointer;
+      }
+      .bubble-label {
+        padding: 8px 8px 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .bubble-row:hover {
+        background: var(--accent-soft);
+      }
+
+      /* Tables, callouts and toggles. */
+      .ProseMirror table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+        margin: 0.8em 0;
+        table-layout: fixed;
+        border: 1px solid var(--hairline);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .ProseMirror td,
+      .ProseMirror th {
+        border: 0;
+        border-right: 1px solid var(--hairline);
+        border-bottom: 1px solid var(--hairline);
+        padding: 6px 8px;
+        vertical-align: top;
+        min-width: 3em;
+        word-break: break-word;
+      }
+      .ProseMirror th {
+        background: var(--fill);
+        font-weight: 600;
+        text-align: left;
+      }
+      .ProseMirror tr > :last-child {
+        border-right: 0;
+      }
+      .ProseMirror tr:last-child > * {
+        border-bottom: 0;
+      }
+      .ProseMirror td > p,
+      .ProseMirror th > p {
+        margin: 0;
+      }
+      .ProseMirror .selectedCell {
+        background: var(--accent-soft);
+      }
+      .callout {
+        margin: 0.7em 0;
+        padding: 10px 14px 10px 44px;
+        border-radius: 14px;
+        background: var(--fill);
+        position: relative;
+      }
+      .callout::before {
+        position: absolute;
+        left: 14px;
+        top: 10px;
+        font-size: 18px;
+        content: "💡";
+      }
+      .callout[data-callout="tip"] {
+        background: rgba(60, 170, 110, 0.14);
+      }
+      .callout[data-callout="tip"]::before {
+        content: "✅";
+      }
+      .callout[data-callout="warning"] {
+        background: rgba(230, 160, 40, 0.16);
+      }
+      .callout[data-callout="warning"]::before {
+        content: "⚠️";
+      }
+      .callout[data-callout="caution"] {
+        background: rgba(220, 80, 66, 0.14);
+      }
+      .callout[data-callout="caution"]::before {
+        content: "⛔";
+      }
+      .callout > :first-child {
+        margin-top: 0;
+      }
+      .callout > :last-child {
+        margin-bottom: 0;
+      }
+      [data-type="details"] {
+        display: flex;
+        gap: 6px;
+        margin: 0.6em 0;
+      }
+      [data-type="details"] > button {
+        flex: none;
+        width: 34px;
+        height: 34px;
+        margin: -3px -4px -3px -6px;
+        padding: 0;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 17px;
+      }
+      [data-type="details"] > button::before {
+        content: "▸";
+      }
+      [data-type="details"].is-open > button::before {
+        content: "▾";
+      }
+      [data-type="details"] > div {
+        flex: 1;
+        min-width: 0;
+      }
+      [data-type="details"] summary,
+      [data-type="details"] > div > :first-child {
+        font-weight: 500;
+      }
+      [data-type="details"] > div > [data-type="detailsContent"] {
+        padding-left: 4px;
+        border-left: 2px solid var(--hairline);
+        margin-left: 2px;
+      }
+      [data-type="detailsContent"][hidden] {
+        display: none;
+      }
+      #tabletools {
+        position: fixed;
+        left: 50%;
+        bottom: 70px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 2px;
+        padding: 4px;
+        border-radius: 22px;
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        box-shadow: 0 6px 20px rgba(20, 20, 40, 0.16);
+        z-index: 15;
+      }
+      #tabletools[hidden] {
+        display: none;
+      }
+      #tabletools button {
+        height: 34px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 17px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-size: 14px;
+      }
+      #tabletools button:active {
+        background: var(--fill);
+      }
+
+      /* Code blocks and quotes read as in a document. */
+      .ProseMirror pre code {
+        background: transparent;
+        padding: 0;
+        font-size: 14px;
+      }
+      .ProseMirror hr {
+        border: 0;
+        border-top: 1px solid var(--hairline);
+        margin: 1.2em 0;
+      }
+
+      /* The formatting bar floats at the bottom as glass. */
+      #toolbar {
+        position: fixed;
+        left: 50%;
+        bottom: 12px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 2px;
+        padding: 5px;
+        border-radius: 26px;
+        background: var(--glass);
+        -webkit-backdrop-filter: blur(18px) saturate(190%);
+        backdrop-filter: blur(18px) saturate(190%);
+        border: 1px solid var(--hairline);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.55),
+          0 10px 30px rgba(20, 20, 40, 0.16);
+        max-width: calc(100% - 16px);
+        /* too many buttons for a narrow phone: the bar slides sideways instead of being cut */
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      #toolbar::-webkit-scrollbar {
+        display: none;
+      }
+      #toolbar .tb-sep {
+        flex: none;
+        width: 1px;
+        margin: 8px 3px;
+        background: var(--hairline);
+      }
+      #toolbar .mono {
+        font-family: ui-monospace, monospace;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      #linkbar {
+        position: fixed;
+        left: 8px;
+        right: 8px;
+        bottom: 70px;
+        display: flex;
+        gap: 8px;
+        padding: 6px;
+        border-radius: 18px;
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        box-shadow: 0 10px 30px rgba(20, 20, 40, 0.2);
+        z-index: 22;
+      }
+      #linkbar[hidden] {
+        display: none;
+      }
+      #linkbar input {
+        flex: 1;
+        min-width: 0;
+        height: 40px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--fill);
+        color: var(--text);
+        font: inherit;
+        font-size: 16px;
+        outline: none;
+      }
+      #linkbar button {
+        flex: none;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--accent);
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+      }
+      #toolbar button {
+        flex: none;
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        border: 0;
+        border-radius: 19px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #toolbar button.on {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      #toolbar button:active {
+        background: var(--fill);
       }
     </style>
   </head>
   <body>
-    <div id="toolbar">
-      <!-- Symbols only: the toolbar reads the same in Vietnamese and English (P2). -->
-      <button data-action="h2">H</button>
-      <button data-action="bold"><b>B</b></button>
-      <button data-action="italic"><i>I</i></button>
-      <button data-action="bullets">&bull;&#8801;</button>
-      <button data-action="numbers">1.&#8801;</button>
-      <button data-action="tasks">&#9745;</button>
-      <button data-action="undo">&#8630;</button>
-      <button data-action="redo">&#8631;</button>
-    </div>
     <div id="editor"></div>
+    <div id="tabletools" role="toolbar" aria-label="Table" hidden>
+      <button data-table="addRowAfter" aria-label="Add row">＋ ▤</button>
+      <button data-table="addColumnAfter" aria-label="Add column">＋ ▥</button>
+      <button data-table="deleteRow" aria-label="Delete row">－ ▤</button>
+      <button data-table="deleteColumn" aria-label="Delete column">－ ▥</button>
+      <button data-table="deleteTable" aria-label="Delete table">🗑</button>
+    </div>
+    <div id="toolbar" role="toolbar" aria-label="Format">
+      <!-- Symbols only: the toolbar reads the same in Vietnamese and English. It scrolls sideways when it does not fit. -->
+      <button data-action="block" aria-label="Block">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="9" cy="6" r="1.2" fill="currentColor" />
+          <circle cx="15" cy="6" r="1.2" fill="currentColor" />
+          <circle cx="9" cy="12" r="1.2" fill="currentColor" />
+          <circle cx="15" cy="12" r="1.2" fill="currentColor" />
+          <circle cx="9" cy="18" r="1.2" fill="currentColor" />
+          <circle cx="15" cy="18" r="1.2" fill="currentColor" />
+        </svg>
+      </button>
+      <span class="tb-sep"></span>
+      <button data-action="h2" aria-label="Heading"><b>H</b></button>
+      <button data-action="bold" aria-label="Bold"><b>B</b></button>
+      <button data-action="italic" aria-label="Italic"><i>I</i></button>
+      <button data-action="code" aria-label="Code"><span class="mono">&lt;/&gt;</span></button>
+      <button data-action="link" aria-label="Link">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+          <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+        </svg>
+      </button>
+      <span class="tb-sep"></span>
+      <button data-action="bullets" aria-label="Bullets">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M9 6h11M9 12h11M9 18h11" />
+          <circle cx="4.5" cy="6" r="1" fill="currentColor" />
+          <circle cx="4.5" cy="12" r="1" fill="currentColor" />
+          <circle cx="4.5" cy="18" r="1" fill="currentColor" />
+        </svg>
+      </button>
+      <button data-action="numbers" aria-label="Numbers">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M10 6h11M10 12h11M10 18h11" />
+          <path d="M4 5l1.5-1v4M3.5 11.5h3L3.5 15h3M3.5 17.5h3v3h-3" stroke-width="1.4" />
+        </svg>
+      </button>
+      <button data-action="tasks" aria-label="Checklist">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="4" width="7" height="7" rx="2" />
+          <path d="M5 7.5l1.2 1.2L8.5 6" />
+          <path d="M13 7.5h8M13 16.5h8" />
+          <rect x="3" y="13" width="7" height="7" rx="2" />
+        </svg>
+      </button>
+      <button data-action="quote" aria-label="Quote">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 6v12" />
+          <path d="M9 8h11M9 12h11M9 16h7" />
+        </svg>
+      </button>
+      <span class="tb-sep"></span>
+      <button data-action="outdent" aria-label="Outdent">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 6h18M12 12h9M12 18h9" />
+          <path d="M7 9l-4 3 4 3z" fill="currentColor" />
+        </svg>
+      </button>
+      <button data-action="indent" aria-label="Indent">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 6h18M12 12h9M12 18h9" />
+          <path d="M3 9l4 3-4 3z" fill="currentColor" />
+        </svg>
+      </button>
+      <span class="tb-sep"></span>
+      <button data-action="undo" aria-label="Undo">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M9 14L4 9l5-5" />
+          <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
+        </svg>
+      </button>
+      <button data-action="redo" aria-label="Redo">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M15 14l5-5-5-5" />
+          <path d="M20 9H9a5 5 0 0 0 0 10h3" />
+        </svg>
+      </button>
+    </div>
+    <div id="linkbar" role="group" aria-label="Link" hidden>
+      <input
+        id="linkinput"
+        type="url"
+        placeholder="https://"
+        inputmode="url"
+        autocapitalize="off"
+        autocomplete="off"
+        spellcheck="false"
+        aria-label="Link"
+      />
+      <button id="linkok" type="button" aria-label="OK">OK</button>
+    </div>
     <script>
       __BUNDLE__;
     </script>

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_INSERT_TEXT_CHARS } from "@note/shared";
 import { baseExtensions } from "../editor-web/extensions";
 import { insertTextTransaction } from "../editor-web/insert-text";
-import { permissionNotice, transcriptToMessage } from "./dictation";
+import { transcriptToMessage } from "./dictation";
 
 const schema = getSchema(baseExtensions);
 
@@ -67,13 +67,5 @@ describe("transcriptToMessage", () => {
     if (message?.type === "command" && message.command.name === "insertText") {
       expect(message.command.text.length).toBeLessThanOrEqual(MAX_INSERT_TEXT_CHARS + 1);
     }
-  });
-});
-
-describe("permissionNotice", () => {
-  it("says nothing when granted and explains when denied", () => {
-    expect(permissionNotice("granted")).toBeNull();
-    expect(permissionNotice("denied")).toMatch(/denied/);
-    expect(permissionNotice("undetermined")).toMatch(/permission/);
   });
 });

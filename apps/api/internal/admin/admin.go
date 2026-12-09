@@ -1,5 +1,6 @@
-// Package admin holds the operator commands: creating the first account and resetting a password.
-// There is no HTTP endpoint for either. Passwords come only from the terminal or standard input.
+// Package admin holds the operator commands: creating the first account, resetting a password, the
+// account limit, removing an account and replaying the audit log after a restore. There is no HTTP
+// endpoint for any of them. Passwords come only from the terminal or standard input.
 // Accounts are named by their email only (usernames no longer sign in).
 package admin
 
@@ -13,6 +14,8 @@ import (
 
 	"note/api/internal/audit"
 	"note/api/internal/auth"
+	"note/api/internal/permission"
+	"note/api/internal/teams"
 )
 
 // ErrAlreadyBootstrapped means an account already exists, so no first account can be created.
@@ -23,6 +26,14 @@ var ErrAlreadyBootstrapped = errors.New("admin: accounts already exist")
 type Env struct {
 	Pool  *pgxpool.Pool
 	Audit *audit.Logger
+	Authz *permission.Authorizer
+	Teams *teams.Service
+}
+
+// NewEnv builds the environment of the operator commands.
+func NewEnv(pool *pgxpool.Pool, auditLog *audit.Logger) *Env {
+	authz := permission.New()
+	return &Env{Pool: pool, Audit: auditLog, Authz: authz, Teams: teams.New(pool, authz, auditLog)}
 }
 
 const (

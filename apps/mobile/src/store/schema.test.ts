@@ -89,7 +89,7 @@ describe("schema", () => {
     expect(migrate(db).fts).toBe(true);
     expect(migrate(db).fts).toBe(true);
   });
-  it("a v1 database migrates to v2 keeping every row", () => {
+  it("a v1 database migrates to the current version keeping every row", () => {
     const db = openNodeDb();
     migrateTo(db, 1);
     expect(db.get<{ user_version: number }>("PRAGMA user_version")?.user_version).toBe(1);
@@ -105,17 +105,35 @@ describe("schema", () => {
     );
     db.run("INSERT INTO settings (key, value) VALUES ('language', 'en')");
     migrate(db);
-    expect(SCHEMA_VERSION).toBe(2);
-    expect(db.get<{ user_version: number }>("PRAGMA user_version")?.user_version).toBe(2);
+    expect(db.get<{ user_version: number }>("PRAGMA user_version")?.user_version).toBe(
+      SCHEMA_VERSION,
+    );
     expect(db.all("SELECT id FROM folders")).toEqual([{ id: "f1" }]);
-    expect(db.all("SELECT id, folder_id FROM notes")).toEqual([{ id: "n1", folder_id: "f1" }]);
+    // v3 (P4): existing notes are this account's own, not shared with it.
+    expect(db.all("SELECT id, folder_id, shared FROM notes")).toEqual([
+      { id: "n1", folder_id: "f1", shared: 0 },
+    ]);
     expect(db.all("SELECT note_id FROM note_bodies")).toEqual([{ note_id: "n1" }]);
     expect(db.all("SELECT idempotency_key, attempted_at FROM outbox")).toEqual([
       { idempotency_key: "k1", attempted_at: null },
     ]);
     expect(db.get<{ value: string }>("SELECT value FROM settings")?.value).toBe("en");
     const names = tableNames(db);
-    for (const t of ["sync_state", "doc_queue", "sync_warnings"]) expect(names, t).toContain(t);
+    for (const t of [
+      "sync_state",
+      "doc_queue",
+      "sync_warnings",
+      "attachments",
+      "reminders",
+      "widget_notes",
+      "note_prefs",
+      "templates",
+      "pins",
+      "item_outbox",
+      "item_sync",
+      "tasks",
+    ])
+      expect(names, t).toContain(t);
     db.run("INSERT INTO sync_state (space) VALUES ('u1')");
     expect(db.get("SELECT cursor, last_pull_at, last_error FROM sync_state")).toEqual({
       cursor: 0,

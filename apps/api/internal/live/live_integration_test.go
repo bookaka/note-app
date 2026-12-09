@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -31,6 +32,7 @@ import (
 	"note/api/internal/logx"
 	"note/api/internal/notes"
 	"note/api/internal/permission"
+	"note/api/internal/shares"
 	"note/api/internal/testdb"
 	"note/api/internal/yjs"
 	"note/api/internal/yjs/yjstest"
@@ -101,6 +103,13 @@ func newEnvCached(t *testing.T, cfg live.Config, readTimeout, aliveTTL time.Dura
 	body := bodysync.New(pool, authz, yjs.New())
 	hub := live.New(cfg, tokens, alive, body, log)
 	hub.AddRevokeObserver(alive)
+	hub.SetDirectory(func(ctx context.Context, userID string) (string, error) {
+		u, err := accounts.FindByID(ctx, userID)
+		if err != nil {
+			return "", err
+		}
+		return u.Email, nil
+	})
 	hub.SetRecoverer(lifecycle.New(pool, authz, body, nil, log).RecoverUpdate)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -250,17 +259,47 @@ type frame struct {
 	Ref       string `json:"ref"`
 	Reason    string `json:"reason"`
 	Recovered string `json:"recovered_note_id"`
-	raw       []byte
+	From      string `json:"from"`
+	UserID    string `json:"user_id"`
+	Email     string `json:"email"`
+	Users     []struct {
+		UserID string `json:"user_id"`
+		Email  string `json:"email"`
+	} `json:"users"`
+	raw []byte
 }
 
 // next reads one frame; it fails the test on a timeout or a close.
+// Presence frames (P5) are skipped unless the test asks for them with presence().
 func (c *client) next() frame {
 	c.t.Helper()
-	f, err := c.read(5 * time.Second)
-	if err != nil {
-		c.t.Fatalf("read: %v", err)
+	for {
+		f, err := c.read(5 * time.Second)
+		if err != nil {
+			c.t.Fatalf("read: %v", err)
+		}
+		if f.T != "presence" {
+			return f
+		}
 	}
-	return f
+}
+
+// presence reads frames until a presence frame for note arrives and returns its emails, sorted.
+func (c *client) presence(note string) []string {
+	c.t.Helper()
+	for {
+		f, err := c.read(5 * time.Second)
+		if err != nil {
+			c.t.Fatalf("waiting for presence: %v", err)
+		}
+		if f.T == "presence" && f.Note == note {
+			var out []string
+			for _, u := range f.Users {
+				out = append(out, u.Email)
+			}
+			return out
+		}
+	}
 }
 
 var errQuiet = fmt.Errorf("no frame in time")
@@ -844,5 +883,233 @@ func TestUpdatesCommittedDuringOpenAreNotMissed(t *testing.T) {
 		if got := textOf(t, parts...); got != want {
 			t.Errorf("reader %d ended with %q, want %q", i, got, want)
 		}
+	}
+}
+
+// P4 (S9): a recipient follows a shared note live; when the share ends, only the recipient's
+// sockets are denied and stop receiving the owner's edits, and they cannot open or push again.
+func TestARevokedRecipientIsDeniedLiveAndTheOwnerIsNot(t *testing.T) {
+	e := newEnv(t, live.Config{}, 0)
+	ctx := context.Background()
+	e.note(e.alice, noteA)
+	const team = "77777777-7777-4777-8777-777777777777"
+	for _, q := range []string{
+		`INSERT INTO teams (id, name, created_by) VALUES ('` + team + `', 'Crew', '` + e.alice + `')`,
+		`INSERT INTO team_members (team_id, user_id, role) VALUES ('` + team + `', '` + e.alice + `', 'owner'), ('` + team + `', '` + e.bob + `', 'member')`,
+		`INSERT INTO shares (note_id, recipient_id, team_id, shared_by) VALUES ('` + noteA + `', '` + e.bob + `', '` + team + `', '` + e.alice + `')`,
+	} {
+		if _, err := e.pool.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	owner, recipient := e.authed(e.token(e.alice)), e.authed(e.token(e.bob))
+	if f := owner.open(noteA, nil); f.T != "sync" {
+		t.Fatalf("owner open: %s", f.raw)
+	}
+	if f := recipient.open(noteA, nil); f.T != "sync" {
+		t.Fatalf("recipient open: %s", f.raw)
+	}
+	updates := yjstest.Updates(t, "typing-history")
+	owner.update(noteA, updates[0], "o1")
+	owner.next() // the owner's ack
+	if f := recipient.next(); f.T != "update" || f.Note != noteA {
+		t.Fatalf("the recipient must receive the owner's edit: %s", f.raw)
+	}
+
+	scope, err := permission.ScopeFor(e.alice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := shares.New(e.pool, permission.New(), nil)
+	svc.SetNotifier(e.hub)
+	if err := svc.Remove(ctx, scope, noteA, e.bob); err != nil {
+		t.Fatal(err)
+	}
+	if f := recipient.next(); f.T != "denied" || f.Note != noteA {
+		t.Fatalf("the recipient must be denied: %s", f.raw)
+	}
+	owner.update(noteA, updates[1], "o2")
+	if f := owner.next(); f.T == "denied" {
+		t.Fatalf("the owner must keep the note: %s", f.raw)
+	}
+	recipient.quiet(300 * time.Millisecond)
+	recipient.update(noteA, updates[2], "r1")
+	if f := recipient.next(); f.T != "denied" {
+		t.Fatalf("a push after the revoke: %s", f.raw)
+	}
+	if f := recipient.open(noteA, nil); f.T != "denied" {
+		t.Fatalf("a re-open after the revoke: %s", f.raw)
+	}
+}
+
+// share makes a team with owner and recipient and shares note through it (P4 rows, by SQL).
+func (e *env) share(note, owner string, recipients ...string) {
+	e.t.Helper()
+	team := fmt.Sprintf("7777%04x-7777-4777-8777-777777777777", len(recipients)) // unique enough per test
+	q := []string{
+		`INSERT INTO teams (id, name, created_by) VALUES ('` + team + `', 'Crew', '` + owner + `') ON CONFLICT DO NOTHING`,
+		`INSERT INTO team_members (team_id, user_id, role) VALUES ('` + team + `', '` + owner + `', 'owner') ON CONFLICT DO NOTHING`,
+	}
+	for _, r := range recipients {
+		q = append(q,
+			`INSERT INTO team_members (team_id, user_id, role) VALUES ('`+team+`', '`+r+`', 'member') ON CONFLICT DO NOTHING`,
+			`INSERT INTO shares (note_id, recipient_id, team_id, shared_by) VALUES ('`+note+`', '`+r+`', '`+team+`', '`+owner+`')`)
+	}
+	for _, s := range q {
+		if _, err := e.pool.Exec(context.Background(), s); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+}
+
+// P5 (R4.AC3): everyone with the note open sees who else has it open; a refused socket never
+// shows up; leaving (close_note or a lost socket) is announced.
+func TestPresenceShowsWhoHasTheNoteOpen(t *testing.T) {
+	e := newEnv(t, live.Config{}, 0)
+	carol := e.addUser("carol")
+	e.note(e.alice, noteA)
+	e.share(noteA, e.alice, e.bob)
+	a, b := e.authed(e.token(e.alice)), e.authed(e.token(e.bob))
+	if f := a.open(noteA, nil); f.T != "sync" {
+		t.Fatalf("alice open: %s", f.raw)
+	}
+	if f := b.open(noteA, nil); f.T != "sync" {
+		t.Fatalf("bob open: %s", f.raw)
+	}
+	want := "alice@example.test,bob@example.test"
+	if got := strings.Join(a.presence(noteA), ","); got != want {
+		t.Errorf("alice sees %s", got)
+	}
+	if got := strings.Join(b.presence(noteA), ","); got != want {
+		t.Errorf("bob sees %s", got)
+	}
+	// Carol has no access: she is denied and never listed.
+	c := e.authed(e.token(carol))
+	if f := c.open(noteA, nil); f.T != "denied" {
+		t.Fatalf("carol open: %s", f.raw)
+	}
+	if f, err := a.read(300 * time.Millisecond); err == nil && f.T == "presence" {
+		t.Errorf("a refused socket changed presence: %s", f.raw)
+	}
+	// Bob's second device changes nothing (presence is per person).
+	b2 := e.authed(e.token(e.bob))
+	b2.open(noteA, nil)
+	if f, err := a.read(300 * time.Millisecond); err == nil && f.T == "presence" && len(f.Users) != 2 {
+		t.Errorf("a second device: %s", f.raw)
+	}
+	b2.ws.CloseNow()
+	b.send(map[string]any{"t": "close_note", "note": noteA})
+	// Frames for the steps above may come first; the last one says only alice is left.
+	got := ""
+	for i := 0; i < 5 && got != "alice@example.test"; i++ {
+		got = strings.Join(a.presence(noteA), ",")
+	}
+	if got != "alice@example.test" {
+		t.Errorf("after bob left, alice sees %s", got)
+	}
+}
+
+// P5 exit gate (R4.AC1): an edit reaches the other person's socket within 2 seconds. Measured
+// over the real server and database: 100 sequential updates from the owner, timed until the
+// recipient receives each one, at typing pace. The gate is the worst case; the median and p95 are
+// logged.
+func TestCoEditLatencyGateIsUnderTwoSeconds(t *testing.T) {
+	e := newEnv(t, live.Config{}, 0)
+	e.note(e.alice, noteA)
+	e.share(noteA, e.alice, e.bob)
+	writer, reader := e.authed(e.token(e.alice)), e.authed(e.token(e.bob))
+	writer.open(noteA, nil)
+	reader.open(noteA, nil)
+	updates := yjstest.Updates(t, "typing-history")
+	n := 100
+	if len(updates) < n {
+		n = len(updates)
+	}
+	var lat []time.Duration
+	for i := 0; i < n; i++ {
+		// Typing pace (20 updates a second), under the 50 frames a second socket limit.
+		time.Sleep(50 * time.Millisecond)
+		start := time.Now()
+		writer.update(noteA, updates[i], fmt.Sprintf("u%d", i))
+		for {
+			f, err := reader.read(5 * time.Second)
+			if err != nil {
+				w, _ := writer.read(time.Second)
+				t.Fatalf("update %d never reached the reader (%v); writer got %s", i, err, w.raw)
+			}
+			if f.T == "update" && f.Note == noteA {
+				break
+			}
+		}
+		lat = append(lat, time.Since(start))
+		if f := writer.next(); f.T != "ack" {
+			t.Fatalf("writer: %s", f.raw)
+		}
+	}
+	sort.Slice(lat, func(i, j int) bool { return lat[i] < lat[j] })
+	median, p95, worst := lat[len(lat)/2], lat[len(lat)*95/100], lat[len(lat)-1]
+	t.Logf("co-edit latency over %d updates: median %v, p95 %v, max %v", n, median, p95, worst)
+	if worst >= 2*time.Second {
+		t.Fatalf("an edit took %v to reach the other person (gate: 2 s)", worst)
+	}
+}
+
+// cursorFrom reads frames until a cursor frame for note arrives.
+func (c *client) cursorFrom(note string) frame {
+	c.t.Helper()
+	for {
+		f, err := c.read(5 * time.Second)
+		if err != nil {
+			c.t.Fatalf("waiting for a cursor: %v", err)
+		}
+		if f.T == "cursor" && f.Note == note {
+			return f
+		}
+	}
+}
+
+// P11: a cursor goes to the other sockets that have the note open, never back to the sender, and
+// never from or to a socket without access. It is opaque to the server and size-limited.
+func TestCursorsReachOnlyTheOthersWithTheNoteOpen(t *testing.T) {
+	e := newEnv(t, live.Config{}, 0)
+	carol := e.addUser("carol")
+	e.note(e.alice, noteA)
+	e.share(noteA, e.alice, e.bob)
+	a, b := e.authed(e.token(e.alice)), e.authed(e.token(e.bob))
+	a.open(noteA, nil)
+	b.open(noteA, nil)
+	data := base64.StdEncoding.EncodeToString([]byte(`{"anchor":1,"head":2}`))
+
+	a.send(map[string]any{"t": "cursor", "note": noteA, "data": data})
+	f := b.cursorFrom(noteA)
+	if f.Email != "alice@example.test" || f.UserID != e.alice || f.Data != data || f.From == "" {
+		t.Errorf("bob got %s", f.raw)
+	}
+	for {
+		g, err := a.read(300 * time.Millisecond)
+		if err != nil {
+			break
+		}
+		if g.T == "cursor" {
+			t.Fatalf("the sender got its own cursor: %s", g.raw)
+		}
+	}
+
+	// Carol cannot follow the note: her cursor is dropped, and she gets none.
+	c := e.authed(e.token(carol))
+	c.open(noteA, nil)
+	c.send(map[string]any{"t": "cursor", "note": noteA, "data": data})
+	b.send(map[string]any{"t": "cursor", "note": noteA, "data": ""}) // bob clears his cursor
+	if g := a.cursorFrom(noteA); g.Email != "bob@example.test" || g.Data != "" {
+		t.Errorf("alice got %s (carol's cursor must not arrive)", g.raw)
+	}
+	if g, err := c.read(300 * time.Millisecond); err == nil && g.T == "cursor" {
+		t.Errorf("carol got a cursor: %s", g.raw)
+	}
+
+	// A cursor larger than 512 bytes is an invalid frame.
+	a.send(map[string]any{"t": "cursor", "note": noteA, "data": base64.StdEncoding.EncodeToString(make([]byte, 513))})
+	if code := a.closed(5 * time.Second); code != live.CodeInvalidFrame {
+		t.Errorf("oversized cursor: close %d", code)
 	}
 }

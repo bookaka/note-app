@@ -324,7 +324,7 @@ func purgeLocked(ctx context.Context, tx pgx.Tx, authz *permission.Authorizer, g
 		if err != nil {
 			return err
 		}
-		if _, err := changelog.Append(ctx, tx, ng.Actor(), ng.NoteID(), kindFor(deleted), version); err != nil {
+		if _, err := changelog.AppendNote(ctx, tx, ng.NoteID(), kindFor(deleted), version); err != nil {
 			return err
 		}
 	}
@@ -431,4 +431,26 @@ func PurgeDue(ctx context.Context, pool *pgxpool.Pool, authz *permission.Authori
 		}
 	}
 	return done, firstErr
+}
+
+// PurgeForReplay purges one folder at once, whatever its state, for `api admin replay-audit` after
+// a restore. It uses the Maintain grant and the single purge routine; a purged or missing folder
+// reports false.
+func PurgeForReplay(ctx context.Context, pool *pgxpool.Pool, authz *permission.Authorizer, folderID string) (bool, error) {
+	purged := false
+	err := db.InTx(ctx, pool, func(tx pgx.Tx) error {
+		g, err := authz.MaintainFolder(ctx, tx, folderID)
+		if err != nil {
+			return err
+		}
+		if err := purgeLocked(ctx, tx, authz, g); err != nil {
+			return err
+		}
+		purged = true
+		return nil
+	})
+	if errors.Is(err, permission.ErrPurged) || errors.Is(err, permission.ErrForbiddenOrMissing) {
+		return false, nil
+	}
+	return purged, err
 }

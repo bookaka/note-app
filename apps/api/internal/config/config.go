@@ -30,8 +30,97 @@ type Config struct {
 	TrustedProxies        []string
 	GoogleIssuer          string // OpenID issuer; Google's own unless a test or proxy provider is used
 	PublicBaseURL         string // how clients reach this server; the Google callback URL is built from it
+	WebURL                string // where the web version is served (WEB_URL); note links are built from it. Empty = the answer carries no address
 	JWTSigningKey         []byte // secret; HMAC key for access tokens, decoded from base64
+	AuditLogPath          string // optional file the audit lines are also appended to (kept outside the database)
+	AttachmentsDir        string // where attachment bytes are stored (with the object store: only uploads on their way)
+	Attachments           AttachmentStore
+	AttachmentQuotaBytes  int64         // the most attachment bytes one account may upload
+	AIProvider            string        // "" or "disabled": AI answers off; see internal/ai
+	AIDailyRequests       int           // AI requests per user per UTC day
+	AIDailyTokens         int64         // AI tokens per user per UTC day
+	EmbedURL              string        // the embedding service (text-embeddings-inference); empty turns "ask your notes" off
+	EmbedModel            string        // its model name, kept with every vector so a changed model is noticed
+	EmbedDelay            time.Duration // how long a note must stay unchanged before it is indexed
+	// MCPEnabled turns on the agent endpoint (/mcp) and its sign-in (/oauth/*, /.well-known/*). Off by
+	// default: it lets AI agents act on a person's notes, so the operator chooses to open it.
+	MCPEnabled bool
+	// VAPIDPublicKey and VAPIDPrivateKey (URL-safe base64) turn on Web Push reminders for closed web
+	// pages; VAPIDSubject (mailto: or https:) says who sends them. Generate keys with `api admin vapid`.
+	VAPIDPublicKey  string
+	VAPIDPrivateKey string
+	VAPIDSubject    string
 }
+
+// AttachmentStore says where the bytes of attachments are kept: files in AttachmentsDir ("fs", the
+// default) or an S3-compatible bucket ("r2", Cloudflare R2). The keys are secrets.
+type AttachmentStore struct {
+	Kind            string // "fs" or "r2"
+	Endpoint        string // r2: https://<account>.r2.cloudflarestorage.com, or R2_ENDPOINT
+	Bucket          string // r2
+	AccessKeyID     string // r2; secret
+	SecretAccessKey string // r2; secret
+}
+
+// LoadAttachmentStore reads ATTACHMENTS_STORE and the R2_* variables. Load uses it, and so does
+// "api admin storage-check", which needs no database. Messages name variables, never values.
+//
+//	ATTACHMENTS_STORE      fs (default) or r2
+//	R2_ACCOUNT_ID          the Cloudflare account (builds the endpoint)
+//	R2_ENDPOINT            optional: the endpoint itself (an EU bucket, or a test service)
+//	R2_BUCKET              the bucket's name
+//	R2_ACCESS_KEY_ID       an R2 API token's access key id
+//	R2_SECRET_ACCESS_KEY   its secret
+func LoadAttachmentStore(getenv func(string) string) (AttachmentStore, error) {
+	var errs []error
+	bad := func(name, why string) { errs = append(errs, fmt.Errorf("%s: %s", name, why)) }
+	s := AttachmentStore{Kind: "fs"}
+	switch v := strings.ToLower(strings.TrimSpace(getenv("ATTACHMENTS_STORE"))); v {
+	case "", "fs":
+	case "r2":
+		s.Kind = "r2"
+	default:
+		bad("ATTACHMENTS_STORE", "must be fs or r2")
+	}
+	if s.Kind == "r2" {
+		s.Bucket = strings.TrimSpace(getenv("R2_BUCKET"))
+		s.AccessKeyID = strings.TrimSpace(getenv("R2_ACCESS_KEY_ID"))
+		s.SecretAccessKey = strings.TrimSpace(getenv("R2_SECRET_ACCESS_KEY"))
+		if s.Bucket == "" {
+			bad("R2_BUCKET", "is required when ATTACHMENTS_STORE=r2")
+		}
+		if s.AccessKeyID == "" {
+			bad("R2_ACCESS_KEY_ID", "is required when ATTACHMENTS_STORE=r2")
+		}
+		if s.SecretAccessKey == "" {
+			bad("R2_SECRET_ACCESS_KEY", "is required when ATTACHMENTS_STORE=r2")
+		}
+		if v := strings.TrimSpace(getenv("R2_ENDPOINT")); v != "" {
+			if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") {
+				bad("R2_ENDPOINT", "must be an http or https address without a path")
+			} else {
+				s.Endpoint = strings.TrimRight(v, "/")
+			}
+		} else if id := strings.TrimSpace(getenv("R2_ACCOUNT_ID")); id == "" {
+			bad("R2_ACCOUNT_ID", "is required when ATTACHMENTS_STORE=r2 (or set R2_ENDPOINT)")
+		} else if strings.ContainsAny(id, "/:. ") {
+			bad("R2_ACCOUNT_ID", "must be the account id only")
+		} else {
+			s.Endpoint = "https://" + id + ".r2.cloudflarestorage.com"
+		}
+	}
+	if len(errs) > 0 {
+		return AttachmentStore{}, errors.Join(errs...)
+	}
+	return s, nil
+}
+
+// LogValue and String keep the keys out of logs and of fmt output.
+func (s AttachmentStore) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("kind", s.Kind), slog.String("bucket", s.Bucket))
+}
+func (s AttachmentStore) String() string   { return s.LogValue().String() }
+func (s AttachmentStore) GoString() string { return s.LogValue().String() }
 
 // GoogleCallbackURL is the redirect URL registered with Google.
 func (c Config) GoogleCallbackURL() string {
@@ -56,11 +145,13 @@ func Load(getenv func(string) string) (Config, error) {
 	bad := func(name, why string) { errs = append(errs, fmt.Errorf("%s: %s", name, why)) }
 
 	cfg := Config{
-		Addr:          "127.0.0.1:8080",
-		LogLevel:      slog.LevelInfo,
-		PurgeInterval: time.Hour,
-		GoogleIssuer:  "https://accounts.google.com",
-		PublicBaseURL: "http://127.0.0.1:8080",
+		Addr:                 "127.0.0.1:8080",
+		LogLevel:             slog.LevelInfo,
+		PurgeInterval:        time.Hour,
+		GoogleIssuer:         "https://accounts.google.com",
+		PublicBaseURL:        "http://127.0.0.1:8080",
+		AttachmentsDir:       "data/attachments",
+		AttachmentQuotaBytes: 1 << 30,
 	}
 
 	cfg.DatabaseURL = getenv("DATABASE_URL")
@@ -76,6 +167,13 @@ func Load(getenv func(string) string) (Config, error) {
 			bad("MIGRATE_ON_START", "must be true or false")
 		}
 		cfg.MigrateOnStart = b
+	}
+	if v := getenv("MCP_ENABLED"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			bad("MCP_ENABLED", "must be true or false")
+		}
+		cfg.MCPEnabled = b
 	}
 	if v := getenv("LOG_LEVEL"); v != "" {
 		var level slog.Level
@@ -99,6 +197,14 @@ func Load(getenv func(string) string) (Config, error) {
 		} else {
 			cfg.MinAppVersion = v
 		}
+	}
+	cfg.VAPIDPublicKey = getenv("VAPID_PUBLIC_KEY")
+	cfg.VAPIDPrivateKey = getenv("VAPID_PRIVATE_KEY")
+	cfg.VAPIDSubject = getenv("VAPID_SUBJECT")
+	if (cfg.VAPIDPublicKey == "") != (cfg.VAPIDPrivateKey == "") {
+		bad("VAPID_PRIVATE_KEY", "set both VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY, or neither")
+	} else if cfg.VAPIDPublicKey != "" && !strings.HasPrefix(cfg.VAPIDSubject, "mailto:") && !strings.HasPrefix(cfg.VAPIDSubject, "https://") {
+		bad("VAPID_SUBJECT", "must be a mailto: or https: address that says who sends the pushes")
 	}
 	cfg.CORSAllowedOrigins = splitList(getenv("CORS_ALLOWED_ORIGINS"))
 	cfg.OAuthAllowedRedirects = splitList(getenv("OAUTH_ALLOWED_REDIRECTS"))
@@ -124,11 +230,70 @@ func Load(getenv func(string) string) (Config, error) {
 			cfg.PublicBaseURL = v
 		}
 	}
+	if v := getenv("WEB_URL"); v != "" {
+		if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			bad("WEB_URL", "must be an http or https URL")
+		} else {
+			cfg.WebURL = strings.TrimRight(v, "/")
+		}
+	}
 	if v := getenv("GOOGLE_ISSUER"); v != "" {
 		if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			bad("GOOGLE_ISSUER", "must be an http or https URL")
 		} else {
 			cfg.GoogleIssuer = v
+		}
+	}
+	cfg.AuditLogPath = strings.TrimSpace(getenv("AUDIT_LOG_PATH"))
+	if v := strings.TrimSpace(getenv("ATTACHMENTS_DIR")); v != "" {
+		cfg.AttachmentsDir = v
+	}
+	if store, err := LoadAttachmentStore(getenv); err != nil {
+		errs = append(errs, err)
+	} else {
+		cfg.Attachments = store
+	}
+	cfg.AIProvider = strings.TrimSpace(getenv("AI_PROVIDER"))
+	cfg.EmbedURL = strings.TrimSpace(getenv("EMBED_URL"))
+	cfg.EmbedModel = strings.TrimSpace(getenv("EMBED_MODEL"))
+	cfg.EmbedDelay = 20 * time.Second
+	if v := strings.TrimSpace(getenv("EMBED_INDEX_DELAY")); v != "" {
+		if d, err := time.ParseDuration(v); err != nil || d < 0 || d > time.Hour {
+			bad("EMBED_INDEX_DELAY", "must be a duration between 0s and 1h, such as 20s")
+		} else {
+			cfg.EmbedDelay = d
+		}
+	}
+	if cfg.EmbedURL != "" {
+		if u, err := url.Parse(cfg.EmbedURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			bad("EMBED_URL", "must be an http or https address, such as http://embed:80")
+		}
+		if cfg.EmbedModel == "" {
+			cfg.EmbedModel = "intfloat/multilingual-e5-small"
+		}
+	}
+	if v := getenv("AI_DAILY_REQUESTS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			bad("AI_DAILY_REQUESTS", "must be a whole number of at least 1")
+		} else {
+			cfg.AIDailyRequests = n
+		}
+	}
+	if v := getenv("AI_DAILY_TOKENS"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 1000 {
+			bad("AI_DAILY_TOKENS", "must be a whole number of at least 1000")
+		} else {
+			cfg.AIDailyTokens = n
+		}
+	}
+	if v := getenv("ATTACHMENT_QUOTA_BYTES"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 1<<20 {
+			bad("ATTACHMENT_QUOTA_BYTES", "must be a number of bytes, at least 1048576")
+		} else {
+			cfg.AttachmentQuotaBytes = n
 		}
 	}
 	cfg.GoogleClientID = getenv("GOOGLE_CLIENT_ID")
@@ -193,6 +358,11 @@ func (c Config) LogValue() slog.Value {
 		slog.String("min_app_version", c.MinAppVersion),
 		slog.Duration("purge_interval", c.PurgeInterval),
 		slog.Int("trusted_proxies", len(c.TrustedProxies)),
+		slog.Bool("audit_file", c.AuditLogPath != ""),
+		slog.Int64("attachment_quota_bytes", c.AttachmentQuotaBytes),
+		slog.Any("attachment_store", c.Attachments),
+		slog.String("ai_provider", c.AIProvider),
+		slog.Bool("recall", c.EmbedURL != ""),
 	)
 }
 

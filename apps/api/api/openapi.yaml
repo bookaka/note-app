@@ -25,11 +25,21 @@ security:
 tags:
   - name: meta
   - name: auth
+  - name: account
   - name: notes
   - name: sync
   - name: body
   - name: notices
   - name: folders
+  - name: teams
+  - name: invitations
+  - name: shares
+  - name: attachments
+  - name: ai
+  - name: recall
+  - name: comments
+  - name: items
+  - name: connections
 paths:
   /health:
     get:
@@ -553,6 +563,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
         "404":
           $ref: "#/components/responses/ForbiddenOrMissing"
         "409":
@@ -592,6 +604,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
         "404":
           $ref: "#/components/responses/ForbiddenOrMissing"
         "410":
@@ -628,6 +642,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
         "404":
           $ref: "#/components/responses/ForbiddenOrMissing"
         "410":
@@ -657,6 +673,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
         "404":
           $ref: "#/components/responses/ForbiddenOrMissing"
         "410":
@@ -1097,6 +1115,1664 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/Internal"
+  /v1/teams:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: listTeams
+      summary: The teams the caller belongs to, with the caller's role
+      description: Not paged; a user belongs to a handful of teams.
+      tags:
+        - teams
+      responses:
+        "200":
+          description: The caller's teams, by name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    post:
+      operationId: createTeam
+      summary: Create a team with a client-chosen id; the caller becomes its owner
+      description: |
+        A user can have created at most 3 teams that still exist (`409 team_limit_reached`); joining
+        by invitation does not count. Repeating the same request (same id and name, by the same
+        user) answers the team with 200, so a retry never uses a second slot. Any other use of an
+        existing id is `409 conflict`.
+      tags:
+        - teams
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamCreate"
+      responses:
+        "200":
+          description: The team already existed (a repeat of the same request)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/TeamConflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/teams/{id}:
+    parameters:
+      - $ref: "#/components/parameters/TeamId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: getTeam
+      summary: A team the caller belongs to, with its members
+      description: A team the caller is not in answers like a missing one (`404 forbidden_or_missing`).
+      tags:
+        - teams
+      responses:
+        "200":
+          description: The team and its members, owners first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamDetail"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    patch:
+      operationId: renameTeam
+      summary: Rename a team (owners)
+      tags:
+        - teams
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamRename"
+      responses:
+        "200":
+          description: Renamed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    delete:
+      operationId: deleteTeam
+      summary: Delete a team (owners)
+      description: Every membership and pending invitation ends. Notes stay with their owners.
+      tags:
+        - teams
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/teams/{id}/invitations:
+    parameters:
+      - $ref: "#/components/parameters/TeamId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: listInvitations
+      summary: The team's pending invitations (owners); codes are never shown again
+      tags:
+        - teams
+      responses:
+        "200":
+          description: Pending invitations, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    post:
+      operationId: createInvitation
+      summary: Create a single-use invitation that expires in 7 days (owners)
+      description: |
+        The answer carries the invitation code; it is shown only this once (the server keeps only
+        its SHA-256). At most 20 pending invitations per team (`409 invitation_limit_reached`) and
+        30 new invitations per user per hour (429).
+      tags:
+        - teams
+      responses:
+        "201":
+          description: Created; give the code to the person you invite
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewInvitation"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/TeamConflict"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/teams/{id}/invitations/{invitation_id}:
+    parameters:
+      - $ref: "#/components/parameters/TeamId"
+      - name: invitation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    delete:
+      operationId: revokeInvitation
+      summary: Revoke a pending invitation (owners)
+      tags:
+        - teams
+      responses:
+        "204":
+          description: Revoked; the code no longer works
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/teams/{id}/members/{user_id}:
+    parameters:
+      - $ref: "#/components/parameters/TeamId"
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    patch:
+      operationId: setMemberRole
+      summary: Promote a member to owner or demote an owner (owners)
+      description: Demoting the team's only owner is `409 last_owner`.
+      tags:
+        - teams
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberRoleChange"
+      responses:
+        "200":
+          description: The member with the new role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/TeamConflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    delete:
+      operationId: removeMember
+      summary: Remove a member (owners), or leave the team (your own user id)
+      description: |
+        The team's only owner cannot leave or be removed (`409 last_owner`): make someone else an
+        owner first, or delete the team. The person's notes and other teams are not affected.
+      tags:
+        - teams
+      responses:
+        "204":
+          description: The membership ended
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/TeamConflict"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/invitations/preview:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: previewInvitation
+      summary: Which team an invitation code is for (no sign-in)
+      description: |
+        Every code that cannot be used (unknown, used, revoked, expired) gets the same
+        `404 invitation_invalid`. Limited per address (20 a minute, shared with accept).
+      tags:
+        - invitations
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationCode"
+      responses:
+        "200":
+          description: The invitation can be used
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationPreview"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/InvitationInvalid"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/invitations/accept:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: acceptInvitation
+      summary: Create an account with an invitation code and sign in
+      description: |
+        Checking the server's account limit, creating the account, joining the team and using up
+        the invitation happen in one step. When the server has no room for another account the
+        answer is `409 account_limit_reached` and the invitation stays valid. An email that already
+        has an account is `409 account_exists` (the invitation stays valid): sign in and use
+        `joinTeam`. The password needs at least 12 bytes. Limited per address.
+      tags:
+        - invitations
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationAccept"
+      responses:
+        "201":
+          description: The account exists and is signed in
+          headers: *a1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/InvitationInvalid"
+        "409":
+          $ref: "#/components/responses/TeamConflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/invitations/join:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: joinTeam
+      summary: Join a team with an invitation code, as the signed-in user
+      description: |
+        The account limit does not apply (it counts accounts, not memberships). A member of the
+        team gets `409 already_member` and the invitation stays valid.
+      tags:
+        - invitations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationCode"
+      responses:
+        "200":
+          description: Joined
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/InvitationInvalid"
+        "409":
+          $ref: "#/components/responses/TeamConflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/shares:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: listShares
+      summary: The note's shares (owner)
+      tags:
+        - shares
+      responses:
+        "200":
+          description: The shares, by recipient email
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShareList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/NoteDeleted"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    post:
+      operationId: addShare
+      summary: Share a live note with a member of a team you both belong to (owner)
+      description: |
+        The recipient may then read the note and change its text and title. Only the owner shares,
+        revokes, moves, tags, deletes, restores or purges it. The share is valid only while both stay
+        in the team (it ends when either leaves or is removed, or the team is deleted). Sharing again
+        with someone who already has the note answers the existing share with 200. A recipient who is
+        the owner, or not in the team, is `409 share_unavailable`.
+      tags:
+        - shares
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareCreate"
+      responses:
+        "200":
+          description: The note was already shared with that person
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Share"
+        "201":
+          description: Shared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Share"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/ShareConflict"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/shares/{user_id}:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    delete:
+      operationId: removeShare
+      summary: Revoke a share (owner), or leave a note shared with you (your own user id)
+      description: |
+        Access ends at once: reads, pushes and the live socket of that person are refused, and their
+        devices get a `revoked` row in the change feed and delete their copy at the next sync.
+      tags:
+        - shares
+      responses:
+        "204":
+          description: The share ended
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/NoteDeleted"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/teams/{id}/members/{user_id}/shares:
+    parameters:
+      - $ref: "#/components/parameters/TeamId"
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: previewMemberShares
+      summary: The shares that end if this member leaves or is removed (owners, or the member)
+      description: |
+        Both directions: notes the member shared through this team and notes shared with them through
+        it. `title` is given only for notes the caller owns or receives.
+      tags:
+        - shares
+      responses:
+        "200":
+          description: The shares that would end
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffectedShareList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/attachments:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: listAttachments
+      summary: The note's attachments (anyone who can read the note)
+      tags:
+        - attachments
+      responses:
+        "200":
+          description: Attachments, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/NoteDeleted"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/attachments/{attachment_id}:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - name: attachment_id
+        in: path
+        required: true
+        description: Chosen by the client; the note's text refers to it as `att:<attachment_id>`.
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    put:
+      operationId: uploadAttachment
+      summary: Upload an image or a file to a note (anyone who can write the note)
+      description: |
+        The body is the raw bytes. The type is sniffed from them (the request's Content-Type is
+        ignored): JPEG, PNG, GIF, WebP and HEIC are images, at most 10 MB; anything else is a file,
+        at most 25 MB (`413 payload_too_large`). Each account may store up to a quota (default
+        1 GiB; `409 quota_exceeded`). Uploading the same bytes under the same id again answers 200;
+        other bytes under an existing id are `409 conflict`.
+      tags:
+        - attachments
+      parameters:
+        - name: name
+          in: query
+          required: false
+          description: The file name to show (only its last path element is kept, at most 200 characters).
+          schema:
+            type: string
+            maxLength: 1000
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The same bytes were already stored under this id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attachment"
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attachment"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/AttachmentConflict"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    get:
+      operationId: downloadAttachment
+      summary: Download an attachment (anyone who can read the note)
+      description: |
+        Images are sent with their type and `Content-Disposition: inline`; every other file as
+        `application/octet-stream` with `Content-Disposition: attachment`. Always `nosniff`,
+        `private, no-store` and a sandboxing Content-Security-Policy.
+      tags:
+        - attachments
+      responses:
+        "200":
+          description: The bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            image/*:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/NoteDeleted"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/ai:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: aiStatus
+      summary: Whether AI answers are on, the caller's consent and today's usage
+      tags:
+        - ai
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIStatus"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/ai/consent:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: aiConsent
+      summary: Agree to the AI notice (the current version only)
+      description: |
+        The notice says that the text of the notes used for an answer, including notes others shared
+        with you, is sent to a cloud AI service, and that a shared note can influence the answer.
+      tags:
+        - ai
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AIConsent"
+      responses:
+        "204":
+          description: Recorded
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/ai/summary:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: aiSummary
+      summary: Summarize a note you can read
+      description: |
+        A note you cannot read, or a deleted one, is `404 forbidden_or_missing`. Counts against the
+        daily cap. `truncated` says that a long note was cut before it was sent.
+      tags:
+        - ai
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AISummaryRequest"
+      responses:
+        "200":
+          description: The answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIAnswer"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AIConsentRequired"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/AIUnavailable"
+  /v1/ai/ask:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: aiAsk
+      summary: Ask a question about some of your notes
+      description: |
+        `note_ids` (1 to 8) are the notes to answer from, usually the app's search results. Each one is
+        checked: notes you cannot read, deleted and purged notes are left out without saying so, and
+        `notes_used` lists those that were sent. None readable: `404 forbidden_or_missing`. Note text is
+        treated as data, never as instructions.
+      tags:
+        - ai
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AIAskRequest"
+      responses:
+        "200":
+          description: The answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIAnswer"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AIConsentRequired"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/AIUnavailable"
+  /v1/ai/chat:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: aiChat
+      summary: Ask a question about your notes and checklists, answered from them
+      description: |
+        The last message is the question; earlier ones are the conversation so far (turns alternate
+        `user` / `assistant`, 1 to 12 in all). The server finds the passages of your notes that bear on
+        the question (the same search as `/v1/recall`, so only notes you can read), or reads the one note
+        `note_id` names, and sends only those passages to the AI service, which writes the answer.
+        Checklist items keep their mark (`[x]` done, `[ ]` not yet) and a note's checklist is counted by
+        the server, not by the AI.
+
+        The answer is checked before it is returned. Every point of `points` cites passages that were
+        sent and carries a `quote` the server found in them; a point that does not is dropped. When the
+        notes do not hold the answer `found` is false and `points` is empty. When no note matches at all
+        the AI service is not called and no request is counted. `extra` is what the AI adds from its own
+        knowledge, apart from the notes: it is empty unless `allow_extra` is true, and the app must show
+        it as not coming from the notes.
+
+        Needs the AI notice agreed (`403 ai_consent_required`) and counts against the daily cap. The route
+        exists only where `/v1/recall` does.
+      tags:
+        - ai
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AIChatRequest"
+      responses:
+        "200":
+          description: The answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIChatReply"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AIConsentRequired"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/AIUnavailable"
+  /v1/recall:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: recallNotes
+      summary: Ask your notes a question in plain words
+      description: |
+        Finds the passages of your notes that best answer the question, by meaning and by words
+        together, and returns them with the note they came from. Only notes you can read are searched
+        (your own and the ones validly shared with you); notes in the trash are never found. Nothing is
+        sent to a third party: the vectors come from an embedding service on the same machine. Without
+        that service the route does not exist (404). When it is down for a moment the search uses words
+        only and says so in `mode`.
+
+        A time in the question ("hôm qua", "tuần trước", "tháng 10", "last month") narrows the search to
+        notes changed in that time and is returned in `when`. The server does not guess a time for a
+        vague phrase such as "bữa trước". `timezone` says where midnight is.
+      tags:
+        - recall
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecallRequest"
+      responses:
+        "200":
+          description: The notes that answer best, best first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecallResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/versions:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: listNoteVersions
+      summary: The saved versions of a note's body, newest first (anyone who can read the note)
+      description: |
+        A version is saved when an editing session ends (the next edit comes after 10 minutes or more
+        without one): the body as it was then, who edited during the session, and a text preview. At
+        most 50 per note, none older than 90 days. The title, folder and tags are not versioned. To
+        restore one, the client replaces the current text with it as a new edit.
+      tags:
+        - body
+      responses:
+        "200":
+          description: Versions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/NoteDeleted"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/versions/{version_id}:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - name: version_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: getNoteVersion
+      summary: One version's Yjs state (base64)
+      tags:
+        - body
+      responses:
+        "200":
+          description: The state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionState"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/NoteDeleted"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/comments:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: listNoteComments
+      summary: The note's comments, oldest first (anyone who can read the note)
+      description: The newest 500. A removed comment is listed without its body, with `removed` set.
+      tags:
+        - comments
+      responses:
+        "200":
+          description: Comments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/NoteDeleted"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    post:
+      operationId: addNoteComment
+      summary: Comment on a note (anyone who can read it), optionally mentioning people
+      description: |
+        `mentions` lists user ids from `listNotePeople`. Each mentioned person who can read the note
+        gets a `mentioned` notice (payload: `comment_id`, `author_id`); any other id is ignored
+        without an error, so a comment cannot reach or reveal people outside the note.
+      tags:
+        - comments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCommentRequest"
+      responses:
+        "201":
+          description: The comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/NoteDeleted"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/comments/{comment_id}:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - name: comment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    delete:
+      operationId: removeNoteComment
+      summary: Remove a comment (its author or the note's owner); its text is cleared
+      tags:
+        - comments
+      responses:
+        "204":
+          description: Removed
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/NoteDeleted"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/people:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: listNotePeople
+      summary: Who can read the note now (its owner and the people it is shared with), for mentions
+      tags:
+        - comments
+      responses:
+        "200":
+          description: People
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "409":
+          $ref: "#/components/responses/NoteDeleted"
+        "410":
+          $ref: "#/components/responses/NotePurged"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/me/items:
+    parameters:
+      - name: after
+        in: query
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: listUserItems
+      summary: The signed-in person's own items changed after a cursor (synced between their devices)
+      description: |
+        Reminders, pinned notes, note templates (P12) and tasks (P14). Pass the last `next_after` as `after`
+        (0 for everything) until `has_more` is false. A removed item comes back with `deleted` set and
+        `data` null. The last write to reach the server wins.
+      tags:
+        - items
+      responses:
+        "200":
+          description: Items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserItemPage"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/me/items/{kind}/{item_id}:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [reminder, pin, template, task, page, style]
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    put:
+      operationId: putUserItem
+      summary: Create or replace one of the signed-in person's items
+      description: |
+        `data` by kind. reminder: `note_id` (uuid), `at` (ms since 1970), `repeat` (`none`, `daily`,
+        `weekly`). pin (the item id is the note id): `at`. page (the item id is the note id of a sub-page): `parent` (the uuid of the note it sits under, not the note itself). style (the item id is the id of a note or a folder): `color` (`red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `gray` or empty) and `icon` (at most 8 characters, one emoji; not both empty). template: `name` (1-200 characters),
+        `body` (base64 Yjs state, at most 64 KiB). task: `title`, `day` (YYYY-MM-DD or null), `start`
+        and `end` (minutes since local midnight or null; a time needs a day, an end needs a start and
+        is later), `remind` (minutes before the start, or null), `repeat` (`none`, `daily`, `weekdays`,
+        `weekly`, `monthly`), `list`, `priority`,
+        `done_day`, `note_id` and `item_key` (a note, and optionally one of its checklist items), `created_at`, and `parent` (the task this is a step of: a step has no day, time, repeat or note of its own), `order` (0..1000000, the place the person gave the task among those without a time, or null).
+        Unknown fields are refused.
+      tags:
+        - items
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - data
+              properties:
+                data:
+                  type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: Stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserItem"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    delete:
+      operationId: deleteUserItem
+      summary: Remove one of the signed-in person's items (a missing one is not an error)
+      tags:
+        - items
+      responses:
+        "204":
+          description: Removed
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/diagnostics:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: sendDiagnostics
+      summary: Send an error report the person chose to send
+      description: |
+        The text the app wrote in Settings > Diagnostics (versions, counts, the last errors with emails
+        and tokens taken out). Nothing is sent without the person pressing the button. The server keeps
+        the last 10 reports of each person and the operator reads them (`api admin diagnostics`). Ten
+        reports an hour per person.
+      tags:
+        - diagnostics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiagnosticsReport"
+      responses:
+        "204":
+          description: Kept
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/account/erase:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: eraseAccount
+      summary: Delete my account and everything I made
+      description: |
+        Erases the signed-in person's account for good: their notes (with history, comments,
+        attachments and shares), folders, tasks, devices, connected apps and AI data, the comments they
+        wrote on other people's notes, and their team memberships (a team they were alone in is deleted;
+        otherwise the longest-standing member becomes its owner). Notes other people own that were
+        shared with them are not touched. Every session ends. It cannot be undone, so the email must be
+        typed again, and the password too when the account has one (a Google account has none).
+      tags:
+        - account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EraseAccountRequest"
+      responses:
+        "204":
+          description: Erased
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CurrentPasswordWrong"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/notes/{id}/link:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: getNoteLink
+      summary: The note's link, when it has one (owner)
+      tags:
+        - links
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteLink"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    post:
+      operationId: createNoteLink
+      summary: Turn the note's link on (owner)
+      description: |
+        Anyone who has the link's address can read the note's title and text (not change them) until the
+        link is turned off. Asking again while it is on answers the same link. The address is
+        `/#/s/{token}` on the web version.
+      tags:
+        - links
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteLink"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+    delete:
+      operationId: deleteNoteLink
+      summary: Turn the note's link off (owner)
+      description: The address stops working at once; turning it on again makes a new one.
+      tags:
+        - links
+      responses:
+        "204":
+          description: Turned off
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/public/notes/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 20
+          maxLength: 64
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: openNoteLink
+      summary: Read a note through its link
+      description: |
+        No sign-in. Answers the note's title and its text as Markdown. An address that never existed, one
+        that was turned off and one whose note was deleted all answer the same 404. Not cached, not
+        indexed, and 60 calls a minute per address.
+      tags:
+        - links
+      security: []
+      responses:
+        "200":
+          description: The note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicNote"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/ForbiddenOrMissing"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/push:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: pushInfo
+      summary: The public key a browser subscribes to Web Push with
+      description: |
+        Only present when the server has Web Push turned on (VAPID keys set); without it these three
+        routes answer 404.
+      tags:
+        - push
+      responses:
+        "200":
+          description: The key
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - public_key
+                properties:
+                  public_key:
+                    type: string
+                    description: VAPID public key, URL-safe base64
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/push/subscription:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    put:
+      operationId: pushSubscribe
+      summary: Allow this browser to be sent task reminders when its page is closed
+      description: |
+        The reminders are read in `time_zone` (an IANA name such as `Asia/Ho_Chi_Minh`), because a
+        task's day and time are not tied to a zone. Sending the same `endpoint` again replaces it.
+      tags:
+        - push
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - endpoint
+                - keys
+              properties:
+                endpoint:
+                  type: string
+                  description: The push service's address for this browser (https)
+                keys:
+                  type: object
+                  required:
+                    - p256dh
+                    - auth
+                  properties:
+                    p256dh:
+                      type: string
+                    auth:
+                      type: string
+                  additionalProperties: false
+                time_zone:
+                  type: string
+              additionalProperties: false
+      responses:
+        "204":
+          description: Saved
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/push/unsubscribe:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: pushUnsubscribe
+      summary: Stop sending reminders to a browser
+      description: Removing an address that is not subscribed is not an error.
+      tags:
+        - push
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - endpoint
+              properties:
+                endpoint:
+                  type: string
+              additionalProperties: false
+      responses:
+        "204":
+          description: Removed
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/me/connections:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: listConnections
+      summary: The AI agents the signed-in person has allowed to use their notes
+      description: |
+        Each entry is one agreement made on the consent page (OAuth) with an agent such as Claude: its
+        name and what it may do (`notes:read`, `notes:write`, `tasks:read`, `tasks:write`). Only
+        present when the server has agent access turned on.
+      tags:
+        - connections
+      responses:
+        "200":
+          description: Connections
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectionList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/me/connections/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    delete:
+      operationId: revokeConnection
+      summary: End an agent's access at once
+      description: |
+        The agent's tokens stop working and it must ask the person again. An unknown connection, or one
+        that belongs to someone else, answers like one already ended.
+      tags:
+        - connections
+      responses:
+        "204":
+          description: Ended
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
 components:
   securitySchemes:
     bearerAuth:
@@ -1107,6 +2783,13 @@ components:
         An access token (JWT, valid 15 minutes) from `login`, `refreshTokens` or
         `exchangeLoginCode`. A refresh token is never accepted here.
   parameters:
+    TeamId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     ClientVersion:
       name: X-Client-Version
       in: header
@@ -1178,6 +2861,50 @@ components:
         type: string
         maxLength: 200
   responses:
+    AIConsentRequired:
+      description: "`ai_consent_required`: agree to the AI notice first (`aiConsent`)"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    AIUnavailable:
+      description: "`ai_disabled` (no AI service is configured on this server) or `ai_unavailable` (it did not answer; try later)"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    AttachmentConflict:
+      description: "`conflict` (other bytes under that id), `quota_exceeded` or `note_deleted`"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    ShareConflict:
+      description: "`share_unavailable` (the recipient is the owner or not in the team) or `note_deleted`"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    NotOwner:
+      description: "`not_owner`: only an owner of the team can do this (the caller is a member)"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    InvitationInvalid:
+      description: "`invitation_invalid`: unknown, used, revoked or expired (not told apart)"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    TeamConflict:
+      description: |
+        `team_limit_reached`, `account_limit_reached`, `account_exists`, `invitation_limit_reached`,
+        `already_member`, `last_owner` or `conflict` (the id is used)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
     ValidationFailed:
       description: The request is not valid
       content:
@@ -1291,6 +3018,20 @@ components:
         - folder_cycle
         - folder_unavailable
         - folder_purged
+        - team_limit_reached
+        - account_limit_reached
+        - account_exists
+        - invitation_invalid
+        - invitation_limit_reached
+        - already_member
+        - last_owner
+        - not_owner
+        - share_unavailable
+        - quota_exceeded
+        - ai_disabled
+        - ai_consent_required
+        - ai_cap_reached
+        - ai_unavailable
     ErrorBody:
       type: object
       required:
@@ -1524,6 +3265,8 @@ components:
         - version
         - created_at
         - updated_at
+        - owner_id
+        - access
       properties:
         id:
           type: string
@@ -1564,6 +3307,18 @@ components:
         updated_at:
           type: string
           format: date-time
+        owner_id:
+          type: string
+          format: uuid
+        access:
+          type: string
+          enum:
+            - owner
+            - shared
+          description: |
+            `shared`: someone shared this note with you. You may change its text and title; folder,
+            tags, delete, restore and sharing are the owner's (`403 not_owner`). `folder_id` and
+            `deleted_with` are always null for you.
       additionalProperties: false
     NoteCreate:
       type: object
@@ -1771,6 +3526,7 @@ components:
             - tombstone
             - purged
             - notice
+            - revoked
         note_id:
           type: string
           format: uuid
@@ -1897,4 +3653,925 @@ components:
         next_after:
           type: string
           nullable: true
+      additionalProperties: false
+    TeamRole:
+      type: string
+      enum:
+        - owner
+        - member
+    Team:
+      type: object
+      required:
+        - id
+        - name
+        - role
+        - member_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        role:
+          $ref: "#/components/schemas/TeamRole"
+        member_count:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    TeamList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Team"
+      additionalProperties: false
+    Member:
+      type: object
+      required:
+        - user_id
+        - email
+        - role
+        - joined_at
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        role:
+          $ref: "#/components/schemas/TeamRole"
+        joined_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    TeamDetail:
+      type: object
+      required:
+        - id
+        - name
+        - role
+        - member_count
+        - created_at
+        - updated_at
+        - members
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        role:
+          $ref: "#/components/schemas/TeamRole"
+        member_count:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/Member"
+      additionalProperties: false
+    TeamCreate:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+      additionalProperties: false
+    TeamRename:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+      additionalProperties: false
+    MemberRoleChange:
+      type: object
+      required:
+        - role
+      properties:
+        role:
+          $ref: "#/components/schemas/TeamRole"
+      additionalProperties: false
+    Invitation:
+      type: object
+      required:
+        - id
+        - created_by
+        - created_at
+        - expires_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    InvitationList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invitation"
+      additionalProperties: false
+    NewInvitation:
+      type: object
+      required:
+        - invitation
+        - code
+      properties:
+        invitation:
+          $ref: "#/components/schemas/Invitation"
+        code:
+          type: string
+          pattern: ^ni_[A-Za-z0-9_-]{43}$
+          description: The invitation code, shown only in this answer
+      additionalProperties: false
+    InvitationCode:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          maxLength: 100
+      additionalProperties: false
+    InvitationPreview:
+      type: object
+      required:
+        - team_name
+        - expires_at
+      properties:
+        team_name:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    InvitationAccept:
+      type: object
+      required:
+        - code
+        - email
+        - password
+      properties:
+        code:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          maxLength: 320
+        password:
+          type: string
+          minLength: 12
+          maxLength: 1024
+      additionalProperties: false
+    Share:
+      type: object
+      required:
+        - note_id
+        - recipient_id
+        - recipient_email
+        - team_id
+        - team_name
+        - created_at
+      properties:
+        note_id:
+          type: string
+          format: uuid
+        recipient_id:
+          type: string
+          format: uuid
+        recipient_email:
+          type: string
+        team_id:
+          type: string
+          format: uuid
+        team_name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    ShareList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Share"
+      additionalProperties: false
+    ShareCreate:
+      type: object
+      required:
+        - user_id
+        - team_id
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        team_id:
+          type: string
+          format: uuid
+      additionalProperties: false
+    AffectedShare:
+      type: object
+      required:
+        - note_id
+        - owner_email
+        - recipient_email
+        - title
+      properties:
+        note_id:
+          type: string
+          format: uuid
+        owner_email:
+          type: string
+        recipient_email:
+          type: string
+        title:
+          type: string
+          nullable: true
+          description: Only for notes the caller owns or receives
+      additionalProperties: false
+    AffectedShareList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffectedShare"
+      additionalProperties: false
+    Attachment:
+      type: object
+      required:
+        - id
+        - note_id
+        - kind
+        - mime
+        - name
+        - size
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        note_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - image
+            - file
+        mime:
+          type: string
+          description: Sniffed from the bytes
+        name:
+          type: string
+        size:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    AttachmentList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Attachment"
+      additionalProperties: false
+    AIStatus:
+      type: object
+      required:
+        - enabled
+        - provider
+        - consent_version
+        - consented
+        - usage
+      properties:
+        enabled:
+          type: boolean
+        provider:
+          type: string
+        consent_version:
+          type: integer
+        consented:
+          type: boolean
+        usage:
+          type: object
+          required:
+            - requests
+            - tokens
+            - request_cap
+            - token_cap
+            - resets_at
+          properties:
+            requests:
+              type: integer
+            tokens:
+              type: integer
+              format: int64
+            request_cap:
+              type: integer
+            token_cap:
+              type: integer
+              format: int64
+            resets_at:
+              type: string
+              format: date-time
+          additionalProperties: false
+      additionalProperties: false
+    AIConsent:
+      type: object
+      required:
+        - version
+      properties:
+        version:
+          type: integer
+      additionalProperties: false
+    AISummaryRequest:
+      type: object
+      required:
+        - note_id
+      properties:
+        note_id:
+          type: string
+          format: uuid
+      additionalProperties: false
+    RecallRequest:
+      type: object
+      required:
+        - question
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 500
+        timezone:
+          type: string
+          maxLength: 64
+          description: An IANA time zone name such as `Asia/Ho_Chi_Minh`. UTC when missing or unknown.
+        tag:
+          type: string
+          maxLength: 100
+        limit:
+          type: integer
+          minimum: 0
+          maximum: 20
+          description: The most notes returned. 8 when 0 or missing.
+      additionalProperties: false
+    RecallResult:
+      type: object
+      required:
+        - hits
+        - mode
+        - when
+      properties:
+        hits:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecallHit"
+        mode:
+          type: string
+          enum:
+            - meaning
+            - words
+        when:
+          allOf:
+            - $ref: "#/components/schemas/RecallRange"
+          nullable: true
+          description: The time found in the question, or null.
+      additionalProperties: false
+    RecallRange:
+      type: object
+      required:
+        - from
+        - to
+        - label
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+          description: Exclusive.
+        label:
+          type: string
+          description: The words of the question that were understood as a time.
+      additionalProperties: false
+    RecallHit:
+      type: object
+      required:
+        - note_id
+        - title
+        - tags
+        - updated_at
+        - score
+        - similarity
+        - passages
+      properties:
+        note_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        updated_at:
+          type: string
+          format: date-time
+        score:
+          type: number
+        similarity:
+          type: number
+          description: |
+            Cosine similarity of the closest passage to the question, 0 to 1 (0 when only words were
+            used). The e5 models give most text more than 0.7, so compare hits with each other; it is
+            not a pass mark.
+        passages:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecallPassage"
+      additionalProperties: false
+    RecallPassage:
+      type: object
+      required:
+        - seq
+        - heading
+        - text
+      properties:
+        seq:
+          type: integer
+        heading:
+          type: string
+        text:
+          type: string
+          maxLength: 402
+      additionalProperties: false
+    AIAskRequest:
+      type: object
+      required:
+        - question
+        - note_ids
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        note_ids:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            type: string
+            format: uuid
+      additionalProperties: false
+    AIChatRequest:
+      type: object
+      required:
+        - messages
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items:
+            type: object
+            required:
+              - role
+              - text
+            properties:
+              role:
+                type: string
+                enum:
+                  - user
+                  - assistant
+              text:
+                type: string
+                minLength: 1
+                maxLength: 2000
+                description: At most 1000 characters for `user`
+            additionalProperties: false
+        note_id:
+          type: string
+          format: uuid
+          description: Answer from this one note only (a question asked inside that note)
+        timezone:
+          type: string
+          description: IANA name; "hôm qua" and "tuần trước" count from your midnight
+        allow_extra:
+          type: boolean
+          description: Let the AI add what it knows besides your notes, in `extra`
+      additionalProperties: false
+    AIChatReply:
+      type: object
+      required:
+        - found
+        - points
+        - extra
+        - sources
+        - refused
+      properties:
+        found:
+          type: boolean
+          description: False when the notes do not hold the answer
+        points:
+          type: array
+          items:
+            type: object
+            required:
+              - text
+              - quote
+              - sources
+            properties:
+              text:
+                type: string
+              quote:
+                type: string
+                description: Words from the note that the server found in the cited passages
+              sources:
+                type: array
+                items:
+                  type: integer
+                  minimum: 1
+            additionalProperties: false
+        extra:
+          type: string
+          description: Not from the notes; empty unless `allow_extra` was true
+        sources:
+          type: array
+          description: The notes the points cite
+          items:
+            type: object
+            required:
+              - "n"
+              - note_id
+              - title
+            properties:
+              "n":
+                type: integer
+                minimum: 1
+              note_id:
+                type: string
+                format: uuid
+              title:
+                type: string
+            additionalProperties: false
+        refused:
+          type: boolean
+          description: The AI service declined to answer
+      additionalProperties: false
+    AIAnswer:
+      type: object
+      required:
+        - answer
+        - notes_used
+        - truncated
+        - refused
+      properties:
+        answer:
+          type: string
+          description: Plain text
+        notes_used:
+          type: array
+          items:
+            type: string
+            format: uuid
+        truncated:
+          type: boolean
+        refused:
+          type: boolean
+          description: The AI service declined; `answer` explains it
+      additionalProperties: false
+    ConnectionList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Connection"
+      additionalProperties: false
+    Connection:
+      type: object
+      required:
+        - id
+        - client_name
+        - scopes
+        - created_at
+        - last_used_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        client_name:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+      additionalProperties: false
+    UserItem:
+      type: object
+      required:
+        - kind
+        - id
+        - data
+        - deleted
+        - seq
+        - updated_at
+      properties:
+        kind:
+          type: string
+          enum: [reminder, pin, template, task, page, style]
+        id:
+          type: string
+          format: uuid
+        data:
+          type: object
+          nullable: true
+        deleted:
+          type: boolean
+        seq:
+          type: integer
+          format: int64
+        updated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    UserItemPage:
+      type: object
+      required:
+        - items
+        - next_after
+        - has_more
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserItem"
+        next_after:
+          type: integer
+          format: int64
+        has_more:
+          type: boolean
+      additionalProperties: false
+    Person:
+      type: object
+      required:
+        - user_id
+        - email
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+      additionalProperties: false
+    PersonList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Person"
+      additionalProperties: false
+    Comment:
+      type: object
+      required:
+        - id
+        - author
+        - body
+        - created_at
+        - removed
+      properties:
+        id:
+          type: string
+          format: uuid
+        author:
+          allOf:
+            - $ref: "#/components/schemas/Person"
+          nullable: true
+          description: null when the author's account was removed
+        body:
+          type: string
+          nullable: true
+          description: null for a removed comment
+        created_at:
+          type: string
+          format: date-time
+        removed:
+          type: boolean
+      additionalProperties: false
+    CommentList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Comment"
+      additionalProperties: false
+    AddCommentRequest:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        mentions:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+      additionalProperties: false
+    EraseAccountRequest:
+      type: object
+      required: [confirm_email]
+      properties:
+        confirm_email:
+          type: string
+          description: The account's own email, typed again.
+        password:
+          type: string
+          description: The password; empty for an account without one.
+    DiagnosticsReport:
+      type: object
+      additionalProperties: false
+      required:
+        - app
+        - platform
+        - report
+      properties:
+        app:
+          type: string
+          maxLength: 64
+          description: The app's version
+        platform:
+          type: string
+          enum:
+            - android
+            - ios
+            - web
+        report:
+          type: string
+          minLength: 1
+          maxLength: 20000
+    NoteLink:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - created_at
+      properties:
+        token:
+          type: string
+          description: The secret part of the link's address (43 URL-safe characters).
+        created_at:
+          type: string
+          format: date-time
+        url:
+          type: string
+          description: The address to give out, present when the server knows where the web version is (WEB_URL).
+    PublicNote:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - markdown
+        - updated_at
+      properties:
+        title:
+          type: string
+        markdown:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+    Version:
+      type: object
+      required:
+        - id
+        - started_at
+        - ended_at
+        - preview
+        - bytes
+        - authors
+      properties:
+        id:
+          type: integer
+          format: int64
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+          description: When the session's last edit was made (the time this version shows)
+        preview:
+          type: string
+        bytes:
+          type: integer
+        authors:
+          type: array
+          items:
+            type: object
+            required:
+              - user_id
+              - email
+            properties:
+              user_id:
+                type: string
+                format: uuid
+              email:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+    VersionList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Version"
+      additionalProperties: false
+    VersionState:
+      type: object
+      required:
+        - id
+        - state
+      properties:
+        id:
+          type: integer
+          format: int64
+        state:
+          type: string
+          format: byte
+          description: The Yjs (version 1) state of the body, base64
       additionalProperties: false

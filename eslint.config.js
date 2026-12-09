@@ -7,6 +7,11 @@ export default tseslint.config(
     ignores: [
       "**/node_modules/**",
       "**/dist/**",
+      "apps/web/dist-e2e-*/**",
+      "apps/web/dist-preview/**",
+      "assets/brand/tools/**",
+      "test-results/**",
+      "playwright-report/**",
       "**/build/**",
       "**/.expo/**",
       "**/android/**",
@@ -20,12 +25,21 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     // Node scripts and config files.
-    files: ["scripts/**", "*.config.*", "apps/mobile/src/test-support/**"],
+    files: ["scripts/**", "*.config.*", "apps/mobile/src/test-support/**", "apps/mobile/e2e/**"],
     languageOptions: { globals: globals.node },
   },
   {
+    // The web version's service worker.
+    files: ["apps/web/public/sw.js"],
+    languageOptions: { globals: globals.serviceworker },
+  },
+  {
     // CommonJS files that Metro loads (the bundler config and its shim).
-    files: ["apps/mobile/shims/*.js", "apps/mobile/metro.config.js"],
+    files: [
+      "apps/mobile/shims/*.js",
+      "apps/mobile/metro.config.js",
+      "apps/mobile/targets/*/expo-target.config.js",
+    ],
     languageOptions: { sourceType: "commonjs", globals: globals.node },
   },
   {

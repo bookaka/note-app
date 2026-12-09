@@ -1,0 +1,795 @@
+/** One note: title, trail, sub-pages, the editor and an actions sheet. */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import * as Y from "yjs";
+import { DocHost } from "../../mobile/src/doc-host";
+import { errorKey } from "../../mobile/src/errors";
+import { exportFileName, toHtml, toMarkdown } from "../../mobile/src/export";
+import { translate } from "../../mobile/src/i18n";
+import type { FolderNode } from "../../mobile/src/store";
+import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
+import { MAX_MARKDOWN_CHARS } from "@note/shared";
+import { CursorBoard } from "../../mobile/src/cursors";
+import type { PresentUser } from "../../mobile/src/sync/live";
+import { saveStateKey } from "../../mobile/src/sync/banner";
+import { transcriptToMessage } from "../../mobile/src/dictation";
+import { useTasks } from "../../mobile/src/tasks/use-tasks";
+import { useDocEmpty } from "../../mobile/src/doc-empty";
+import { STARTERS, starterMarkdown, type StarterId } from "../../mobile/src/note-starters";
+import { plainText } from "../../mobile/src/note-text";
+import { restoreStored } from "../../mobile/src/versions";
+import { stateOf } from "../../mobile/src/templates";
+import { AttachmentTooLargeError } from "../../mobile/src/store/attachments";
+import { editorHtml } from "./editor-html";
+import { tileStyle } from "./notes";
+import { FileTooLargeError, imageDataUri, keepFile, keepImage, openFile } from "./files";
+import { AiPanel, CommentsPanel, HistoryPanel, SharePanel } from "./panels";
+import { canDictate, canRead, dictate, readAloud } from "./speech";
+import { FrameBridge } from "./frame-bridge";
+import { useSession, useSyncStatus } from "./sync";
+import { StylePicker } from "./style-picker";
+import { download, Icon, NameSheet, Sheet, go } from "./ui";
+import { showToast } from "./toast";
+
+function flatten(nodes: FolderNode[], depth = 0): { id: string; label: string }[] {
+  return nodes.flatMap((n) => [
+    { id: n.id, label: `${"— ".repeat(depth)}${n.name}` },
+    ...flatten(n.children, depth + 1),
+  ]);
+}
+
+const STARTER_LABEL = {
+  meeting: "starterMeeting",
+  checklist: "starterChecklist",
+  journal: "starterJournal",
+} as const satisfies Record<StarterId, string>;
+
+export function NotePage({ id }: { id: string }) {
+  const { t, lang } = useT();
+  const store = useStore();
+  const { state, followNote, sendBodies, sendCursor, attachments, syncNow, session } = useSession();
+  const [present, setPresent] = useState<PresentUser[]>([]);
+  const saveKey = saveStateKey(useSyncStatus());
+  const open = useRef(true);
+  useEffect(() => () => void (open.current = false), []);
+  const note = useStoreQuery((s) => s.getNote(id));
+  const prefs = useStoreQuery((s) => s.notePrefs(id));
+  const trail = useStoreQuery((s) => s.ancestorsOf(id));
+  const folder = useStoreQuery((s) => {
+    const f = s.getNote(id)?.folderId;
+    return f ? s.getFolder(f) : undefined;
+  });
+  /** One step back: the parent note, else its folder, else all the notes. */
+  const parentNote = trail[trail.length - 1];
+  const backHref = parentNote
+    ? `#/note/${parentNote.id}`
+    : folder
+      ? `#/notes/${folder.id}`
+      : "#/notes";
+  const subPages = useStoreQuery((s) => s.listChildNotes(id));
+  const folderTree = useStoreQuery((s) => s.folderTree());
+  const nestTargets = useStoreQuery((s) => s.recentNotes(30)).filter((n) => n.id !== id);
+  const links = useStoreQuery((s) => s.noteLinks(id));
+  const noteStyle = useStoreQuery((s) => s.listStyles()[id]);
+  const [title, setTitle] = useState(note?.title ?? "");
+  // the title wraps onto more lines instead of being cut off at the edge of a phone
+  const titleBox = useRef<HTMLTextAreaElement>(null);
+  const fitTitle = () => {
+    const el = titleBox.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  };
+  useLayoutEffect(fitTitle, [title]);
+  useEffect(() => {
+    window.addEventListener("resize", fitTitle);
+    return () => window.removeEventListener("resize", fitTitle);
+  }, []);
+  const [panel, setPanel] = useState<
+    | "menu"
+    | "tags"
+    | "move"
+    | "nest"
+    | "share"
+    | "comments"
+    | "history"
+    | "ai"
+    | "template"
+    | "link"
+    | "read"
+    | "style"
+    | null
+  >(null);
+  const [reading, setReading] = useState<(() => void) | null>(null);
+  const [listening, setListening] = useState<(() => void) | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const attachRef = useRef<(kind: "image" | "file", file: File | undefined) => void>(
+    () => undefined,
+  );
+  const [zoom, setZoom] = useState<string | null>(null);
+  const anyInput = useRef<HTMLInputElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const bridge = useMemo(() => new FrameBridge(), []);
+  const host = useMemo(
+    () =>
+      new DocHost({
+        bridge,
+        persistence: {
+          load: () => store.loadBody(id),
+          append: (update, text) => {
+            store.appendBody(id, update, text);
+            sendBodies(id);
+          },
+          storeRemote: (update) => store.storeRemoteBody(id, update),
+        },
+      }),
+    [bridge, store, id, sendBodies],
+  );
+  const empty = useDocEmpty(host.doc);
+  const { tasks: allTasks } = useTasks();
+  const fromHere = allTasks.filter((x) => x.noteId === id && x.doneDay === null).length;
+  useEffect(() => {
+    bridge.attach(frame.current);
+    void host.start();
+    store.markOpened(id);
+    return () => {
+      void host.stop();
+      bridge.attach(null);
+    };
+  }, [bridge, host, store, id]);
+  // The page's colours and language reach the editor.
+  const themeSetting = useStoreQuery((s) => s.getSetting("theme"));
+  useEffect(() => {
+    const send = () => {
+      const css = getComputedStyle(document.documentElement);
+      const v = (name: string) => css.getPropertyValue(name).trim();
+      const dark = v("--scheme") === "dark";
+      bridge.send({
+        type: "theme",
+        theme: {
+          dark,
+          bg: v("--surface"),
+          text: v("--text"),
+          muted: v("--muted"),
+          accent: v("--accent"),
+          accentSoft: v("--accent-soft"),
+          hairline: v("--hair"),
+          fill: v("--fill"),
+          surface: v("--surface"),
+          glass: v("--surface"),
+        },
+      } as never);
+      bridge.send({ type: "locale", lang } as never);
+    };
+    const off = bridge.onMessage((m) => m.type === "ready" && send());
+    send();
+    return off;
+  }, [bridge, lang, themeSetting]);
+  // The [[ menu lists the other notes by title.
+  const otherTitles = useStoreQuery((s) =>
+    s
+      .listNotes({ kind: "all" })
+      .filter((n) => n.id !== id)
+      .map((n) => n.title.trim())
+      .filter((x) => x !== "")
+      .slice(0, 2000),
+  );
+  const titlesKey = otherTitles.join("\u0001");
+  useEffect(() => {
+    const send = () =>
+      bridge.send({
+        type: "noteTitles",
+        titles: titlesKey === "" ? [] : titlesKey.split("\u0001"),
+      } as never);
+    send();
+    return bridge.onMessage((m) => m.type === "ready" && send());
+  }, [bridge, titlesKey]);
+  // The editor asks for the images it shows and for files to open (att:<id>).
+  useEffect(
+    () =>
+      bridge.onMessage((m) => {
+        if (m.type === "needAsset") {
+          void attachments
+            .localFile(id, m.id, { kind: "image", name: "" })
+            .then((a) => (a.localUri ? imageDataUri(a.localUri) : ""))
+            .catch(() => "")
+            .then((uri) => bridge.send({ type: "asset", id: m.id, uri }));
+        } else if (m.type === "pasteFile") {
+          // pasted or dropped into the note: kept as an attachment like one picked from the menu
+          const bin = atob(m.data);
+          const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+          const file = new File([bytes], m.name, { type: m.mime });
+          attachRef.current(/^image\/(png|jpeg|gif|webp)$/.test(m.mime) ? "image" : "file", file);
+        } else if (m.type === "viewImage") {
+          void attachments
+            .localFile(id, m.id, { kind: "image", name: "" })
+            .then((a) => (a.localUri ? imageDataUri(a.localUri) : ""))
+            .then((uri) => uri && setZoom(uri))
+            .catch(() => showToast(t("attachmentUnavailable")));
+        } else if (m.type === "openAsset") {
+          void attachments
+            .localFile(id, m.id, { kind: "file", name: "" })
+            .then((a) => (a.localUri ? openFile(a.localUri, a.name) : undefined))
+            .catch(() => showToast(t("attachmentUnavailable")));
+        }
+      }),
+    [bridge, attachments, id, t],
+  );
+  // While signed in the open note follows the live socket: other people's edits show at once, and
+  // so do their cursors and who is here.
+  useEffect(() => {
+    if (state !== "signed_in") return;
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    const board = new CursorBoard();
+    const showCursors = () => bridge.send({ type: "cursors", cursors: board.list() });
+    const offCursor = bridge.onMessage((m) => {
+      if (m.type === "cursor") sendCursor(id, m.cursor);
+    });
+    const expiry = setInterval(() => {
+      if (board.expire(Date.now())) showCursors();
+    }, 15_000);
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      stop = followNote(id, Y.encodeStateVector(host.doc), (u) => host.applyRemote(u), {
+        onPresence: (users) => {
+          setPresent(users);
+          if (board.keepPresent(new Set(users.map((u) => u.userId)))) showCursors();
+        },
+        onCursor: (c) => {
+          if (board.put(c, Date.now())) showCursors();
+        },
+        stateVector: () => Y.encodeStateVector(host.doc),
+      });
+      sendBodies(id);
+    });
+    return () => {
+      cancelled = true;
+      offCursor();
+      clearInterval(expiry);
+      sendCursor(id, null);
+      stop?.();
+      setPresent([]);
+    };
+  }, [state, id, host, bridge, followNote, sendBodies, sendCursor]);
+  useEffect(() => {
+    if (!note || title === note.title) return;
+    const timer = setTimeout(() => store.updateNote(id, { title }), 500);
+    return () => clearTimeout(timer);
+  }, [title, note, store, id]);
+
+  if (!note)
+    return (
+      <div className="page">
+        <div className="empty">{t("noNotes")}</div>
+      </div>
+    );
+  const fail = (e: unknown) => showToast(translate(lang, errorKey(e)));
+  const addSubPage = () => {
+    try {
+      const child = store.createNote({ folderId: note.folderId });
+      store.setParent(child.id, id);
+      go(`#/note/${child.id}`);
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const attach = (kind: "image" | "file", file: File | undefined) => {
+    if (!file) return;
+    const attachmentId = crypto.randomUUID();
+    void (kind === "image" ? keepImage(attachmentId, file) : keepFile(attachmentId, file))
+      .then((picked) => {
+        store.addAttachment({ ...picked, id: attachmentId, noteId: id });
+        bridge.send({
+          type: "command",
+          command:
+            picked.kind === "image"
+              ? { name: "insertImage", uri: `att:${attachmentId}` }
+              : {
+                  name: "insertFile",
+                  id: attachmentId,
+                  label: `${picked.name} (${Math.max(1, Math.round(picked.size / 1024))} KB)`,
+                },
+        });
+        void syncNow().catch(() => undefined);
+      })
+      .catch((e: unknown) =>
+        showToast(
+          t(
+            e instanceof FileTooLargeError || e instanceof AttachmentTooLargeError
+              ? "attachmentTooLarge"
+              : errorKey(e),
+          ),
+        ),
+      );
+  };
+  // Print or save as PDF: the note as a clean page in a new tab, with the print dialog opened.
+  const printNote = () => {
+    const html = toHtml(host.doc, note.title).replace(
+      "</body>",
+      '<script>addEventListener("load",function(){setTimeout(function(){print()},300)})</script></body>',
+    );
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    const w = window.open(url, "_blank");
+    if (!w) showToast(t("webPopupBlocked"));
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+  attachRef.current = attach;
+  const startReading = () => {
+    const text = [note.title, plainText(host.doc)].filter((x) => x.trim()).join(". ");
+    if (!text) return;
+    const stop = readAloud(text, lang, () => setReading(null));
+    setReading(() => stop);
+  };
+  const toggleDictation = () => {
+    if (listening) {
+      listening();
+      setListening(null);
+      return;
+    }
+    const stop = dictate(
+      lang,
+      (text) => {
+        const message = transcriptToMessage(text);
+        if (message) bridge.send(message);
+      },
+      () => setListening(null),
+    );
+    setListening(() => stop);
+  };
+  const importMarkdown = (file: File | undefined) => {
+    if (!file) return;
+    void file.text().then((text) => {
+      if (text.length > MAX_MARKDOWN_CHARS) showToast(t("markdownTooLarge"));
+      else bridge.send({ type: "command", command: { name: "insertMarkdown", markdown: text } });
+    });
+  };
+  const saveTemplate = () => {
+    const name = note.title.trim() || t("emptyNote");
+    try {
+      store.saveTemplate(name, stateOf(store.loadBody(id)));
+      showToast(`${t("saveAsTemplate")}: ${name}`);
+    } catch (e) {
+      fail(e);
+    }
+  };
+  /** Moves or nests the note; the message offers Undo, which puts it back where it was. */
+  const relocate = (change: () => void) => {
+    const folder = note.folderId;
+    const parent = store.parentOf(id);
+    try {
+      change();
+    } catch (e) {
+      fail(e);
+      return;
+    }
+    showToast(t("noteMoved"), {
+      label: t("undo"),
+      run: () => {
+        try {
+          store.moveNote(id, folder);
+          store.setParent(id, parent);
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
+  };
+  const remove = () => {
+    store.deleteNote(id);
+    showToast(t("noteDeleted"), { label: t("undo"), run: () => store.restoreNote(id) });
+    go(note.folderId ? `#/notes/${note.folderId}` : "#/notes");
+  };
+  const action = (icon: string, label: string, fn: () => void, danger = false) => (
+    <button
+      className={`menu-row${danger ? " danger" : ""}`}
+      onClick={() => {
+        setPanel(null);
+        fn();
+      }}
+    >
+      <Icon name={icon} size={18} /> {label}
+    </button>
+  );
+
+  return (
+    <div className="page editor">
+      {/* where this note is, always: Notes, its folder and its parents, with a way back one step */}
+      <nav className="crumbs" aria-label={t("webBreadcrumb")}>
+        <a className="crumb-back" href={backHref} aria-label={t("webBack")} title={t("webBack")}>
+          <Icon name="chevronLeft" size={18} />
+        </a>
+        <ol>
+          <li>
+            <a href="#/notes">{t("tabNotes")}</a>
+          </li>
+          {folder && (
+            <li>
+              <a href={`#/notes/${folder.id}`}>{folder.name}</a>
+            </li>
+          )}
+          {trail.map((a) => (
+            <li key={a.id}>
+              <a href={`#/note/${a.id}`}>{a.title.trim() || t("emptyNote")}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <div className="hero">
+        {noteStyle?.icon && (
+          <span className="title-icon" style={tileStyle(noteStyle.color)}>
+            {noteStyle.icon}
+          </span>
+        )}
+        <textarea
+          ref={titleBox}
+          rows={1}
+          className="titleinput grow"
+          value={title}
+          placeholder={t("titlePlaceholder")}
+          aria-label={t("titlePlaceholder")}
+          onChange={(e) => setTitle(e.target.value.replace(/\r?\n/g, " "))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault(); // one title, however many lines it wraps to
+          }}
+        />
+        <button
+          className="icon-btn round"
+          aria-label={prefs.pinned ? t("unpinNote") : t("pinNote")}
+          aria-pressed={prefs.pinned}
+          onClick={() => store.setPinned(id, !prefs.pinned)}
+        >
+          <Icon name="bookmark" />
+        </button>
+        <button className="icon-btn round" aria-label={t("more")} onClick={() => setPanel("menu")}>
+          <Icon name="more" />
+        </button>
+      </div>
+      {saveKey !== null && (
+        <div className="sub save-state" role="status" aria-live="polite">
+          {t(saveKey)}
+        </div>
+      )}
+      {present.filter((u) => u.userId !== session.userId).length > 0 && (
+        <div className="sub" role="status" aria-live="polite">
+          {t("alsoHere", {
+            names: present
+              .filter((u) => u.userId !== session.userId)
+              .map((u) => u.email || u.userId.slice(0, 8))
+              .join(", "),
+          })}
+        </div>
+      )}
+      {note.tags.length > 0 && (
+        <div className="chips">
+          {note.tags.map((x) => (
+            <a key={x} className="chip" href={`#/tag/${encodeURIComponent(x)}`}>
+              #{x}
+            </a>
+          ))}
+        </div>
+      )}
+      <div className="chips">
+        {subPages.map((c) => (
+          <a key={c.id} className="chip" href={`#/note/${c.id}`}>
+            <Icon name="note" size={14} /> {c.title.trim() || t("emptyNote")}
+            {c.childCount > 0 ? ` · ${c.childCount}` : ""}
+          </a>
+        ))}
+        {!note.shared && (
+          <button className="chip dashed" onClick={addSubPage}>
+            <Icon name="plus" size={14} /> {t("addSubPage")}
+          </button>
+        )}
+      </div>
+      {(links.outgoing.length > 0 || links.backlinks.length > 0) && (
+        <div className="links-box">
+          {links.outgoing.length > 0 && (
+            <div className="chips">
+              <span className="label-s">{t("noteLinksTitle")}</span>
+              {links.outgoing.map((l) =>
+                l.id ? (
+                  <a key={l.title} className="chip" href={`#/note/${l.id}`}>
+                    <Icon name="link" size={14} /> {l.title}
+                  </a>
+                ) : (
+                  <button
+                    key={l.title}
+                    className="chip dashed"
+                    onClick={() =>
+                      go(
+                        `#/note/${store.createNote({ title: l.title, folderId: note.folderId }).id}`,
+                      )
+                    }
+                  >
+                    <Icon name="plus" size={14} /> {t("createLinked", { title: l.title })}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
+          {links.backlinks.length > 0 && (
+            <div className="chips">
+              <span className="label-s">{t("mentionedIn")}</span>
+              {links.backlinks.map((b) => (
+                <a key={b.id} className="chip" href={`#/note/${b.id}`}>
+                  <Icon name="note" size={14} /> {b.title.trim() || t("emptyNote")}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {fromHere > 0 && (
+        <a className="note-tasks" href="#/">
+          <Icon name="task" size={16} /> {t("noteTasksBanner", { n: fromHere })}
+        </a>
+      )}
+      {empty && (
+        <div className="empty-hint" aria-live="polite">
+          <b>{t("emptyNoteHint")}</b>
+          <span>{t("emptyNoteBlocks")}</span>
+          <span>{t("emptyNoteLink")}</span>
+          <span className="starters">
+            {STARTERS.map((id) => (
+              <button
+                key={id}
+                className="btn small ghost"
+                onClick={() =>
+                  bridge.send({
+                    type: "command",
+                    command: { name: "insertMarkdown", markdown: starterMarkdown(id, lang) },
+                  })
+                }
+              >
+                {t(STARTER_LABEL[id])}
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
+      <iframe
+        ref={frame}
+        className="editor"
+        title={note.title || t("emptyNote")}
+        sandbox="allow-scripts"
+        srcDoc={editorHtml}
+      />
+
+      {panel === "menu" && (
+        <Sheet title={note.title.trim() || t("emptyNote")} onClose={() => setPanel(null)}>
+          <div className="menu">
+            <div className="label">{t("menuGroupNote")}</div>
+            {!note.shared && action("folder", t("moveTo"), () => setPanel("move"))}
+            {!note.shared && action("hash", t("editTags"), () => setPanel("tags"))}
+            {!note.shared && action("note", t("addSubPage"), addSubPage)}
+            {!note.shared && action("layers", t("nestUnder"), () => setPanel("nest"))}
+            {!note.shared && action("link", t("linkToNote"), () => setPanel("link"))}
+            {!note.shared && action("droplet", t("styleMenu"), () => setPanel("style"))}
+            {trail.length > 0 &&
+              action("chevronLeft", t("makeTopLevel"), () => {
+                relocate(() => store.setParent(id, null));
+              })}
+            {!note.shared && action("copy", t("saveAsTemplate"), saveTemplate)}
+            <div className="label">{t("menuGroupShare")}</div>
+            {state === "signed_in" &&
+              !note.shared &&
+              action("users", t("share"), () => setPanel("share"))}
+            {action("book", t("webReadingView"), () => setPanel("read"))}
+            {action("printer", t("webPrint"), printNote)}
+            {action("download", t("webDownloadMd"), () =>
+              download(
+                `${exportFileName(note.title, "note")}.md`,
+                toMarkdown(host.doc, note.title),
+              ),
+            )}
+            {!note.shared && action("image", t("addImage"), () => imageInput.current?.click())}
+            {!note.shared && action("paperclip", t("attachFile"), () => anyInput.current?.click())}
+            {action("upload", t("importMarkdown"), () => fileInput.current?.click())}
+            <div className="label">{t("menuGroupAi")}</div>
+            {canRead() &&
+              (reading
+                ? action("x", t("stopReading"), () => reading())
+                : action("mic", t("readAloud"), startReading))}
+            {canDictate() && action("mic", t("dictate"), toggleDictation)}
+            {state === "signed_in" && action("spark", t("aiSummary"), () => setPanel("ai"))}
+            {state === "signed_in" &&
+              note.version > 0 &&
+              action("message", t("chatAboutThis"), () => go(`#/ask/${id}`))}
+            {state === "signed_in" && (
+              <>
+                <div className="label">{t("menuGroupHistory")}</div>
+                {action("message", t("comments"), () => setPanel("comments"))}
+                {action("clock", t("versionHistory"), () => setPanel("history"))}
+              </>
+            )}
+            <div className="label">{t("menuGroupDanger")}</div>
+            {action("trash", t("delete"), remove, true)}
+          </div>
+        </Sheet>
+      )}
+      {zoom && (
+        <div
+          className="lightbox"
+          role="dialog"
+          aria-label={t("addImage")}
+          onClick={() => setZoom(null)}
+        >
+          <img src={zoom} alt="" />
+          <button className="icon-btn round" aria-label={t("close")} onClick={() => setZoom(null)}>
+            <Icon name="x" />
+          </button>
+        </div>
+      )}
+      {panel === "style" && (
+        <StylePicker
+          title={t("styleMenu")}
+          initial={noteStyle}
+          onSave={(st) => store.setStyle(id, st)}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel === "read" && (
+        <Sheet title={note.title.trim() || t("emptyNote")} onClose={() => setPanel(null)} wide>
+          <iframe
+            className="reader"
+            title={t("webReadingView")}
+            sandbox=""
+            srcDoc={toHtml(host.doc, note.title)}
+          />
+          <div className="actions">
+            <span className="grow" />
+            <button className="btn ghost" onClick={printNote}>
+              <Icon name="printer" size={16} /> {t("webPrint")}
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {panel === "share" && <SharePanel noteId={id} onClose={() => setPanel(null)} />}
+      {panel === "comments" && <CommentsPanel noteId={id} onClose={() => setPanel(null)} />}
+      {panel === "history" && (
+        <HistoryPanel
+          noteId={id}
+          currentText={plainText(host.doc)}
+          onRestore={(st) => {
+            const before = host.restore(st);
+            showToast(
+              t("versionRestored"),
+              before
+                ? {
+                    label: t("undo"),
+                    // after the note was left its editor is gone: undo on the stored text instead
+                    run: () =>
+                      open.current ? host.restore(before) : restoreStored(store, id, before),
+                  }
+                : undefined,
+            );
+          }}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel === "ai" && (
+        <AiPanel noteId={id} version={note.version} onClose={() => setPanel(null)} />
+      )}
+      <input
+        ref={imageInput}
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        hidden
+        onChange={(e) => {
+          attach("image", e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={anyInput}
+        type="file"
+        hidden
+        onChange={(e) => {
+          attach("file", e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".md,.markdown,.txt,text/markdown,text/plain"
+        hidden
+        onChange={(e) => {
+          importMarkdown(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      {panel === "tags" && (
+        <NameSheet
+          title={t("editTags")}
+          initial={note.tags.join(", ")}
+          placeholder="work, ideas"
+          submitLabel={t("save")}
+          cancelLabel={t("cancel")}
+          onSubmit={(v) => {
+            try {
+              store.updateNote(id, {
+                tags: v
+                  .split(",")
+                  .map((x) => x.trim())
+                  .filter(Boolean),
+              });
+            } catch (e) {
+              fail(e);
+            }
+          }}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel === "move" && (
+        <Sheet title={t("moveTo")} onClose={() => setPanel(null)}>
+          <div className="menu">
+            <button
+              className="menu-row"
+              onClick={() => {
+                relocate(() => store.moveNote(id, null));
+                setPanel(null);
+              }}
+            >
+              {t("topLevel")}
+            </button>
+            {flatten(folderTree).map((f) => (
+              <button
+                key={f.id}
+                className="menu-row"
+                onClick={() => {
+                  relocate(() => store.moveNote(id, f.id));
+                  setPanel(null);
+                }}
+              >
+                <Icon name="folder" size={18} /> {f.label}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+      {panel === "link" && (
+        <Sheet title={t("linkToNote")} onClose={() => setPanel(null)}>
+          <div className="menu">
+            {nestTargets
+              .filter((n) => n.title.trim() !== "")
+              .map((n) => (
+                <button
+                  key={n.id}
+                  className="menu-row"
+                  onClick={() => {
+                    bridge.send({
+                      type: "command",
+                      command: { name: "insertText", text: `[[${n.title.trim()}]]` },
+                    });
+                    setPanel(null);
+                  }}
+                >
+                  <Icon name="note" size={18} /> {n.title.trim()}
+                </button>
+              ))}
+          </div>
+        </Sheet>
+      )}
+      {panel === "nest" && (
+        <Sheet title={t("nestUnder")} onClose={() => setPanel(null)}>
+          <div className="menu">
+            {nestTargets.map((n) => (
+              <button
+                key={n.id}
+                className="menu-row"
+                onClick={() => {
+                  relocate(() => store.setParent(id, n.id));
+                  setPanel(null);
+                }}
+              >
+                <Icon name="note" size={18} /> {n.title.trim() || t("emptyNote")}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </div>
+  );
+}

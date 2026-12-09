@@ -16,10 +16,10 @@ describe("scripts/api.mjs", () => {
   it("reports the Go and Docker versions (T3: versions are checked)", () => {
     const result = run("versions");
     expect(result.stdout).toContain("go version");
-  });
+  }, 60_000); // runs the Go and Docker tools: slow when the machine is busy
 
   it("fmt-check passes on the repository's Go files", () => {
     const result = run("fmt-check");
     expect(result.status).toBe(0);
-  });
+  }, 60_000);
 });

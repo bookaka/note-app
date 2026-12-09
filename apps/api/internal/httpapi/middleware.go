@@ -93,7 +93,7 @@ func (r *Router) cors() gin.HandlerFunc {
 				return
 			}
 			c.Header("Access-Control-Allow-Origin", origin)
-			c.Header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 			c.Header("Access-Control-Allow-Headers", corsAllowHeaders)
 			c.Header("Access-Control-Max-Age", "600")
 			c.Header("Vary", "Origin")

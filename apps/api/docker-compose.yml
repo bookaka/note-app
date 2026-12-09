@@ -1,4 +1,7 @@
 # Local development stack for the Go API. Run from apps/api (or with `pnpm api:up`).
+# Profiles: default (db + api), "tls" (Caddy in front), "test" (throwaway test database and the
+# race-detector run; used by `pnpm api:test-int`, `pnpm api:test-race`, `pnpm sync:e2e`,
+# `pnpm db:restore-drill`).
 # The database password is never stored here: set POSTGRES_PASSWORD in your shell or in a
 # git-ignored apps/api/.env (compose reads it automatically). Nothing is published beyond localhost.
 #
@@ -25,7 +28,43 @@ x-api: &api
     MIN_APP_VERSION: ${MIN_APP_VERSION:-}
     PURGE_INTERVAL: ${PURGE_INTERVAL:-1h}
     TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    # AI agents (MCP, docs/agents.md): off unless MCP_ENABLED=true; PUBLIC_BASE_URL is the https address
+    # agents reach the server at.
+    MCP_ENABLED: ${MCP_ENABLED:-}
+    PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+    # Where the web version is served: note links are built from it (https://notes.example.com)
+    WEB_URL: ${WEB_URL:-}
     JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-}
+    # Web Push reminders for closed web pages: off without the keys (`api admin vapid` makes them).
+    VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+    VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+    VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    # The audit lines also go to a file on their own volume, outside the database, so a restore
+    # drill can replay what happened after a backup (pnpm db:restore-drill).
+    AUDIT_LOG_PATH: /var/log/note/audit.log
+    # Attachment bytes (P6): back this volume up together with the database.
+    ATTACHMENTS_DIR: /var/lib/note/attachments
+    ATTACHMENT_QUOTA_BYTES: ${ATTACHMENT_QUOTA_BYTES:-1073741824}
+    # fs (the volume above) or r2 (a Cloudflare R2 bucket; the volume then holds uploads on their way).
+    ATTACHMENTS_STORE: ${ATTACHMENTS_STORE:-fs}
+    R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+    R2_ENDPOINT: ${R2_ENDPOINT:-}
+    R2_BUCKET: ${R2_BUCKET:-}
+    R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+    R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+    AI_PROVIDER: ${AI_PROVIDER:-}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GEMINI_MODEL: ${GEMINI_MODEL:-}
+    GEMINI_BASE_URL: ${GEMINI_BASE_URL:-}
+    AI_DAILY_REQUESTS: ${AI_DAILY_REQUESTS:-20}
+    AI_DAILY_TOKENS: ${AI_DAILY_TOKENS:-200000}
+    # Asking your notes: the embedding service below turns note text into vectors (nothing leaves
+    # this machine). Empty turns the index and the search by meaning off.
+    EMBED_URL: ${EMBED_URL:-http://embed:80}
+    EMBED_MODEL: ${EMBED_MODEL:-intfloat/multilingual-e5-small}
+  volumes:
+    - auditlog:/var/log/note
+    - attachments:/var/lib/note/attachments
   read_only: true
   cap_drop: [ALL]
   security_opt:
@@ -35,7 +74,7 @@ x-api: &api
 
 services:
   db:
-    image: postgres:17-alpine@sha256:c7526c0f6c3f30260a563d7bcf8ad778effac59a44f8ffa86678c35418338609
+    image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
     environment:
       POSTGRES_USER: note
       POSTGRES_DB: note
@@ -49,6 +88,38 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+    restart: unless-stopped
+
+  # Text embeddings (Hugging Face text-embeddings-inference, CPU). The model is downloaded once into
+  # the embeddata volume; the text of your notes is only ever sent here, on this machine.
+  embed:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8@sha256:8de25e75ce39617f17f2f6c77d60a4f75b65e779ed5005420eb1400072a15c1c
+    command:
+      [
+        "--model-id",
+        "${EMBED_MODEL:-intfloat/multilingual-e5-small}",
+        "--port",
+        "80",
+        "--max-client-batch-size",
+        "16",
+        "--max-batch-tokens",
+        "1024",
+        "--max-batch-requests",
+        "2",
+        "--tokenization-workers",
+        "1",
+      ]
+    ports:
+      - "127.0.0.1:${EMBED_PORT:-8090}:80"
+    volumes:
+      - embeddata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:80/health || exit 1"]
+      # the first start downloads the model (a slow line can take many minutes)
+      start_period: 20m
+      interval: 5s
+      timeout: 3s
+      retries: 60
     restart: unless-stopped
 
   api:
@@ -90,6 +161,63 @@ services:
         ipv4_address: 172.30.77.10
     restart: unless-stopped
 
+  # ---- Profile "test": throwaway Postgres and the race-detector run (no data outside memory) ----
+  # The integration tests, `pnpm sync:e2e` and `pnpm db:restore-drill` use this when
+  # TEST_DATABASE_ADMIN_URL is not set (scripts/testdb.mjs starts it). Its data lives in memory and
+  # is gone when it stops; it is reachable only from this PC. Trust auth is acceptable only because of
+  # both (the same as the CI service).
+  testdb:
+    image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    profiles: [test]
+    environment:
+      POSTGRES_USER: note
+      POSTGRES_DB: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+    # Durability settings off: this database is thrown away (faster tests).
+    command:
+      [
+        "postgres",
+        "-c",
+        "max_connections=300",
+        "-c",
+        "fsync=off",
+        "-c",
+        "synchronous_commit=off",
+        "-c",
+        "full_page_writes=off",
+      ]
+    tmpfs:
+      - /var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${TEST_DB_PORT:-55432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U note -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The Go tests with the race detector (needs cgo, so Linux): `pnpm api:test-race`.
+  gotest:
+    image: golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab
+    profiles: [test]
+    depends_on:
+      testdb:
+        condition: service_healthy
+    working_dir: /src
+    volumes:
+      - .:/src
+      - gomodcache:/go/pkg/mod
+      - gobuildcache:/root/.cache/go-build
+    environment:
+      CGO_ENABLED: "1"
+      TEST_DATABASE_ADMIN_URL: postgres://note@testdb:5432/postgres?sslmode=disable
+    command:
+      [
+        "sh",
+        "-c",
+        "apk add --no-cache build-base >/dev/null && go test -race -tags integration -count=1 ./...",
+      ]
+
 networks:
   tls:
     ipam:
@@ -98,5 +226,10 @@ networks:
 
 volumes:
   dbdata:
+  embeddata:
+  auditlog:
+  attachments:
+  gomodcache:
+  gobuildcache:
   caddydata:
   caddyconfig:

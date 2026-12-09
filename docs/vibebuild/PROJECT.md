@@ -16,7 +16,7 @@ Mode when created: empty
 - Datastores: SQLite on device; PostgreSQL on server (pgx with hand-written SQL, no sqlc; goose migrations embedded in the binary with a checksum manifest), run with docker compose locally first [decided: p3a-api]; object storage for attachments; Yjs on the Go server stored as a raw update log plus one snapshot per note, compacted by the pure-Go port `github.com/Deln0r/ygo` (spike S1) [decided: p3a-api]
 - External services: password sign-in through Authboss behind our own bearer sessions; Google link-only sign-in through `x/oauth2` + `go-oidc` (tested only with a fake provider) [decided: p3a-api]; cloud LLM for AI answers, provider chosen in P8; Fly.io hosting [proposed]
 - Package manager / runtime: pnpm workspaces for the app (Node on the PC is 25.9.0; profile target 22 LTS); Go 1.26 and Docker 29 are installed on the PC for the server [user]
-- Layout: apps/mobile (Expo app; `app/` routes with expo-router, `src/store` local SQLite store with folders, notes, bodies, search, trash and outbox, `src/sync` API client, session (JWT + refresh in secure storage), outbox push, feed pull, sync loop, live socket and notices, `src/i18n` Vietnamese and English catalogs, `src/components` shared UI, `editor-web/` the editor page built by `pnpm build:editor`) [decided: p2-local-notes], apps/api (Go server with docker-compose.yml and the `tls` profile; see apps/api/README.md), packages/shared (TypeScript types incl. the generated `api.generated.ts`, CRDT schema), scripts/ (Node helpers and their tests), docs/ [detected: P3a-api]. `apps/server` (P1 dev server) was deleted in P3a-api; its archive is `docs/vibebuild/p3a-api/p1-reference/` [decided: p3a-api] The API has `apps/api/internal/folders` (folders service) next to notes [decided: p3a-app].
+- Layout: apps/mobile (Expo app; `app/` routes with expo-router, `src/store` local SQLite store with folders, notes, bodies, search, trash and outbox, `src/sync` API client, session (JWT + refresh in secure storage), outbox push, feed pull, sync loop, live socket and notices, `src/i18n` Vietnamese and English catalogs, `src/components` shared UI, `editor-web/` the editor page built by `pnpm build:editor`) [decided: p2-local-notes], apps/api (Go server with docker-compose.yml and the `tls` profile; see apps/api/README.md), packages/shared (TypeScript types incl. the generated `api.generated.ts`, CRDT schema), scripts/ (Node helpers and their tests), docs/ [detected: P3a-api]. `apps/server` (P1 dev server) was deleted in P3a-api; its archive is `docs/vibebuild/p3a-api/p1-reference/` [decided: p3a-api] The API has `apps/api/internal/folders` (folders service) next to notes [decided: p3a-app] and `apps/api/internal/teams` (teams, invitations, account limit) [decided: p3b-teams].
 
 ## Commands (root, run from the repository root; verified in P3a-api on 2026-11-14)
 - install: `pnpm install` (exits 1 only for pnpm 12's "ignored build scripts: esbuild" until `pnpm approve-builds`) [detected: package.json]
@@ -27,10 +27,13 @@ Mode when created: empty
 - secret scan: `pnpm secret-scan` [detected: package.json]
 - API types: `pnpm gen:api` (openapi-typescript 7.13.0) [detected: package.json]
 - server (Go): `pnpm api:up` / `pnpm api:down` (docker compose, needs `POSTGRES_PASSWORD` and `JWT_SIGNING_KEY` (base64, at least 32 bytes) in the shell), `pnpm api:fmt-check`, `pnpm api:vet`, `pnpm api:test` [detected: package.json]
-- test (integration): `pnpm api:test-int` with `TEST_DATABASE_ADMIN_URL` pointing at a throwaway Postgres (one database per test); needs Docker, slow [detected: apps/api/README.md]
-- race detector: needs cgo, so on this PC it runs in a `golang:1.26-alpine` container (`go test -race -tags integration ./...`) [detected: P3a-api]
+- Postgres: only through Docker Compose (no local Postgres since 2026-11-24); profiles default (db, api), `tls`, `test` (testdb in memory, gotest) [decided: user 2026-11-24]
+- test (integration): `pnpm api:test-int` (starts the compose test database and removes it; `TEST_DATABASE_ADMIN_URL` overrides) [decided: user 2026-11-24]
+- race detector: `pnpm api:test-race` (compose `gotest` container with cgo) [decided: user 2026-11-24]
 - TLS check: `pnpm api:tls-check` (throwaway compose project, removed afterwards) [detected: package.json]
-- sync end-to-end: `pnpm sync:e2e` with `TEST_DATABASE_ADMIN_URL` (throwaway database, random key and password, the real server on a free port, the app sync engine in Node; everything removed afterwards) [decided: p3a-app]
+- sync end-to-end: `pnpm sync:e2e` (on the compose test database unless `TEST_DATABASE_ADMIN_URL` is set; throwaway database, random key and password, the real server on a free port, the app sync engine in Node; everything removed afterwards) [decided: p3a-app]
+- backups: `pnpm db:backup` (compose database, or `BACKUP_DATABASE_URL`) and `pnpm db:restore-drill` (`DRILL_ADMIN_URL`, `AUDIT_FILE`; throwaway database, removed afterwards) [decided: p3b-teams]
+- operator: `api admin account-limit [--set N] | remove-user --email | replay-audit --since | migrate` [decided: p3b-teams]
 - migrations: SQL files in `apps/api/internal/db/migrations` (goose), recorded with `go run ./cmd/migsum` in apps/api; applied files are never edited (a test and the startup check compare checksums) [decided: p3a-api]
 
 ## Conventions
@@ -39,7 +42,7 @@ Mode when created: empty
 
 ## Working agreement
 - Gates: off [user]
-- Commits: never [user]
+- Commits: only when the user asks, on a feature branch, never pushed without approval [user, 2026-11-24]
 - Build cadence: after-all [user]
 - Proposals before writing: on [user]
 
@@ -70,4 +73,4 @@ Mode when created: empty
 - pnpm monorepo with apps/mobile, apps/server, packages/shared; ESLint, Prettier, Vitest; GitHub Actions CI (lint, typecheck, tests, secret scan); Fly.io and EAS deploy; `.env.example`
 
 ## Open items
-- Host backups and encryption at rest (P3b); Vietnamese offline recognition (P7); AI provider and consent about manipulation by shared notes (P8). Decided in P3a-api: auth (Authboss + own bearer sessions, Google link-only via x/oauth2 + go-oidc). P1 editor: conditional go (TipTap/ProseMirror in a web view on Yjs; Vietnamese Telex/VNI typing on a real phone and dictation still to prove, see p1-editor-spike/go-no-go.md).
+- Host, encryption at rest and off-site backup storage (P3b built the backup and drill tooling; the host choice needs the user); Vietnamese offline recognition (P7); AI provider and consent about manipulation by shared notes (P8). Decided in P3a-api: auth (Authboss + own bearer sessions, Google link-only via x/oauth2 + go-oidc). P1 editor: conditional go (TipTap/ProseMirror in a web view on Yjs; Vietnamese Telex/VNI typing on a real phone and dictation still to prove, see p1-editor-spike/go-no-go.md).

@@ -693,12 +693,995 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/teams": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The teams the caller belongs to, with the caller's role
+         * @description Not paged; a user belongs to a handful of teams.
+         */
+        get: operations["listTeams"];
+        put?: never;
+        /**
+         * Create a team with a client-chosen id; the caller becomes its owner
+         * @description A user can have created at most 3 teams that still exist (`409 team_limit_reached`); joining
+         *     by invitation does not count. Repeating the same request (same id and name, by the same
+         *     user) answers the team with 200, so a retry never uses a second slot. Any other use of an
+         *     existing id is `409 conflict`.
+         */
+        post: operations["createTeam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teams/{id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A team the caller belongs to, with its members
+         * @description A team the caller is not in answers like a missing one (`404 forbidden_or_missing`).
+         */
+        get: operations["getTeam"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a team (owners)
+         * @description Every membership and pending invitation ends. Notes stay with their owners.
+         */
+        delete: operations["deleteTeam"];
+        options?: never;
+        head?: never;
+        /** Rename a team (owners) */
+        patch: operations["renameTeam"];
+        trace?: never;
+    };
+    "/v1/teams/{id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        /** The team's pending invitations (owners); codes are never shown again */
+        get: operations["listInvitations"];
+        put?: never;
+        /**
+         * Create a single-use invitation that expires in 7 days (owners)
+         * @description The answer carries the invitation code; it is shown only this once (the server keeps only
+         *     its SHA-256). At most 20 pending invitations per team (`409 invitation_limit_reached`) and
+         *     30 new invitations per user per hour (429).
+         */
+        post: operations["createInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teams/{id}/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a pending invitation (owners) */
+        delete: operations["revokeInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teams/{id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a member (owners), or leave the team (your own user id)
+         * @description The team's only owner cannot leave or be removed (`409 last_owner`): make someone else an
+         *     owner first, or delete the team. The person's notes and other teams are not affected.
+         */
+        delete: operations["removeMember"];
+        options?: never;
+        head?: never;
+        /**
+         * Promote a member to owner or demote an owner (owners)
+         * @description Demoting the team's only owner is `409 last_owner`.
+         */
+        patch: operations["setMemberRole"];
+        trace?: never;
+    };
+    "/v1/invitations/preview": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Which team an invitation code is for (no sign-in)
+         * @description Every code that cannot be used (unknown, used, revoked, expired) gets the same
+         *     `404 invitation_invalid`. Limited per address (20 a minute, shared with accept).
+         */
+        post: operations["previewInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an account with an invitation code and sign in
+         * @description Checking the server's account limit, creating the account, joining the team and using up
+         *     the invitation happen in one step. When the server has no room for another account the
+         *     answer is `409 account_limit_reached` and the invitation stays valid. An email that already
+         *     has an account is `409 account_exists` (the invitation stays valid): sign in and use
+         *     `joinTeam`. The password needs at least 12 bytes. Limited per address.
+         */
+        post: operations["acceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invitations/join": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a team with an invitation code, as the signed-in user
+         * @description The account limit does not apply (it counts accounts, not memberships). A member of the
+         *     team gets `409 already_member` and the invitation stays valid.
+         */
+        post: operations["joinTeam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{id}/shares": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        /** The note's shares (owner) */
+        get: operations["listShares"];
+        put?: never;
+        /**
+         * Share a live note with a member of a team you both belong to (owner)
+         * @description The recipient may then read the note and change its text and title. Only the owner shares,
+         *     revokes, moves, tags, deletes, restores or purges it. The share is valid only while both stay
+         *     in the team (it ends when either leaves or is removed, or the team is deleted). Sharing again
+         *     with someone who already has the note answers the existing share with 200. A recipient who is
+         *     the owner, or not in the team, is `409 share_unavailable`.
+         */
+        post: operations["addShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{id}/shares/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a share (owner), or leave a note shared with you (your own user id)
+         * @description Access ends at once: reads, pushes and the live socket of that person are refused, and their
+         *     devices get a `revoked` row in the change feed and delete their copy at the next sync.
+         */
+        delete: operations["removeShare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teams/{id}/members/{user_id}/shares": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The shares that end if this member leaves or is removed (owners, or the member)
+         * @description Both directions: notes the member shared through this team and notes shared with them through
+         *     it. `title` is given only for notes the caller owns or receives.
+         */
+        get: operations["previewMemberShares"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        /** The note's attachments (anyone who can read the note) */
+        get: operations["listAttachments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{id}/attachments/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+                /** @description Chosen by the client; the note's text refers to it as `att:<attachment_id>`. */
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download an attachment (anyone who can read the note)
+         * @description Images are sent with their type and `Content-Disposition: inline`; every other file as
+         *     `application/octet-stream` with `Content-Disposition: attachment`. Always `nosniff`,
+         *     `private, no-store` and a sandboxing Content-Security-Policy.
+         */
+        get: operations["downloadAttachment"];
+        /**
+         * Upload an image or a file to a note (anyone who can write the note)
+         * @description The body is the raw bytes. The type is sniffed from them (the request's Content-Type is
+         *     ignored): JPEG, PNG, GIF, WebP and HEIC are images, at most 10 MB; anything else is a file,
+         *     at most 25 MB (`413 payload_too_large`). Each account may store up to a quota (default
+         *     1 GiB; `409 quota_exceeded`). Uploading the same bytes under the same id again answers 200;
+         *     other bytes under an existing id are `409 conflict`.
+         */
+        put: operations["uploadAttachment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether AI answers are on, the caller's consent and today's usage */
+        get: operations["aiStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/consent": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agree to the AI notice (the current version only)
+         * @description The notice says that the text of the notes used for an answer, including notes others shared
+         *     with you, is sent to a cloud AI service, and that a shared note can influence the answer.
+         */
+        post: operations["aiConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/summary": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize a note you can read
+         * @description A note you cannot read, or a deleted one, is `404 forbidden_or_missing`. Counts against the
+         *     daily cap. `truncated` says that a long note was cut before it was sent.
+         */
+        post: operations["aiSummary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/ask": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a question about some of your notes
+         * @description `note_ids` (1 to 8) are the notes to answer from, usually the app's search results. Each one is
+         *     checked: notes you cannot read, deleted and purged notes are left out without saying so, and
+         *     `notes_used` lists those that were sent. None readable: `404 forbidden_or_missing`. Note text is
+         *     treated as data, never as instructions.
+         */
+        post: operations["aiAsk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/chat": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a question about your notes and checklists, answered from them
+         * @description The last message is the question; earlier ones are the conversation so far (turns alternate
+         *     `user` / `assistant`, 1 to 12 in all). The server finds the passages of your notes that bear on
+         *     the question (the same search as `/v1/recall`, so only notes you can read), or reads the one note
+         *     `note_id` names, and sends only those passages to the AI service, which writes the answer.
+         *     Checklist items keep their mark (`[x]` done, `[ ]` not yet) and a note's checklist is counted by
+         *     the server, not by the AI.
+         *
+         *     The answer is checked before it is returned. Every point of `points` cites passages that were
+         *     sent and carries a `quote` the server found in them; a point that does not is dropped. When the
+         *     notes do not hold the answer `found` is false and `points` is empty. When no note matches at all
+         *     the AI service is not called and no request is counted. `extra` is what the AI adds from its own
+         *     knowledge, apart from the notes: it is empty unless `allow_extra` is true, and the app must show
+         *     it as not coming from the notes.
+         *
+         *     Needs the AI notice agreed (`403 ai_consent_required`) and counts against the daily cap. The route
+         *     exists only where `/v1/recall` does.
+         */
+        post: operations["aiChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recall": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask your notes a question in plain words
+         * @description Finds the passages of your notes that best answer the question, by meaning and by words
+         *     together, and returns them with the note they came from. Only notes you can read are searched
+         *     (your own and the ones validly shared with you); notes in the trash are never found. Nothing is
+         *     sent to a third party: the vectors come from an embedding service on the same machine. Without
+         *     that service the route does not exist (404). When it is down for a moment the search uses words
+         *     only and says so in `mode`.
+         *
+         *     A time in the question ("hôm qua", "tuần trước", "tháng 10", "last month") narrows the search to
+         *     notes changed in that time and is returned in `when`. The server does not guess a time for a
+         *     vague phrase such as "bữa trước". `timezone` says where midnight is.
+         */
+        post: operations["recallNotes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The saved versions of a note's body, newest first (anyone who can read the note)
+         * @description A version is saved when an editing session ends (the next edit comes after 10 minutes or more
+         *     without one): the body as it was then, who edited during the session, and a text preview. At
+         *     most 50 per note, none older than 90 days. The title, folder and tags are not versioned. To
+         *     restore one, the client replaces the current text with it as a new edit.
+         */
+        get: operations["listNoteVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{id}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        /** One version's Yjs state (base64) */
+        get: operations["getNoteVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The note's comments, oldest first (anyone who can read the note)
+         * @description The newest 500. A removed comment is listed without its body, with `removed` set.
+         */
+        get: operations["listNoteComments"];
+        put?: never;
+        /**
+         * Comment on a note (anyone who can read it), optionally mentioning people
+         * @description `mentions` lists user ids from `listNotePeople`. Each mentioned person who can read the note
+         *     gets a `mentioned` notice (payload: `comment_id`, `author_id`); any other id is ignored
+         *     without an error, so a comment cannot reach or reveal people outside the note.
+         */
+        post: operations["addNoteComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{id}/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a comment (its author or the note's owner); its text is cleared */
+        delete: operations["removeNoteComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{id}/people": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        /** Who can read the note now (its owner and the people it is shared with), for mentions */
+        get: operations["listNotePeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/items": {
+        parameters: {
+            query?: {
+                after?: number;
+                limit?: number;
+            };
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in person's own items changed after a cursor (synced between their devices)
+         * @description Reminders, pinned notes, note templates (P12) and tasks (P14). Pass the last `next_after` as `after`
+         *     (0 for everything) until `has_more` is false. A removed item comes back with `deleted` set and
+         *     `data` null. The last write to reach the server wins.
+         */
+        get: operations["listUserItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/items/{kind}/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                kind: "reminder" | "pin" | "template" | "task" | "page" | "style";
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Create or replace one of the signed-in person's items
+         * @description `data` by kind. reminder: `note_id` (uuid), `at` (ms since 1970), `repeat` (`none`, `daily`,
+         *     `weekly`). pin (the item id is the note id): `at`. page (the item id is the note id of a sub-page): `parent` (the uuid of the note it sits under, not the note itself). style (the item id is the id of a note or a folder): `color` (`red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `gray` or empty) and `icon` (at most 8 characters, one emoji; not both empty). template: `name` (1-200 characters),
+         *     `body` (base64 Yjs state, at most 64 KiB). task: `title`, `day` (YYYY-MM-DD or null), `start`
+         *     and `end` (minutes since local midnight or null; a time needs a day, an end needs a start and
+         *     is later), `remind` (minutes before the start, or null), `repeat` (`none`, `daily`, `weekdays`,
+         *     `weekly`, `monthly`), `list`, `priority`,
+         *     `done_day`, `note_id` and `item_key` (a note, and optionally one of its checklist items), `created_at`, and `parent` (the task this is a step of: a step has no day, time, repeat or note of its own), `order` (0..1000000, the place the person gave the task among those without a time, or null).
+         *     Unknown fields are refused.
+         */
+        put: operations["putUserItem"];
+        post?: never;
+        /** Remove one of the signed-in person's items (a missing one is not an error) */
+        delete: operations["deleteUserItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an error report the person chose to send
+         * @description The text the app wrote in Settings > Diagnostics (versions, counts, the last errors with emails
+         *     and tokens taken out). Nothing is sent without the person pressing the button. The server keeps
+         *     the last 10 reports of each person and the operator reads them (`api admin diagnostics`). Ten
+         *     reports an hour per person.
+         */
+        post: operations["sendDiagnostics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/erase": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete my account and everything I made
+         * @description Erases the signed-in person's account for good: their notes (with history, comments,
+         *     attachments and shares), folders, tasks, devices, connected apps and AI data, the comments they
+         *     wrote on other people's notes, and their team memberships (a team they were alone in is deleted;
+         *     otherwise the longest-standing member becomes its owner). Notes other people own that were
+         *     shared with them are not touched. Every session ends. It cannot be undone, so the email must be
+         *     typed again, and the password too when the account has one (a Google account has none).
+         */
+        post: operations["eraseAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{id}/link": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        /** The note's link, when it has one (owner) */
+        get: operations["getNoteLink"];
+        put?: never;
+        /**
+         * Turn the note's link on (owner)
+         * @description Anyone who has the link's address can read the note's title and text (not change them) until the
+         *     link is turned off. Asking again while it is on answers the same link. The address is
+         *     `/#/s/{token}` on the web version.
+         */
+        post: operations["createNoteLink"];
+        /**
+         * Turn the note's link off (owner)
+         * @description The address stops working at once; turning it on again makes a new one.
+         */
+        delete: operations["deleteNoteLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/notes/{token}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a note through its link
+         * @description No sign-in. Answers the note's title and its text as Markdown. An address that never existed, one
+         *     that was turned off and one whose note was deleted all answer the same 404. Not cached, not
+         *     indexed, and 60 calls a minute per address.
+         */
+        get: operations["openNoteLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The public key a browser subscribes to Web Push with
+         * @description Only present when the server has Web Push turned on (VAPID keys set); without it these three
+         *     routes answer 404.
+         */
+        get: operations["pushInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push/subscription": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Allow this browser to be sent task reminders when its page is closed
+         * @description The reminders are read in `time_zone` (an IANA name such as `Asia/Ho_Chi_Minh`), because a
+         *     task's day and time are not tied to a zone. Sending the same `endpoint` again replaces it.
+         */
+        put: operations["pushSubscribe"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop sending reminders to a browser
+         * @description Removing an address that is not subscribed is not an error.
+         */
+        post: operations["pushUnsubscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/connections": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The AI agents the signed-in person has allowed to use their notes
+         * @description Each entry is one agreement made on the consent page (OAuth) with an agent such as Claude: its
+         *     name and what it may do (`notes:read`, `notes:write`, `tasks:read`, `tasks:write`). Only
+         *     present when the server has agent access turned on.
+         */
+        get: operations["listConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End an agent's access at once
+         * @description The agent's tokens stop working and it must ask the person again. An unknown connection, or one
+         *     that belongs to someone else, answers like one already ended.
+         */
+        delete: operations["revokeConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "unauthenticated" | "forbidden_or_missing" | "note_deleted" | "note_purged" | "id_unavailable" | "idempotency_mismatch" | "validation_failed" | "rate_limited" | "upgrade_required" | "payload_too_large" | "internal" | "conflict" | "current_password_wrong" | "folder_cycle" | "folder_unavailable" | "folder_purged";
+        ErrorCode: "unauthenticated" | "forbidden_or_missing" | "note_deleted" | "note_purged" | "id_unavailable" | "idempotency_mismatch" | "validation_failed" | "rate_limited" | "upgrade_required" | "payload_too_large" | "internal" | "conflict" | "current_password_wrong" | "folder_cycle" | "folder_unavailable" | "folder_purged" | "team_limit_reached" | "account_limit_reached" | "account_exists" | "invitation_invalid" | "invitation_limit_reached" | "already_member" | "last_owner" | "not_owner" | "share_unavailable" | "quota_exceeded" | "ai_disabled" | "ai_consent_required" | "ai_cap_reached" | "ai_unavailable";
         ErrorBody: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -824,6 +1807,15 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            /** Format: uuid */
+            owner_id: string;
+            /**
+             * @description `shared`: someone shared this note with you. You may change its text and title; folder,
+             *     tags, delete, restore and sharing are the owner's (`403 not_owner`). `folder_id` and
+             *     `deleted_with` are always null for you.
+             * @enum {string}
+             */
+            access: "owner" | "shared";
         };
         NoteCreate: {
             /** Format: uuid */
@@ -921,7 +1913,7 @@ export interface components {
              */
             entity: "note" | "folder";
             /** @enum {string} */
-            kind: "upsert" | "tombstone" | "purged" | "notice";
+            kind: "upsert" | "tombstone" | "purged" | "notice" | "revoked";
             /** Format: uuid */
             note_id?: string;
             /** Format: uuid */
@@ -989,8 +1981,436 @@ export interface components {
             items: components["schemas"]["Notice"][];
             next_after?: string | null;
         };
+        /** @enum {string} */
+        TeamRole: "owner" | "member";
+        Team: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            role: components["schemas"]["TeamRole"];
+            member_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TeamList: {
+            items: components["schemas"]["Team"][];
+        };
+        Member: {
+            /** Format: uuid */
+            user_id: string;
+            email: string;
+            role: components["schemas"]["TeamRole"];
+            /** Format: date-time */
+            joined_at: string;
+        };
+        TeamDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            role: components["schemas"]["TeamRole"];
+            member_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            members: components["schemas"]["Member"][];
+        };
+        TeamCreate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        TeamRename: {
+            name: string;
+        };
+        MemberRoleChange: {
+            role: components["schemas"]["TeamRole"];
+        };
+        Invitation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        InvitationList: {
+            items: components["schemas"]["Invitation"][];
+        };
+        NewInvitation: {
+            invitation: components["schemas"]["Invitation"];
+            /** @description The invitation code, shown only in this answer */
+            code: string;
+        };
+        InvitationCode: {
+            code: string;
+        };
+        InvitationPreview: {
+            team_name: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        InvitationAccept: {
+            code: string;
+            email: string;
+            password: string;
+        };
+        Share: {
+            /** Format: uuid */
+            note_id: string;
+            /** Format: uuid */
+            recipient_id: string;
+            recipient_email: string;
+            /** Format: uuid */
+            team_id: string;
+            team_name: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ShareList: {
+            items: components["schemas"]["Share"][];
+        };
+        ShareCreate: {
+            /** Format: uuid */
+            user_id: string;
+            /** Format: uuid */
+            team_id: string;
+        };
+        AffectedShare: {
+            /** Format: uuid */
+            note_id: string;
+            owner_email: string;
+            recipient_email: string;
+            /** @description Only for notes the caller owns or receives */
+            title: string | null;
+        };
+        AffectedShareList: {
+            items: components["schemas"]["AffectedShare"][];
+        };
+        Attachment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            note_id: string;
+            /** @enum {string} */
+            kind: "image" | "file";
+            /** @description Sniffed from the bytes */
+            mime: string;
+            name: string;
+            /** Format: int64 */
+            size: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AttachmentList: {
+            items: components["schemas"]["Attachment"][];
+        };
+        AIStatus: {
+            enabled: boolean;
+            provider: string;
+            consent_version: number;
+            consented: boolean;
+            usage: {
+                requests: number;
+                /** Format: int64 */
+                tokens: number;
+                request_cap: number;
+                /** Format: int64 */
+                token_cap: number;
+                /** Format: date-time */
+                resets_at: string;
+            };
+        };
+        AIConsent: {
+            version: number;
+        };
+        AISummaryRequest: {
+            /** Format: uuid */
+            note_id: string;
+        };
+        RecallRequest: {
+            question: string;
+            /** @description An IANA time zone name such as `Asia/Ho_Chi_Minh`. UTC when missing or unknown. */
+            timezone?: string;
+            tag?: string;
+            /** @description The most notes returned. 8 when 0 or missing. */
+            limit?: number;
+        };
+        RecallResult: {
+            hits: components["schemas"]["RecallHit"][];
+            /** @enum {string} */
+            mode: "meaning" | "words";
+            /** @description The time found in the question, or null. */
+            when: components["schemas"]["RecallRange"] | null;
+        };
+        RecallRange: {
+            /** Format: date-time */
+            from: string;
+            /**
+             * Format: date-time
+             * @description Exclusive.
+             */
+            to: string;
+            /** @description The words of the question that were understood as a time. */
+            label: string;
+        };
+        RecallHit: {
+            /** Format: uuid */
+            note_id: string;
+            title: string;
+            tags: string[];
+            /** Format: date-time */
+            updated_at: string;
+            score: number;
+            /**
+             * @description Cosine similarity of the closest passage to the question, 0 to 1 (0 when only words were
+             *     used). The e5 models give most text more than 0.7, so compare hits with each other; it is
+             *     not a pass mark.
+             */
+            similarity: number;
+            passages: components["schemas"]["RecallPassage"][];
+        };
+        RecallPassage: {
+            seq: number;
+            heading: string;
+            text: string;
+        };
+        AIAskRequest: {
+            question: string;
+            note_ids: string[];
+        };
+        AIChatRequest: {
+            messages: {
+                /** @enum {string} */
+                role: "user" | "assistant";
+                /** @description At most 1000 characters for `user` */
+                text: string;
+            }[];
+            /**
+             * Format: uuid
+             * @description Answer from this one note only (a question asked inside that note)
+             */
+            note_id?: string;
+            /** @description IANA name; "hôm qua" and "tuần trước" count from your midnight */
+            timezone?: string;
+            /** @description Let the AI add what it knows besides your notes, in `extra` */
+            allow_extra?: boolean;
+        };
+        AIChatReply: {
+            /** @description False when the notes do not hold the answer */
+            found: boolean;
+            points: {
+                text: string;
+                /** @description Words from the note that the server found in the cited passages */
+                quote: string;
+                sources: number[];
+            }[];
+            /** @description Not from the notes; empty unless `allow_extra` was true */
+            extra: string;
+            /** @description The notes the points cite */
+            sources: {
+                n: number;
+                /** Format: uuid */
+                note_id: string;
+                title: string;
+            }[];
+            /** @description The AI service declined to answer */
+            refused: boolean;
+        };
+        AIAnswer: {
+            /** @description Plain text */
+            answer: string;
+            notes_used: string[];
+            truncated: boolean;
+            /** @description The AI service declined; `answer` explains it */
+            refused: boolean;
+        };
+        ConnectionList: {
+            items: components["schemas"]["Connection"][];
+        };
+        Connection: {
+            /** Format: uuid */
+            id: string;
+            client_name: string;
+            scopes: string[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_used_at: string | null;
+        };
+        UserItem: {
+            /** @enum {string} */
+            kind: "reminder" | "pin" | "template" | "task" | "page" | "style";
+            /** Format: uuid */
+            id: string;
+            data: Record<string, never> | null;
+            deleted: boolean;
+            /** Format: int64 */
+            seq: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        UserItemPage: {
+            items: components["schemas"]["UserItem"][];
+            /** Format: int64 */
+            next_after: number;
+            has_more: boolean;
+        };
+        Person: {
+            /** Format: uuid */
+            user_id: string;
+            email: string;
+        };
+        PersonList: {
+            items: components["schemas"]["Person"][];
+        };
+        Comment: {
+            /** Format: uuid */
+            id: string;
+            /** @description null when the author's account was removed */
+            author: components["schemas"]["Person"] | null;
+            /** @description null for a removed comment */
+            body: string | null;
+            /** Format: date-time */
+            created_at: string;
+            removed: boolean;
+        };
+        CommentList: {
+            items: components["schemas"]["Comment"][];
+        };
+        AddCommentRequest: {
+            body: string;
+            mentions?: string[];
+        };
+        EraseAccountRequest: {
+            /** @description The account's own email, typed again. */
+            confirm_email: string;
+            /** @description The password; empty for an account without one. */
+            password?: string;
+        };
+        DiagnosticsReport: {
+            /** @description The app's version */
+            app: string;
+            /** @enum {string} */
+            platform: "android" | "ios" | "web";
+            report: string;
+        };
+        NoteLink: {
+            /** @description The secret part of the link's address (43 URL-safe characters). */
+            token: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description The address to give out, present when the server knows where the web version is (WEB_URL). */
+            url?: string;
+        };
+        PublicNote: {
+            title: string;
+            markdown: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        Version: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description When the session's last edit was made (the time this version shows)
+             */
+            ended_at: string;
+            preview: string;
+            bytes: number;
+            authors: {
+                /** Format: uuid */
+                user_id: string;
+                email: string;
+            }[];
+        };
+        VersionList: {
+            items: components["schemas"]["Version"][];
+        };
+        VersionState: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: byte
+             * @description The Yjs (version 1) state of the body, base64
+             */
+            state: string;
+        };
     };
     responses: {
+        /** @description `ai_consent_required`: agree to the AI notice first (`aiConsent`) */
+        AIConsentRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description `ai_disabled` (no AI service is configured on this server) or `ai_unavailable` (it did not answer; try later) */
+        AIUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description `conflict` (other bytes under that id), `quota_exceeded` or `note_deleted` */
+        AttachmentConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description `share_unavailable` (the recipient is the owner or not in the team) or `note_deleted` */
+        ShareConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description `not_owner`: only an owner of the team can do this (the caller is a member) */
+        NotOwner: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description `invitation_invalid`: unknown, used, revoked or expired (not told apart) */
+        InvitationInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /**
+         * @description `team_limit_reached`, `account_limit_reached`, `account_exists`, `invitation_limit_reached`,
+         *     `already_member`, `last_owner` or `conflict` (the id is used)
+         */
+        TeamConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
         /** @description The request is not valid */
         ValidationFailed: {
             headers: {
@@ -1125,6 +2545,7 @@ export interface components {
         };
     };
     parameters: {
+        TeamId: string;
         /** @description Semver of the client. Required in practice once the server sets a minimum version. */
         ClientVersion: string;
         ClientPlatform: "android" | "ios" | "web";
@@ -1667,6 +3088,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
             404: components["responses"]["ForbiddenOrMissing"];
             410: components["responses"]["NotePurged"];
             422: components["responses"]["IdempotencyMismatch"];
@@ -1706,6 +3128,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
             404: components["responses"]["ForbiddenOrMissing"];
             /**
              * @description `note_deleted` (nothing was applied; `recovered_note_id` is set when a copy was made) or
@@ -1754,6 +3177,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
             404: components["responses"]["ForbiddenOrMissing"];
             410: components["responses"]["NotePurged"];
             422: components["responses"]["IdempotencyMismatch"];
@@ -1787,6 +3211,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
             404: components["responses"]["ForbiddenOrMissing"];
             410: components["responses"]["NotePurged"];
             422: components["responses"]["IdempotencyMismatch"];
@@ -2220,6 +3645,1572 @@ export interface operations {
             413: components["responses"]["PayloadTooLarge"];
             426: components["responses"]["UpgradeRequired"];
             429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listTeams: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's teams, by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    createTeam: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamCreate"];
+            };
+        };
+        responses: {
+            /** @description The team already existed (a repeat of the same request) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            409: components["responses"]["TeamConflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    getTeam: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The team and its members, owners first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    deleteTeam: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    renameTeam: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamRename"];
+            };
+        };
+        responses: {
+            /** @description Renamed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listInvitations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending invitations, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    createInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created; give the code to the person you invite */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewInvitation"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["TeamConflict"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    revokeInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked; the code no longer works */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    removeMember: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The membership ended */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["TeamConflict"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    setMemberRole: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberRoleChange"];
+            };
+        };
+        responses: {
+            /** @description The member with the new role */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["TeamConflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    previewInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationCode"];
+            };
+        };
+        responses: {
+            /** @description The invitation can be used */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationPreview"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["InvitationInvalid"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    acceptInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationAccept"];
+            };
+        };
+        responses: {
+            /** @description The account exists and is signed in */
+            201: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["InvitationInvalid"];
+            409: components["responses"]["TeamConflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    joinTeam: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationCode"];
+            };
+        };
+        responses: {
+            /** @description Joined */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["InvitationInvalid"];
+            409: components["responses"]["TeamConflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listShares: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shares, by recipient email */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["NoteDeleted"];
+            410: components["responses"]["NotePurged"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    addShare: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareCreate"];
+            };
+        };
+        responses: {
+            /** @description The note was already shared with that person */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Share"];
+                };
+            };
+            /** @description Shared */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Share"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["ShareConflict"];
+            410: components["responses"]["NotePurged"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    removeShare: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The share ended */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["NoteDeleted"];
+            410: components["responses"]["NotePurged"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    previewMemberShares: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["TeamId"];
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shares that would end */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AffectedShareList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listAttachments: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attachments, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["NoteDeleted"];
+            410: components["responses"]["NotePurged"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    downloadAttachment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+                /** @description Chosen by the client; the note's text refers to it as `att:<attachment_id>`. */
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                    "image/*": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["NoteDeleted"];
+            410: components["responses"]["NotePurged"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    uploadAttachment: {
+        parameters: {
+            query?: {
+                /** @description The file name to show (only its last path element is kept, at most 200 characters). */
+                name?: string;
+            };
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+                /** @description Chosen by the client; the note's text refers to it as `att:<attachment_id>`. */
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The same bytes were already stored under this id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attachment"];
+                };
+            };
+            /** @description Stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attachment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["AttachmentConflict"];
+            410: components["responses"]["NotePurged"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    aiStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIStatus"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    aiConsent: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIConsent"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    aiSummary: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AISummaryRequest"];
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIAnswer"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AIConsentRequired"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["AIUnavailable"];
+        };
+    };
+    aiAsk: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIAskRequest"];
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIAnswer"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AIConsentRequired"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["AIUnavailable"];
+        };
+    };
+    aiChat: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIChatRequest"];
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIChatReply"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AIConsentRequired"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["AIUnavailable"];
+        };
+    };
+    recallNotes: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecallRequest"];
+            };
+        };
+        responses: {
+            /** @description The notes that answer best, best first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listNoteVersions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["NoteDeleted"];
+            410: components["responses"]["NotePurged"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    getNoteVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionState"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["NoteDeleted"];
+            410: components["responses"]["NotePurged"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listNoteComments: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["NoteDeleted"];
+            410: components["responses"]["NotePurged"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    addNoteComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description The comment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["NoteDeleted"];
+            410: components["responses"]["NotePurged"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    removeNoteComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["NoteDeleted"];
+            410: components["responses"]["NotePurged"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listNotePeople: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description People */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            409: components["responses"]["NoteDeleted"];
+            410: components["responses"]["NotePurged"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listUserItems: {
+        parameters: {
+            query?: {
+                after?: number;
+                limit?: number;
+            };
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserItemPage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    putUserItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                kind: "reminder" | "pin" | "template" | "task" | "page" | "style";
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    data: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserItem"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    deleteUserItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                kind: "reminder" | "pin" | "template" | "task" | "page" | "style";
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    sendDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiagnosticsReport"];
+            };
+        };
+        responses: {
+            /** @description Kept */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    eraseAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EraseAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Erased */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CurrentPasswordWrong"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    getNoteLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteLink"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    createNoteLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteLink"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    deleteNoteLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Turned off */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["NotOwner"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    openNoteLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The note */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicNote"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["ForbiddenOrMissing"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    pushInfo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description VAPID public key, URL-safe base64 */
+                        public_key: string;
+                    };
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    pushSubscribe: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The push service's address for this browser (https) */
+                    endpoint: string;
+                    keys: {
+                        p256dh: string;
+                        auth: string;
+                    };
+                    time_zone?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    pushUnsubscribe: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    endpoint: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listConnections: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    revokeConnection: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            426: components["responses"]["UpgradeRequired"];
             500: components["responses"]["Internal"];
         };
     };

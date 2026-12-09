@@ -111,7 +111,7 @@ describe("spaces", () => {
     const inner = openNodeDb();
     const { store } = guestStore(inner);
     const before = snapshot(inner);
-    for (let fail = 1; fail <= 12; fail++) {
+    for (let fail = 1; fail <= 24; fail++) {
       try {
         new LocalStore(faultyDb(inner, fail), { now: () => 1_700_000_000_000 }).wipeSpace("guest");
       } catch {
@@ -123,7 +123,7 @@ describe("spaces", () => {
         return;
       }
     }
-    throw new Error("the wipe never completed within 12 statements");
+    throw new Error("the wipe never completed within 24 statements");
   });
 
   it("unsentCount counts outbox rows and pending bodies of the current space", () => {

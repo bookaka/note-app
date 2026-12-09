@@ -201,6 +201,8 @@ describe("push", () => {
       deleted_with: null,
       created_at: "2026-11-15T03:00:00Z",
       updated_at: "not a time",
+      owner_id: "u1",
+      access: "owner" as const,
     };
     expect(() => t.store.completeOutbox(row!.id, broken)).toThrow();
     expect(t.store.pendingOutbox()).toHaveLength(1);

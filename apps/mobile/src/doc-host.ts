@@ -16,6 +16,7 @@
 import * as Y from "yjs";
 import { base64ToBytes, bytesToBase64, type BridgeMessage } from "@note/shared";
 import { plainText } from "./note-text";
+import { replaceWithVersion } from "./versions";
 
 /** The part of EditorBridge that DocHost uses (so tests can fake it). */
 export interface BridgeLike {
@@ -43,6 +44,9 @@ export interface DocHostOptions {
 export const ORIGIN_WEBVIEW = "webview";
 /** Updates from the server (the live socket): shown, stored as sent, never sent back. */
 export const ORIGIN_REMOTE = "remote";
+const ORIGIN_RESTORE = Symbol("restore");
+/** An edit already stored by someone else in this app (the widget, P12): shown, not stored again. */
+const ORIGIN_STORED = Symbol("stored");
 
 export class DocHost {
   readonly doc = new Y.Doc();
@@ -85,6 +89,31 @@ export class DocHost {
     this.offBridge = null;
     this.doc.off("update", this.handleDocUpdate);
     this.started = false;
+  }
+
+  /**
+   * Restores a saved version (P10): the text is replaced as one local edit, so the web view shows it
+   * and it is stored and synced like typing. Returns the state from before, to undo with.
+   */
+  restore(versionState: Uint8Array): Uint8Array | null {
+    try {
+      // what the note was a moment ago, so that the restore can be undone
+      const before = Y.encodeStateAsUpdate(this.doc);
+      replaceWithVersion(this.doc, versionState, ORIGIN_RESTORE);
+      return before;
+    } catch (error) {
+      console.warn(`doc-host: could not restore a version: ${errorName(error)}`);
+      return null;
+    }
+  }
+
+  /** Shows an update that is already in the store (a to-do checked on the widget, P12). */
+  applyStored(update: Uint8Array): void {
+    try {
+      Y.applyUpdate(this.doc, update, ORIGIN_STORED);
+    } catch (error) {
+      console.warn(`doc-host: could not apply a stored update: ${errorName(error)}`);
+    }
   }
 
   /** Applies an update from the server: the web view shows it, and it is stored as already sent. */
@@ -140,6 +169,7 @@ export class DocHost {
       }
       return; // not a local edit: the server has it
     }
+    if (origin === ORIGIN_STORED) return; // already stored (and queued for the server)
     this.queued.push(update);
     this.dirty = true;
     this.clearTimer();

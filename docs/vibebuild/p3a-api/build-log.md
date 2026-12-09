@@ -3,7 +3,7 @@ Long evidence that does not belong in `05-tasks.md`.
 
 ## T5: images and hardening (2026-11-04)
 - `postgres:17-alpine` = `postgres@sha256:c7526c0f6c3f30260a563d7bcf8ad778effac59a44f8ffa86678c35418338609`
-- `golang:1.26-alpine` = `golang@sha256:a2012b4a1d1f9f7e9f44e0d39b805a901e856b1dd80b4e6ee4338db547050308`
+- `golang:1.26-alpine` = `golang@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab`
 - `gcr.io/distroless/static-debian12:nonroot`: pinned by tag only at first; since T32 (2026-11-14) also by digest `sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab` (from the registry index), in the Dockerfile with the golang digest above; compose pins postgres and caddy by digest too.
 - Container check: `user=nonroot:nonroot readonly=true capdrop=[ALL] secopt=[no-new-privileges:true]`.
 - Health: `{"status":"ready"}` 200 with the database up; `{"status":"unavailable"}` 503 with the database container stopped; ready again after it restarted. Startup log shows "migrations applied" and "listening", and no secret values.

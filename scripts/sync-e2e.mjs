@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Sync end-to-end run: the app's sync engine (Node, real fetch) against the real Go server.
 //
-// 1. A throwaway database from TEST_DATABASE_ADMIN_URL (apps/api/cmd/e2edb, built with the e2e tag).
+// 1. A throwaway database from TEST_DATABASE_ADMIN_URL, or else from the compose test database
+//    (scripts/testdb.mjs; started for the run and removed afterwards), via apps/api/cmd/e2edb.
 // 2. The server, built once, on a free local port, with a random JWT_SIGNING_KEY made here in memory,
 //    migrations on start and MIN_APP_VERSION 0.5.0 (the tests' devices say 1.0.0; one says 0.1.0).
 // 3. One account, bootstrapped with a random password piped on stdin.
 // 4. The e2e suite (apps/mobile/vitest.e2e.config.ts) with NOTE_E2E_URL, NOTE_E2E_EMAIL and
 //    NOTE_E2E_PASSWORD in its environment.
-// 5. Always: the server stopped, the database dropped, the binary removed.
+// 5. Always: the server stopped, the database dropped, the binary and the attachment files removed.
 //
 // Nothing secret is printed or written to the repository.
 import { spawn, spawnSync } from "node:child_process";
@@ -17,9 +18,11 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stopTestDb, testDatabase } from "./testdb.mjs";
 
 const root = join(fileURLToPath(import.meta.url), "..", "..");
 const apiDir = join(root, "apps", "api");
+const attachmentsDir = join(tmpdir(), `note-api-e2e-attachments-${process.pid}`);
 const exe = join(
   tmpdir(),
   `note-api-e2e-${process.pid}${process.platform === "win32" ? ".exe" : ""}`,
@@ -103,10 +106,14 @@ function bootstrap(dbUrl, email, password) {
 }
 
 async function main() {
-  if (!process.env.TEST_DATABASE_ADMIN_URL) {
-    fail("TEST_DATABASE_ADMIN_URL is not set (the admin URL of a throwaway Postgres)");
+  let testDb;
+  try {
+    testDb = testDatabase();
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
     return;
   }
+  process.env.TEST_DATABASE_ADMIN_URL = testDb.url;
   let dbUrl = null;
   let server = null;
   try {
@@ -124,6 +131,7 @@ async function main() {
         MIGRATE_ON_START: "true",
         MIN_APP_VERSION: "0.5.0",
         LOG_LEVEL: "warn",
+        ATTACHMENTS_DIR: attachmentsDir, // a throwaway directory, removed afterwards
       },
       stdio: ["ignore", "ignore", "inherit"],
     });
@@ -160,6 +168,8 @@ async function main() {
       }
     }
     rmSync(exe, { force: true });
+    rmSync(attachmentsDir, { recursive: true, force: true });
+    if (testDb.started) stopTestDb();
   }
 }
 

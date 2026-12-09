@@ -18,16 +18,28 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	apidoc "note/api/api"
+	"note/api/internal/account"
+	"note/api/internal/ai"
 	"note/api/internal/apitest"
 	"note/api/internal/apperr"
+	"note/api/internal/attachments"
 	"note/api/internal/auth"
 	"note/api/internal/bodysync"
+	"note/api/internal/comments"
+	"note/api/internal/diagnostics"
 	"note/api/internal/folders"
 	"note/api/internal/lifecycle"
+	"note/api/internal/links"
 	"note/api/internal/logx"
 	"note/api/internal/notes"
 	"note/api/internal/notices"
+	"note/api/internal/oauth"
 	"note/api/internal/permission"
+	"note/api/internal/recall"
+	"note/api/internal/recall/recalltest"
+	"note/api/internal/shares"
+	"note/api/internal/teams"
+	"note/api/internal/useritems"
 	"note/api/internal/yjs"
 )
 
@@ -127,6 +139,18 @@ func newEnv(t *testing.T, mutate func(*Deps)) testEnv {
 	deps.Live = stubLive{}
 	deps.Lifecycle = lifecycle.New(nil, permission.New(), nil, nil, deps.Logger)
 	deps.Notices = notices.New(nil)
+	deps.Teams = teams.New(nil, permission.New(), nil)
+	deps.Shares = shares.New(nil, permission.New(), nil)
+	deps.Attachments = attachments.New(nil, permission.New(), nil, 0)
+	deps.AI = ai.New(nil, permission.New(), yjs.New(), nil, ai.Caps{})
+	deps.Recall = recall.NewSearcher(nil, &recalltest.Embedder{})
+	deps.Comments = comments.New(nil, permission.New())
+	deps.UserItems = useritems.New(nil)
+	deps.Agents = noGrants{}
+	deps.Push = &fakePush{}
+	deps.Links = links.New(links.NewPGStore(nil), deps.Notes, deps.Body)
+	deps.Diagnostics = diagnostics.New(nil)
+	deps.Account = account.New(nil, nil, nil, nil)
 	if mutate != nil {
 		mutate(&deps)
 	}
@@ -265,6 +289,12 @@ func TestCORSPreflightFromAListedOriginIsAccepted(t *testing.T) {
 	for _, want := range []string{"Authorization", "Idempotency-Key", "X-Client-Version", "X-Client-Platform", "Content-Type"} {
 		if !strings.Contains(h.Get("Access-Control-Allow-Headers"), want) {
 			t.Errorf("allow-headers lacks %s: %q", want, h.Get("Access-Control-Allow-Headers"))
+		}
+	}
+	// The web version syncs a person's items with PUT, and uploads attachments with it.
+	for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE"} {
+		if !strings.Contains(h.Get("Access-Control-Allow-Methods"), m) {
+			t.Errorf("allow-methods lacks %s: %q", m, h.Get("Access-Control-Allow-Methods"))
 		}
 	}
 	if h.Get("Access-Control-Allow-Credentials") != "" {
@@ -858,3 +888,9 @@ func TestPerResourceRoutesDeclareTheirResourceClass(t *testing.T) {
 		t.Errorf("per-resource routes seen: %d note, %d folder", notesSeen, foldersSeen)
 	}
 }
+
+// noGrants is the connected-apps stand-in of the router tests: nobody has allowed an agent.
+type noGrants struct{}
+
+func (noGrants) Grants(context.Context, string) ([]oauth.Grant, error) { return nil, nil }
+func (noGrants) Revoke(context.Context, string, string) error          { return oauth.ErrNotFound }

@@ -1,0 +1,97 @@
+// Bundles the web version (P13) into apps/web/dist: index.html, app.js, styles.css, the SQLite
+// WebAssembly file and config.js (the server address). The web app reuses the app's store, sync and
+// task code from apps/mobile/src; the few React Native / Expo modules that code touches are swapped
+// for browser versions (apps/web/src/shims).
+// Run: node scripts/build-web.mjs   (WEB_API_URL sets the server address, default http://localhost:8080)
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const web = join(root, "apps", "web");
+// WEB_OUT puts the build somewhere else (the end-to-end tests build two, each in its own place).
+const dist = process.env.WEB_OUT ? resolve(process.env.WEB_OUT) : join(web, "dist");
+mkdirSync(dist, { recursive: true });
+
+/** @param {string} name */
+const shim = (name) => join(web, "src", "shims", name);
+const alias = new Map([
+  ["react-native", shim("react-native.ts")],
+  ["expo-localization", shim("expo-localization.ts")],
+]);
+const openShim = shim("store-open.ts");
+
+/** @type {import("esbuild").Plugin} */
+const swap = {
+  name: "swap-native-modules",
+  setup(b) {
+    b.onResolve({ filter: /^(react-native|expo-localization)$/ }, (args) => ({
+      path: alias.get(args.path),
+    }));
+    // apps/mobile/src/store/open.ts opens the phone's database; the browser has its own.
+    b.onResolve({ filter: /(^|\/)open$/ }, (args) => {
+      if (!args.importer.replaceAll("\\", "/").includes("/apps/mobile/src/store/"))
+        return undefined;
+      return { path: openShim };
+    });
+  },
+};
+
+await build({
+  entryPoints: [join(web, "src", "main.tsx")],
+  outfile: join(dist, "app.js"),
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2022",
+  minify: process.env.WEB_DEV !== "1",
+  sourcemap: process.env.WEB_DEV === "1",
+  jsx: "automatic",
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    __DEV__: "false",
+    // WEB_PREVIEW=1 skips the sign-in gate, to look at the screens without a server (never for a release).
+    __PREVIEW__: process.env.WEB_PREVIEW === "1" ? "true" : "false",
+  },
+  plugins: [swap],
+  logLevel: "warning",
+});
+
+copyFileSync(join(web, "src", "styles.css"), join(dist, "styles.css"));
+for (const f of [
+  "index.html",
+  "manifest.webmanifest",
+  "icon.svg",
+  "icon-192.png",
+  "icon-512.png",
+  "maskable-512.png",
+  "apple-touch-icon.png",
+  "favicon-32.png",
+  "og.png",
+  // pages the store listing links to
+  "privacy.html",
+  "delete-account.html",
+]) {
+  copyFileSync(join(web, "public", f), join(dist, f));
+}
+writeFileSync(
+  join(dist, "sw.js"),
+  readFileSync(join(web, "public", "sw.js"), "utf8").replace("__VERSION__", String(Date.now())),
+);
+copyFileSync(
+  join(root, "node_modules", "@sqlite.org", "sqlite-wasm", "dist", "sqlite3.wasm"),
+  join(dist, "sqlite3.wasm"),
+);
+const api = process.env.WEB_API_URL ?? "http://localhost:8080";
+writeFileSync(
+  join(dist, "config.js"),
+  `window.NOTE_CONFIG = ${JSON.stringify({ apiUrl: api })};\n`,
+);
+console.log(
+  "build-web: wrote " +
+    resolve(dist) +
+    " (" +
+    Math.round(readFileSync(join(dist, "app.js")).length / 1024) +
+    " KB app.js)",
+);

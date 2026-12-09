@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  attachmentRef,
   MAX_INSERT_TEXT_CHARS,
   MAX_PAYLOAD_CHARS,
   parseBridgeMessage,
@@ -75,5 +76,156 @@ describe("parseServerMessage", () => {
     expect(parseServerMessage({ type: "update", data: "A".repeat(MAX_PAYLOAD_CHARS + 4) }).ok).toBe(
       false,
     );
+  });
+});
+
+describe("attachment messages (P6)", () => {
+  const ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+  it("reads att: references and nothing else", () => {
+    expect(attachmentRef(`att:${ID}`)).toBe(ID);
+    expect(attachmentRef(`att:${ID}x`)).toBeNull();
+    expect(attachmentRef("https://example.com/a.png")).toBeNull();
+    expect(attachmentRef("att:../../etc/passwd")).toBeNull();
+  });
+
+  it("accepts asset requests and answers with an image data URI or nothing", () => {
+    expect(parseBridgeMessage({ type: "needAsset", id: ID })).toEqual({
+      ok: true,
+      message: { type: "needAsset", id: ID },
+    });
+    expect(parseBridgeMessage({ type: "openAsset", id: ID }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "viewImage", id: ID }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "viewImage", id: "nope" }).ok).toBe(false);
+    expect(
+      parseBridgeMessage({ type: "pasteFile", name: "a.png", mime: "image/png", data: "AAAA" }).ok,
+    ).toBe(true);
+    expect(
+      parseBridgeMessage({
+        type: "pasteFile",
+        name: "a.png",
+        mime: "image/png",
+        data: "not base64!",
+      }).ok,
+    ).toBe(false);
+    expect(parseBridgeMessage({ type: "needAsset", id: "x" }).ok).toBe(false);
+    expect(
+      parseBridgeMessage({ type: "asset", id: ID, uri: "data:image/png;base64,AAAA" }).ok,
+    ).toBe(true);
+    expect(parseBridgeMessage({ type: "asset", id: ID, uri: "" }).ok).toBe(true);
+    // Never a page, a script or another scheme into the editor.
+    for (const uri of [
+      "data:text/html;base64,PHNjcmlwdD4=",
+      "data:image/svg+xml;base64,PHN2Zz4=",
+      "javascript:alert(1)",
+      "file:///data/x.png",
+    ]) {
+      expect(parseBridgeMessage({ type: "asset", id: ID, uri }).ok, uri).toBe(false);
+    }
+  });
+
+  it("validates the file chip command", () => {
+    expect(
+      parseBridgeMessage({
+        type: "command",
+        command: { name: "insertFile", id: ID, label: "a.pdf" },
+      }).ok,
+    ).toBe(true);
+    expect(
+      parseBridgeMessage({
+        type: "command",
+        command: { name: "insertFile", id: "nope", label: "a" },
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseBridgeMessage({
+        type: "command",
+        command: { name: "insertFile", id: ID, label: "x".repeat(301) },
+      }).ok,
+    ).toBe(false);
+  });
+});
+
+describe("P14 bridge messages", () => {
+  const theme = {
+    dark: true,
+    bg: "#0E0F13",
+    text: "#F2F3F7",
+    muted: "rgba(160,164,178,1)",
+    accent: "#97A1F5",
+    accentSoft: "rgba(151,161,245,0.18)",
+    hairline: "rgba(255,255,255,0.09)",
+    fill: "rgba(255,255,255,0.08)",
+    surface: "#1A1B21",
+    glass: "rgba(40,42,52,0.55)",
+  };
+  it("accepts a theme and refuses anything that is not a plain color", () => {
+    expect(parseBridgeMessage({ type: "theme", theme }).ok).toBe(true);
+    expect(
+      parseBridgeMessage({ type: "theme", theme: { ...theme, bg: "red; background:url(x)" } }).ok,
+    ).toBe(false);
+    expect(
+      parseBridgeMessage({ type: "theme", theme: { ...theme, accent: "url(javascript:1)" } }).ok,
+    ).toBe(false);
+    expect(parseBridgeMessage({ type: "theme", theme: { ...theme, dark: "yes" } }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "theme", theme: { dark: true } }).ok).toBe(false);
+  });
+  it("accepts task badges and a schedule request, with limits", () => {
+    expect(
+      parseBridgeMessage({
+        type: "taskBadges",
+        badges: [{ key: "12:3", label: "14:00", tone: "accent" }],
+      }).ok,
+    ).toBe(true);
+    expect(
+      parseBridgeMessage({
+        type: "taskBadges",
+        badges: [{ key: "x", label: "14:00", tone: "accent" }],
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseBridgeMessage({
+        type: "taskBadges",
+        badges: [{ key: "1:2", label: "x".repeat(61), tone: "accent" }],
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseBridgeMessage({
+        type: "taskBadges",
+        badges: [{ key: "1:2", label: "a", remind: "x".repeat(41), tone: "accent" }],
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseBridgeMessage({ type: "taskBadges", badges: [{ key: "1:2", label: "a", tone: "pink" }] })
+        .ok,
+    ).toBe(false);
+    expect(
+      parseBridgeMessage({ type: "scheduleItem", key: "3737771221:13", text: "Mua sữa" }).ok,
+    ).toBe(true);
+    expect(parseBridgeMessage({ type: "scheduleItem", key: "../x", text: "a" }).ok).toBe(false);
+  });
+
+  it("takes Markdown commands and the locale, and refuses bad ones", () => {
+    expect(
+      parseBridgeMessage({ type: "command", command: { name: "insertMarkdown", markdown: "# a" } }),
+    ).toEqual({
+      ok: true,
+      message: { type: "command", command: { name: "insertMarkdown", markdown: "# a" } },
+    });
+    expect(parseBridgeMessage({ type: "command", command: { name: "insertMarkdown" } }).ok).toBe(
+      false,
+    );
+    expect(parseBridgeMessage({ type: "locale", lang: "vi" }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "locale", lang: "fr" }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "getMarkdown" }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "pickImage" }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "pickImage", source: "camera" }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "pickImage", source: "screen" }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "noteTitles", titles: ["a", "b"] }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "noteTitles", titles: ["a", 3] }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "noteTitles", titles: ["x".repeat(201)] }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "noteTitles" }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "markdown", markdown: "x" }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "markdown", markdown: 3 }).ok).toBe(false);
   });
 });

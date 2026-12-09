@@ -1,28 +1,144 @@
 {
   "expo": {
-    "name": "Note Spike",
-    "slug": "note-spike",
-    "version": "0.0.0",
-    "scheme": "notespike",
+    "name": "calmnote",
+    "slug": "calmnote",
+    "version": "1.0.0",
+    "scheme": "calmnote",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "android": {
-      "package": "dev.note.spike"
+      "package": "me.calmnote.app",
+      "versionCode": 1,
+      "blockedPermissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundImage": "./assets/adaptive-background.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "backgroundColor": "#111114"
+      }
     },
     "plugins": [
       "expo-router",
+      "./plugins/with-keyboard-focus",
+      "./plugins/with-app-shortcuts",
+      "./plugins/with-release-signing",
       [
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": false
           }
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": false,
+          "locationAlwaysAndWhenInUsePermission": "Know when you arrive at or leave a place you set, to remind you of a task there. Your location stays on this phone.",
+          "locationWhenInUsePermission": "Save where you are as a place for a reminder. Your location stays on this phone."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Use the microphone to dictate notes and give voice commands.",
+          "speechRecognitionPermission": "Turn your speech into text for notes and voice commands.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as"
+          ]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose photos to add to your notes.",
+          "cameraPermission": "Take photos to add to your notes."
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "Todos",
+              "label": "Việc cần làm / To-do",
+              "description": "Open to-dos from your notes",
+              "minWidth": "250dp",
+              "minHeight": "180dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 3,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "TodayRing",
+              "label": "Hôm nay / Today",
+              "description": "How far today is and what is next; resize it for more",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "QuickAdd",
+              "label": "Thêm nhanh / Quick add",
+              "description": "Add a task or a note in one tap",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "none",
+              "updatePeriodMillis": 0
+            }
+          ]
+        }
+      ],
+      "@bacons/apple-targets",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "reminders",
+          "icon": "./assets/notification-icon.png",
+          "color": "#ff5c93"
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use Face ID to open notes you locked on this phone."
+        }
+      ]
     ],
     "extra": {
-      "serverUrl": "https://api.note.invalid"
+      "serverUrl": "https://api.calmnote.me"
+    },
+    "ios": {
+      "bundleIdentifier": "me.calmnote.app",
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.me.calmnote.app"]
+      }
+    },
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "imageWidth": 200,
+      "backgroundColor": "#f5f5fa",
+      "dark": {
+        "image": "./assets/splash-icon.png",
+        "backgroundColor": "#0e0f13"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
     }
   }
 }

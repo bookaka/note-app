@@ -11,6 +11,7 @@ import {
   applyRemoteFolder,
   applyRemoteNote,
   removePurged,
+  removeShared,
   storeRemoteBody,
   type RemoteFolder,
   type RemoteNote,
@@ -246,6 +247,8 @@ export function applyFeedPage(
           removePurged(ctx, c.entity, id);
           applied++;
         }
+      } else if (c.kind === "revoked") {
+        if (c.note_id && removeShared(ctx, c.note_id)) applied++;
       } else if (c.kind === "upsert" || c.kind === "tombstone") {
         if (c.entity === "note" && c.note) {
           if (applyRemoteNote(ctx, c.note)) {

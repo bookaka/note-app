@@ -53,6 +53,8 @@ func (r *Router) noteError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, permission.ErrForbiddenOrMissing):
 		Fail(c, ErrNotFound())
+	case errors.Is(err, permission.ErrNotOwner):
+		Fail(c, &APIError{Status: http.StatusForbidden, Code: CodeNotOwner, Message: "Only the note's owner can do this."})
 	case errors.Is(err, permission.ErrDeleted):
 		Fail(c, &APIError{Status: http.StatusConflict, Code: CodeNoteDeleted, Message: "The note is deleted."})
 	case errors.Is(err, permission.ErrPurged):

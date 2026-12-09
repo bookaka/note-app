@@ -188,6 +188,18 @@ describe("SessionManager", () => {
     expect(await t.storage.get("session.refresh")).toBeNull();
   });
 
+  it("eraseAccount deletes on the server and wipes this device; a wrong password deletes nothing", async () => {
+    const t = setup();
+    await t.session.signIn(EMAIL, PASSWORD);
+    await expect(t.session.eraseAccount(EMAIL, "not the password")).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(t.session.state).toBe("signed_in");
+    await t.session.eraseAccount(EMAIL, PASSWORD);
+    expect(t.session.state).toBe("signed_out");
+    expect(await t.storage.get("session.refresh")).toBeNull();
+  });
+
   it("changePassword stores the returned pair; a wrong current password keeps the session", async () => {
     const t = setup();
     await t.session.signIn(EMAIL, PASSWORD);

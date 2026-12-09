@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sort"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -74,6 +75,117 @@ type Hub struct {
 	unauth    map[string]int // client address -> sockets not yet authenticated
 	byUser    map[string]map[*conn]struct{}
 	followers map[string]map[*conn]struct{} // note id -> sockets following it
+	// present: note id -> sockets whose open succeeded (synced); the presence list is built from
+	// it, so a socket that is refused never shows up.
+	present map[string]map[*conn]struct{}
+	// announced: note id -> how many people the last presence frame listed. Presence is sent only
+	// while two or more people have the note open, and once more when it drops back to one, so a
+	// note edited alone sees no presence frames at all.
+	announced map[string]int
+
+	directory func(ctx context.Context, userID string) (string, error)
+}
+
+// SetDirectory sets how a socket's user is named in presence frames (their email). Without it
+// presence carries user ids only.
+func (h *Hub) SetDirectory(fn func(ctx context.Context, userID string) (string, error)) {
+	h.directory = fn
+}
+
+// markPresent records that c has the note open and tells everyone who has it open.
+func (h *Hub) markPresent(note string, c *conn) {
+	h.mu.Lock()
+	if _, ok := h.all[c]; !ok {
+		h.mu.Unlock()
+		return
+	}
+	set := h.present[note]
+	if set == nil {
+		set = map[*conn]struct{}{}
+		h.present[note] = set
+	}
+	set[c] = struct{}{}
+	h.mu.Unlock()
+	h.announce(note)
+}
+
+// dropPresentLocked removes c from the note's presence; true when it was there.
+func (h *Hub) dropPresentLocked(note string, c *conn) bool {
+	set := h.present[note]
+	if set == nil {
+		return false
+	}
+	if _, ok := set[c]; !ok {
+		return false
+	}
+	delete(set, c)
+	if len(set) == 0 {
+		delete(h.present, note)
+	}
+	return true
+}
+
+// cursor relays a socket's cursor to the other sockets that have the note open (P11). Only a
+// socket that is present (followed and synced, so its permission was checked) may send one;
+// anything else is dropped without a reply. Cursors are never stored.
+func (h *Hub) cursor(note string, c *conn, data []byte) {
+	h.mu.Lock()
+	set := h.present[note]
+	if _, ok := set[c]; !ok {
+		h.mu.Unlock()
+		return
+	}
+	targets := make([]*conn, 0, len(set))
+	for other := range set {
+		if other != c {
+			targets = append(targets, other)
+		}
+	}
+	h.mu.Unlock()
+	if len(targets) == 0 {
+		return
+	}
+	frame := cursorFrame(note, c.id, PresentUser{UserID: c.userID, Email: c.email}, data)
+	for _, t := range targets {
+		t.enqueue(frame)
+	}
+}
+
+// announce sends the note's presence list (one entry per user, by email) to every socket that
+// has it open, while two or more people have it open and once when that ends.
+func (h *Hub) announce(note string) {
+	h.mu.Lock()
+	targets := make([]*conn, 0, len(h.present[note]))
+	seen := map[string]bool{}
+	users := []PresentUser{}
+	for c := range h.present[note] {
+		targets = append(targets, c)
+		if !seen[c.userID] {
+			seen[c.userID] = true
+			users = append(users, PresentUser{UserID: c.userID, Email: c.email})
+		}
+	}
+	before := h.announced[note]
+	if len(users) < 2 && before < 2 {
+		h.mu.Unlock()
+		return
+	}
+	if len(users) == 0 {
+		delete(h.announced, note)
+	} else {
+		h.announced[note] = len(users)
+	}
+	h.mu.Unlock()
+	sort.Slice(users, func(i, j int) bool {
+		if users[i].Email != users[j].Email {
+			return users[i].Email < users[j].Email
+		}
+		return users[i].UserID < users[j].UserID
+	})
+	frame := presenceFrame(note, users)
+	for _, c := range targets {
+		c.enqueue(frame)
+	}
 }
 
 // New makes a hub and subscribes it to the body service's committed appends. A socket signs in
@@ -84,6 +196,7 @@ func New(cfg Config, tokens Tokens, sessions Sessions, body *bodysync.Service, l
 		cfg: cfg.withDefaults(), tokens: tokens, sessions: sessions, body: body, log: log,
 		all: map[*conn]struct{}{}, unauth: map[string]int{},
 		byUser: map[string]map[*conn]struct{}{}, followers: map[string]map[*conn]struct{}{},
+		present: map[string]map[*conn]struct{}{}, announced: map[string]int{},
 	}
 	body.OnAppend(h.relay)
 	return h
@@ -201,10 +314,21 @@ func (h *Hub) dropUnauthLocked(addr string) {
 
 // forget removes a closed socket from every map.
 func (h *Hub) forget(c *conn, notes []string) {
+	var changed []string
+	defer func() {
+		for _, n := range changed {
+			h.announce(n)
+		}
+	}()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if _, ok := h.all[c]; !ok {
 		return
+	}
+	for _, n := range notes {
+		if h.dropPresentLocked(n, c) {
+			changed = append(changed, n)
+		}
 	}
 	delete(h.all, c)
 	h.dropUnauthLocked(c.addr)
@@ -235,8 +359,12 @@ func (h *Hub) follow(note string, c *conn) {
 
 func (h *Hub) unfollow(note string, c *conn) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	h.unfollowLocked(note, c)
+	changed := h.dropPresentLocked(note, c)
+	h.mu.Unlock()
+	if changed {
+		h.announce(note)
+	}
 }
 
 func (h *Hub) unfollowLocked(note string, c *conn) {
@@ -278,6 +406,17 @@ func (h *Hub) relay(a bodysync.Appended) {
 func (h *Hub) NoteGone(noteID string) {
 	for _, c := range h.followersOf(noteID) {
 		c.deny(noteID)
+	}
+}
+
+// NoteRevoked tells a user's sockets that follow the note that their access ended (a share was
+// revoked or left, or the team it came through ended) and stops following it there (P4, S9).
+// Other users' sockets are not touched. The sockets stay open.
+func (h *Hub) NoteRevoked(noteID, userID string) {
+	for _, c := range h.followersOf(noteID) {
+		if c.userID == userID {
+			c.deny(noteID)
+		}
 	}
 }
 

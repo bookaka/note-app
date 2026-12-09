@@ -21,13 +21,13 @@ import {
   type MessageKey,
 } from "../i18n";
 import type { LocalStore } from "./index";
-import { openLocalStore } from "./open";
+import { sharedStore } from "./open";
 import { sameValue, watchQuery, type QueryWatch } from "./watch";
 
 const StoreContext = createContext<LocalStore | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [store] = useState(openLocalStore);
+  const [store] = useState(sharedStore);
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
 

@@ -24,6 +24,9 @@ export function statusKey(kind: SyncStatusKind): MessageKey | null {
 export function warningKey(code: string): MessageKey {
   if (code === "folder_unavailable") return "warningFolderUnavailable";
   if (code === "folder_cycle") return "warningFolderCycle";
+  if (code === "share_ended") return "warningShareEnded";
+  if (code === "quota_exceeded" || code === "payload_too_large") return "attachmentTooLarge";
+  if (code === "not_owner") return "warningNotOwner";
   if (code === "note_purged" || code === "folder_purged" || code === "forbidden_or_missing") {
     return "warningGone";
   }

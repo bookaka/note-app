@@ -182,7 +182,23 @@ export class FakeAuth {
         if (other.userId === s.userId && id !== sid) other.ended = true;
       return { status: 200, body: this.pair(sid) };
     });
+    server.on("POST", "/v1/account/erase", (req) => {
+      const s = this.sessionOf(req);
+      if (!s) return errorReply(401, "unauthenticated");
+      const b = req.body as { confirm_email?: string; password?: string };
+      const entry = [...this.users.entries()].find(([, x]) => x.id === s.userId)!;
+      if (String(b.confirm_email).toLowerCase() !== entry[0])
+        return errorReply(400, "validation_failed");
+      if (entry[1].password !== b.password) return errorReply(403, "current_password_wrong");
+      this.users.delete(entry[0]);
+      this.erased.push(entry[0]);
+      for (const other of this.sessions.values()) if (other.userId === s.userId) other.ended = true;
+      return { status: 204 };
+    });
   }
+
+  /** Emails of the accounts erased through POST /v1/account/erase. */
+  readonly erased: string[] = [];
 
   addUser(email: string, password: string, id: string): void {
     this.users.set(email.toLowerCase(), { id, password });

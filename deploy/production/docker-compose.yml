@@ -1,0 +1,194 @@
+# calmnote.me on one VPS (2 cores, 4 GB RAM, 35 GB disk): Caddy (HTTPS and the web version),
+# the API, and PostgreSQL. Nothing is built here: the images come from the registry (see
+# .github/workflows/release.yml) and `docker compose pull && docker compose up -d` updates them.
+#
+#   cp .env.example .env     # then fill it in (see docs/deploy-calmnote.md)
+#   docker compose up -d
+#
+# Only Caddy publishes ports (80 and 443). The API and the database are reachable only inside
+# the Docker networks below; the database is on a network with no way out.
+name: calmnote
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    environment:
+      POSTGRES_USER: note
+      POSTGRES_DB: note
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # Sized for a 4 GB machine shared with the API and Caddy; about ten people write at a time.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1536MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - max_connections=60
+      - -c
+      - wal_compression=on
+      - -c
+      - checkpoint_timeout=15min
+      - -c
+      - log_min_duration_statement=1000
+    shm_size: 256mb
+    mem_limit: 1536m
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U note -d note"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+    logging: *logging
+    restart: unless-stopped
+
+  # Turns note text into vectors, so you can ask your notes in plain words. Your notes are only ever
+  # sent here, on this machine. It is on `edge` only to download the model the first time (about
+  # 470 MB into the embeddata volume); after that it needs no network (see docs/deploy-calmnote.md).
+  embed:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8@sha256:8de25e75ce39617f17f2f6c77d60a4f75b65e779ed5005420eb1400072a15c1c
+    command:
+      [
+        "--model-id",
+        "${EMBED_MODEL:-intfloat/multilingual-e5-small}",
+        "--port",
+        "80",
+        "--max-client-batch-size",
+        "16",
+        "--max-batch-tokens",
+        "1024",
+        "--max-batch-requests",
+        "2",
+        "--tokenization-workers",
+        "1",
+      ]
+    volumes:
+      - embeddata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:80/health || exit 1"]
+      # the first start downloads the model (a slow line can take many minutes)
+      start_period: 20m
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    # About 0.85 GB in use with these batch limits (the defaults grew to 3 GB).
+    mem_limit: 1g
+    networks:
+      - backend
+      - edge
+    logging: *logging
+    restart: unless-stopped
+
+  api:
+    image: ${API_IMAGE:?set API_IMAGE in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://note:${POSTGRES_PASSWORD}@db:5432/note?sslmode=disable
+      API_ADDR: 0.0.0.0:8080
+      MIGRATE_ON_START: "true"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}
+      PUBLIC_BASE_URL: https://${API_HOST:?set API_HOST in .env}
+      WEB_URL: https://${WEB_HOST:?set WEB_HOST in .env}
+      CORS_ALLOWED_ORIGINS: https://${WEB_HOST}
+      # Caddy's fixed address on the edge network, so client addresses come from its X-Forwarded-For.
+      TRUSTED_PROXIES: 172.30.88.10
+      OAUTH_ALLOWED_REDIRECTS: ${OAUTH_ALLOWED_REDIRECTS:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MIN_APP_VERSION: ${MIN_APP_VERSION:-}
+      MCP_ENABLED: ${MCP_ENABLED:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      AUDIT_LOG_PATH: /var/log/note/audit.log
+      # Pictures and files go to Cloudflare R2; the volume below only holds uploads on their way.
+      ATTACHMENTS_STORE: ${ATTACHMENTS_STORE:-r2}
+      ATTACHMENTS_DIR: /var/lib/note/attachments
+      ATTACHMENT_QUOTA_BYTES: ${ATTACHMENT_QUOTA_BYTES:-1073741824}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      AI_DAILY_REQUESTS: ${AI_DAILY_REQUESTS:-20}
+      AI_DAILY_TOKENS: ${AI_DAILY_TOKENS:-200000}
+      EMBED_URL: http://embed:80
+      EMBED_MODEL: ${EMBED_MODEL:-intfloat/multilingual-e5-small}
+    volumes:
+      - auditlog:/var/log/note
+      - attachments:/var/lib/note/attachments
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    networks:
+      - backend
+      - edge
+    logging: *logging
+    # A configuration error exits with code 2; do not retry that forever.
+    restart: on-failure:5
+
+  caddy:
+    image: ${WEB_IMAGE:?set WEB_IMAGE in .env}
+    depends_on:
+      - api
+    environment:
+      WEB_HOST: ${WEB_HOST}
+      API_HOST: ${API_HOST}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # The certificates: losing this volume means asking for them again (Let's Encrypt limits that).
+      - caddydata:/data
+      - caddyconfig:/config
+    cap_drop: [ALL]
+    # Only the right to listen on ports 80 and 443.
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    networks:
+      edge:
+        ipv4_address: 172.30.88.10
+    logging: *logging
+    restart: unless-stopped
+
+networks:
+  # The database's network has no route out of the machine.
+  backend:
+    internal: true
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.88.0/24
+
+volumes:
+  dbdata:
+  embeddata:
+  auditlog:
+  attachments:
+  caddydata:
+  caddyconfig:

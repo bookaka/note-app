@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>calmnote</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <meta name="theme-color" content="#111114" />
+    <meta name="description" content="Your day and your notes, in one calm place." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="calmnote" />
+    <meta property="og:title" content="calmnote" />
+    <meta property="og:description" content="Your day and your notes, in one calm place." />
+    <meta property="og:image" content="https://calmnote.me/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script src="config.js"></script>
+    <script>
+      // A startup failure shows on the page instead of a blank screen. Once the app is running, a
+      // stray error must not replace it (it goes to the crash log in Settings instead).
+      function showFailure(e) {
+        if (window.__appStarted) return;
+        var box = document.getElementById("root") || document.body;
+        box.textContent = "Could not start: " + (e && (e.message || e.reason || e));
+        box.style.cssText = "padding:24px;font:14px system-ui;color:#b4463b";
+      }
+      window.addEventListener("error", function (e) {
+        showFailure(e.error || e.message);
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        showFailure(e.reason);
+      });
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

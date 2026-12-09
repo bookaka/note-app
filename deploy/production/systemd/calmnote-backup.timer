@@ -1,0 +1,12 @@
+[Unit]
+Description=calmnote.me backup every day
+
+[Timer]
+# 03:30 UTC (10:30 in Vietnam), when few people use the app. A missed run (the machine was off)
+# is made up at the next start.
+OnCalendar=*-*-* 03:30:00 UTC
+Persistent=true
+RandomizedDelaySec=600
+
+[Install]
+WantedBy=timers.target

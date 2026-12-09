@@ -1,0 +1,39 @@
+# The web version, the API's HTTPS front door, and nothing else. Caddy gets and renews the
+# certificates by itself (Let's Encrypt) as soon as the two names point at this machine.
+# WEB_HOST, API_HOST and ACME_EMAIL come from the environment (calmnote.me, api.calmnote.me, ...).
+{
+	email {$ACME_EMAIL}
+	admin off
+}
+
+(security) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+{$WEB_HOST} {
+	import security
+	root * /srv/web
+	encode zstd gzip
+	# The files are not named by their content: the browser asks again each time (a cheap check
+	# with the file's ETag), so an update shows at once. The service worker must never be cached.
+	header Cache-Control "no-cache"
+	file_server
+}
+
+www.{$WEB_HOST} {
+	redir https://{$WEB_HOST}{uri} permanent
+}
+
+{$API_HOST} {
+	import security
+	# The live socket (/v1/live) goes through this too; the headers it needs are passed on by default.
+	reverse_proxy api:8080 {
+		# send each chunk as it comes (the live socket and long downloads)
+		flush_interval -1
+	}
+}
