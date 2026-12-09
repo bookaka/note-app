@@ -7,6 +7,11 @@ import * as Y from "yjs";
 import { DocHost } from "../../mobile/src/doc-host";
 import { exportFileName, toMarkdown } from "../../mobile/src/export";
 import type { FolderNode, LocalStore } from "../../mobile/src/store";
+import {
+  convertExport,
+  importKind,
+  type ImportTask as ImportedTask,
+} from "../../mobile/src/import/convert";
 import { editorHtml } from "./editor-html";
 import { FrameBridge } from "./frame-bridge";
 import { readZip, text, utf8, writeZip, type ZipEntry } from "./zip";
@@ -135,6 +140,7 @@ const stripNotionId = (name: string) => name.replace(/\s+[0-9a-f]{32}$/i, "").tr
 export interface ImportResult {
   notes: number;
   folders: number;
+  tasks: number;
   skipped: number;
 }
 
@@ -144,8 +150,10 @@ export async function importFiles(
   files: File[],
   onProgress: (done: number, total: number) => void,
 ): Promise<ImportResult> {
-  const items: { path: string[]; name: string; markdown: string }[] = [];
+  const items: { path: string[]; name: string; markdown: string; tags: string[] }[] = [];
+  const tasks: ImportedTask[] = [];
   let skipped = 0;
+  const today = new Date().toLocaleDateString("sv");
   const add = (fullPath: string, markdown: string) => {
     const parts = fullPath.split("/").filter(Boolean);
     const file = parts.pop() ?? "";
@@ -153,17 +161,35 @@ export async function importFiles(
       path: parts.map(stripNotionId),
       name: stripNotionId(file.replace(/\.(md|markdown|txt)$/i, "")),
       markdown,
+      tags: [],
     });
+  };
+  /** One file: Markdown or text as it is; another app's export through its converter. */
+  const take = (path: string, read: () => string) => {
+    if (/\.(md|markdown|txt)$/i.test(path) && !path.startsWith("__MACOSX/")) {
+      add(path, read());
+    } else if (importKind(path)) {
+      const c = convertExport(path, read(), today);
+      if (!c) return false;
+      skipped += c.skipped;
+      const offset = tasks.length;
+      for (const n of c.notes)
+        items.push({ path: n.path, name: n.title, markdown: n.markdown, tags: n.tags });
+      for (const t of c.tasks)
+        tasks.push({ ...t, parent: t.parent === null ? null : t.parent + offset });
+    } else {
+      return false;
+    }
+    return true;
   };
   for (const f of files) {
     if (/\.zip$/i.test(f.name)) {
       for (const e of await readZip(await f.arrayBuffer())) {
-        if (/\.(md|markdown|txt)$/i.test(e.name) && !e.name.startsWith("__MACOSX/"))
-          add(e.name, text(e.data));
-        else if (e.name !== "data.json") skipped++;
+        if (!take(e.name, () => text(e.data)) && e.name !== "data.json") skipped++;
       }
-    } else if (/\.(md|markdown|txt)$/i.test(f.name)) {
-      add(f.name, await f.text());
+    } else if (/\.(md|markdown|txt)$/i.test(f.name) || importKind(f.name)) {
+      const body = await f.text();
+      if (!take(f.name, () => body)) skipped++;
     } else {
       skipped++;
     }
@@ -198,12 +224,39 @@ export async function importFiles(
     const note = store.createNote({
       title: it.name || heading || "",
       folderId: folderFor(it.path),
+      tags: it.tags,
     });
-    await fillWithMarkdown(store, note.id, it.markdown);
+    if (it.markdown.trim() !== "") await fillWithMarkdown(store, note.id, it.markdown);
     done++;
   }
   onProgress(done, items.length);
-  return { notes: done, folders: folderIds.size - before.size, skipped };
+  // tasks: a step comes after the task it belongs to, so its parent is made first
+  const taskIds: string[] = [];
+  for (const t of tasks) {
+    const parentId = t.parent === null ? null : taskIds[t.parent] || null;
+    try {
+      taskIds.push(
+        store.createTask({
+          title: t.title,
+          day: t.day,
+          startMin: t.startMin,
+          repeat: t.repeat,
+          list: t.list,
+          priority: t.priority,
+          parentId,
+        }).id,
+      );
+    } catch {
+      taskIds.push("");
+      skipped++;
+    }
+  }
+  return {
+    notes: done,
+    folders: folderIds.size - before.size,
+    tasks: taskIds.filter(Boolean).length,
+    skipped,
+  };
 }
 
 function findNode(nodes: FolderNode[], id: string): FolderNode | undefined {

@@ -203,7 +203,7 @@ export function SettingsPage() {
             type="file"
             hidden
             multiple
-            accept=".md,.markdown,.txt,.zip,text/markdown,text/plain,application/zip"
+            accept=".md,.markdown,.txt,.zip,.json,.enex,.html,.htm,.csv"
             disabled={progress !== null}
             onChange={(e) => {
               const files = [...(e.target.files ?? [])];
@@ -211,7 +211,14 @@ export function SettingsPage() {
               if (files.length === 0) return;
               setProgress("…");
               importFiles(store, files, (d, n) => setProgress(`${d}/${n}`))
-                .then((r) => showToast(t("webImported", { n: r.notes })))
+                .then((r) =>
+                  showToast(
+                    (r.tasks > 0
+                      ? t("webImportedWithTasks", { n: r.notes, tasks: r.tasks })
+                      : t("webImported", { n: r.notes })) +
+                      (r.skipped > 0 ? `. ${t("webImportedSkipped", { skipped: r.skipped })}` : ""),
+                  ),
+                )
                 .catch(() => showToast(t("somethingWentWrong")))
                 .finally(() => setProgress(null));
             }}

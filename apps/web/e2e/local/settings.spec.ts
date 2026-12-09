@@ -66,7 +66,7 @@ test.describe("Settings", () => {
       { name: "Import Test/Sub/Second.md", data: utf8("Second note") },
     ]);
     await open(page, "settings");
-    await page.locator('label:has-text("Import Markdown") input[type=file]').setInputFiles({
+    await page.locator('label:has-text("Import notes or tasks") input[type=file]').setInputFiles({
       name: "import.zip",
       mimeType: "application/zip",
       buffer: Buffer.from(zip),
@@ -80,6 +80,32 @@ test.describe("Settings", () => {
     await expect(body.locator("strong")).toHaveText("world");
     await expect(body.locator("li")).toHaveCount(2);
     expect(text(utf8("ok"))).toBe("ok");
+  });
+
+  test("Keep, Evernote and Todoist exports become notes, tags and tasks", async ({ page }) => {
+    const keep = JSON.stringify({
+      title: "Keep list",
+      listContent: [{ text: "from keep", isChecked: false }],
+      labels: [{ name: "kept" }],
+    });
+    const enex =
+      "<en-export><note><title>Ever note</title><content><![CDATA[<en-note><div>evernote text</div></en-note>]]></content></note></en-export>";
+    const csv = [
+      "TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE",
+      "task,Todoist chore,,4,1,me,,,en,",
+    ].join("\n");
+    await open(page, "settings");
+    await page.locator('label:has-text("Import notes or tasks") input[type=file]').setInputFiles([
+      { name: "Keep list.json", mimeType: "application/json", buffer: Buffer.from(keep) },
+      { name: "Work.enex", mimeType: "text/xml", buffer: Buffer.from(enex) },
+      { name: "Inbox.csv", mimeType: "text/csv", buffer: Buffer.from(csv) },
+    ]);
+    await expect(page.getByText("Imported 2 notes and 1 tasks")).toBeVisible({ timeout: 30_000 });
+    await open(page, "notes");
+    await expect(page.locator("a.link-row", { hasText: "Google Keep" })).toBeVisible();
+    await expect(page.locator("a.link-row", { hasText: "Work" })).toBeVisible();
+    await open(page);
+    await expect(page.getByText("Todoist chore")).toBeVisible();
   });
 
   test("the landing page is not shown to someone who is in the app", async ({ page }) => {
