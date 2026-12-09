@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	apidoc "note/api/api"
+	"note/api/internal/account"
 	"note/api/internal/ai"
 	"note/api/internal/attachments"
 	"note/api/internal/auth"
@@ -75,6 +76,7 @@ type Deps struct {
 	Push               PushService          // nil = the Web Push routes are not mounted
 	Links              *links.Service       // nil = the note link routes are not mounted
 	Diagnostics        *diagnostics.Service // nil = the error report route is not mounted
+	Account            *account.Service     // nil = erasing one's own account is not mounted
 	TeamLimits         TeamLimiters         // rate limiters of the team routes; zero = the defaults
 }
 
@@ -169,6 +171,9 @@ func NewRouter(deps Deps) *Router {
 	}
 	if deps.Diagnostics != nil {
 		r.registerDiagnostics()
+	}
+	if deps.Account != nil && deps.Auth != nil {
+		r.registerAccount()
 	}
 	return r
 }

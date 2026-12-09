@@ -25,6 +25,7 @@ security:
 tags:
   - name: meta
   - name: auth
+  - name: account
   - name: notes
   - name: sync
   - name: body
@@ -2440,6 +2441,45 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/Internal"
+  /v1/account/erase:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: eraseAccount
+      summary: Delete my account and everything I made
+      description: |
+        Erases the signed-in person's account for good: their notes (with history, comments,
+        attachments and shares), folders, tasks, devices, connected apps and AI data, the comments they
+        wrote on other people's notes, and their team memberships (a team they were alone in is deleted;
+        otherwise the longest-standing member becomes its owner). Notes other people own that were
+        shared with them are not touched. Every session ends. It cannot be undone, so the email must be
+        typed again, and the password too when the account has one (a Google account has none).
+      tags:
+        - account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EraseAccountRequest"
+      responses:
+        "204":
+          description: Erased
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CurrentPasswordWrong"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
   /v1/notes/{id}/link:
     parameters:
       - $ref: "#/components/parameters/NoteId"
@@ -4409,6 +4449,16 @@ components:
           items:
             type: string
       additionalProperties: false
+    EraseAccountRequest:
+      type: object
+      required: [confirm_email]
+      properties:
+        confirm_email:
+          type: string
+          description: The account's own email, typed again.
+        password:
+          type: string
+          description: The password; empty for an account without one.
     DiagnosticsReport:
       type: object
       additionalProperties: false

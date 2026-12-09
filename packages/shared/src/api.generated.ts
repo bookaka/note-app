@@ -1459,6 +1459,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/account/erase": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete my account and everything I made
+         * @description Erases the signed-in person's account for good: their notes (with history, comments,
+         *     attachments and shares), folders, tasks, devices, connected apps and AI data, the comments they
+         *     wrote on other people's notes, and their team memberships (a team they were alone in is deleted;
+         *     otherwise the longest-standing member becomes its owner). Notes other people own that were
+         *     shared with them are not touched. Every session ends. It cannot be undone, so the email must be
+         *     typed again, and the password too when the account has one (a Google account has none).
+         */
+        post: operations["eraseAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notes/{id}/link": {
         parameters: {
             query?: never;
@@ -2256,6 +2285,12 @@ export interface components {
         AddCommentRequest: {
             body: string;
             mentions?: string[];
+        };
+        EraseAccountRequest: {
+            /** @description The account's own email, typed again. */
+            confirm_email: string;
+            /** @description The password; empty for an account without one. */
+            password?: string;
         };
         DiagnosticsReport: {
             /** @description The app's version */
@@ -4856,6 +4891,39 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    eraseAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EraseAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Erased */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CurrentPasswordWrong"];
             413: components["responses"]["PayloadTooLarge"];
             426: components["responses"]["UpgradeRequired"];
             429: components["responses"]["RateLimited"];

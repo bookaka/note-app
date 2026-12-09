@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	apidoc "note/api/api"
+	"note/api/internal/account"
 	"note/api/internal/ai"
 	"note/api/internal/apitest"
 	"note/api/internal/apperr"
@@ -149,6 +150,7 @@ func newEnv(t *testing.T, mutate func(*Deps)) testEnv {
 	deps.Push = &fakePush{}
 	deps.Links = links.New(links.NewPGStore(nil), deps.Notes, deps.Body)
 	deps.Diagnostics = diagnostics.New(nil)
+	deps.Account = account.New(nil, nil, nil, nil)
 	if mutate != nil {
 		mutate(&deps)
 	}

@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"note/api/internal/account"
 	"note/api/internal/admin"
 	"note/api/internal/agent"
 	"note/api/internal/ai"
@@ -159,6 +160,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 	lifecycleSvc.SetNotifier(hub)
 	teamSvc := teams.New(pool, authz, auditLog)
 	teamSvc.SetShareNotifier(hub)
+	accountSvc := account.New(pool, authz, teamSvc, auditLog)
 	shareSvc := shares.New(pool, authz, auditLog)
 	shareSvc.SetNotifier(hub)
 	blobs, err := openBlobStore(ctx, cfg, log)
@@ -232,6 +234,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 			RefreshLimiter: auth.NewLimiter(time.Now, 30, time.Minute),
 			Pool:           pool, Audit: auditLog,
 		},
+		Account:     accountSvc,
 		Notes:       noteSvc,
 		Body:        bodySvc,
 		Live:        hub,

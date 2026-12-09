@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"note/api/internal/account"
 	"os"
 	"os/exec"
 	"regexp"
@@ -162,6 +163,7 @@ func newAuthEnvOn(t *testing.T, pool *pgxpool.Pool, aliveTTL time.Duration) auth
 		UserItems:   useritems.New(pool),
 		Links:       links.New(links.NewPGStore(pool), noteSvc, body),
 		Diagnostics: diagnostics.New(pool),
+		Account:     account.New(pool, permission.New(), teamSvc, audit.New(auditOut)),
 		TeamLimits: httpapi.TeamLimiters{
 			Invite: auth.NewLimiter(time.Now, 1000, time.Hour), Public: auth.NewLimiter(time.Now, 1000, time.Minute),
 		},
@@ -1477,4 +1479,61 @@ func bcryptHash(t *testing.T, password string) string {
 		t.Fatal(err)
 	}
 	return string(h)
+}
+
+func TestEraseAccountRemovesWhatThePersonMadeAndSignsThemOut(t *testing.T) {
+	e := newAuthEnv(t)
+	other := addUser(t, e.pool, "friend@example.test", "", ownerPassword, false)
+	me := signIn(t, e)
+	hdr := bearer(me.AccessToken)
+	id := "9b0e6c1e-2f3a-4c55-8d0e-0b6f1f6a7a01"
+	if r := e.client.Do("POST", "/v1/notes", map[string]any{"id": id, "title": "private diary", "tags": []string{"x"}}, hdr...); r.Status != http.StatusCreated {
+		t.Fatalf("create: %d %s", r.Status, r.Body)
+	}
+	var ownerID string
+	if err := e.pool.QueryRow(context.Background(), `SELECT id::text FROM users WHERE email = 'owner@example.test'`).Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+
+	// wrong confirmation and wrong password change nothing
+	if r := e.client.DoUnchecked("POST", "/v1/account/erase", map[string]any{"confirm_email": "nobody@example.test", "password": ownerPassword}, hdr...); r.Status != http.StatusBadRequest {
+		t.Errorf("another email: %d %s", r.Status, r.Body)
+	}
+	if r := e.client.Do("POST", "/v1/account/erase", map[string]any{"confirm_email": "owner@example.test", "password": "not the password"}, hdr...); r.Status != http.StatusForbidden {
+		t.Errorf("wrong password: %d %s", r.Status, r.Body)
+	}
+	if got := meStatus(e, me.AccessToken); got != 200 {
+		t.Fatalf("still signed in after refusals: %d", got)
+	}
+
+	if r := e.client.Do("POST", "/v1/account/erase", map[string]any{"confirm_email": "OWNER@example.test", "password": ownerPassword}, hdr...); r.Status != http.StatusNoContent {
+		t.Fatalf("erase: %d %s", r.Status, r.Body)
+	}
+	if got := meStatus(e, me.AccessToken); got != 401 {
+		t.Errorf("the session must end: %d", got)
+	}
+	if r := login(t, e, "owner@example.test", ownerPassword); r.Status == http.StatusOK {
+		t.Error("the erased account must not sign in again")
+	}
+	var title, email string
+	var hash *string
+	var disabled bool
+	if err := e.pool.QueryRow(context.Background(), `SELECT title FROM notes WHERE id = $1::uuid`, id).Scan(&title); err != nil || title != "" {
+		t.Errorf("note title must be gone: %q %v", title, err)
+	}
+	if err := e.pool.QueryRow(context.Background(),
+		`SELECT email, password_hash, disabled_at IS NOT NULL FROM users WHERE id = $1::uuid`, ownerID).Scan(&email, &hash, &disabled); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(email, "owner") || hash != nil || !disabled {
+		t.Errorf("the row must be a tombstone: %q %v %v", email, hash, disabled)
+	}
+	var left int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM yjs_updates u JOIN notes n ON n.id = u.note_id WHERE n.owner_id = $1::uuid`, ownerID).Scan(&left); err != nil || left != 0 {
+		t.Errorf("note content left: %d %v", left, err)
+	}
+	// someone else is untouched
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM users WHERE id = $1::uuid AND disabled_at IS NULL`, other).Scan(&left); err != nil || left != 1 {
+		t.Errorf("another account must stay: %d %v", left, err)
+	}
 }
