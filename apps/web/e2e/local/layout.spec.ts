@@ -47,6 +47,9 @@ async function overflow(page: Page, frame = false): Promise<string[]> {
 /** Makes a block with the "/" menu: types /word, Enter, then the text. */
 async function block(page: Page, word: string, text: string): Promise<void> {
   await page.keyboard.type(`/${word}`);
+  // Enter picks the menu's first item only once the menu has shown the matches; pressed sooner (a
+  // slow machine) it ends the line and "/word" stays in the note as plain text.
+  await expect(editor(page).locator(".slash-menu .slash-item.on")).toBeVisible();
   await page.keyboard.press("Enter");
   await page.keyboard.type(text);
 }
@@ -57,6 +60,11 @@ for (const scheme of SCHEMES) {
       test.use({
         viewport: { width: size.width, height: size.height },
         colorScheme: scheme,
+        // The page scrolls smoothly (scroll-behavior: smooth). Playwright scrolls an element into
+        // view and clicks at once, so the click lands where the element was while the page is still
+        // moving: on a small phone, where a long title pushes the editor below the screen, that was
+        // the bottom bar's Search tab. Reduced motion is what the page itself honours.
+        reducedMotion: "reduce",
         hasTouch: size.width < 800,
         isMobile: size.width < 800,
       });
@@ -65,19 +73,25 @@ for (const scheme of SCHEMES) {
         page,
       }) => {
         await newNote(page, `Title ${LONG_WORD}`);
-        await editor(page).locator(".ProseMirror").click();
+        // focus(), not click(): on a small phone the click has to find the editor below the long
+        // title, and a click that lands a little off hits the bottom bar instead, leaving the focus
+        // on the page, where "/" is the shortcut for Search and not the start of the slash menu.
+        await editor(page).locator(".ProseMirror").focus();
+        await expect
+          .poll(() => page.evaluate(() => document.activeElement?.tagName))
+          .toBe("IFRAME");
         await block(page, "h1", `Heading ${LONG_WORD}`);
         await page.keyboard.press("Enter");
         await page.keyboard.type(`Địa chỉ ${LONG_URL} và emoji 🎉👩‍👩‍👧‍👦 với tiếng Việt có dấu đầy đủ.`);
         await page.keyboard.press("Enter");
-        await block(page, "bullets", `Bullet ${LONG_WORD}`);
+        await block(page, "bullet", `Bullet ${LONG_WORD}`);
         await page.keyboard.press("Enter");
         await page.keyboard.press("Tab");
         await page.keyboard.type("nested item " + "words ".repeat(20));
         await page.keyboard.press("Enter");
         await page.keyboard.press("Enter");
         await page.keyboard.press("Enter");
-        await block(page, "numbers", "first");
+        await block(page, "number", "first");
         await page.keyboard.press("Enter");
         await page.keyboard.type("second " + LONG_URL);
         await page.keyboard.press("Enter");
@@ -91,7 +105,12 @@ for (const scheme of SCHEMES) {
         await block(page, "code", "const x = " + JSON.stringify("long ".repeat(60)) + ";");
         await page.keyboard.press("ArrowDown");
         await block(page, "table", "");
+        // Tab moves to the next cell only once the table is in the note and the cursor is in it;
+        // before that it moves the focus out of the note, and the keys that follow are the page's
+        // own shortcuts (T, N, "/" ...). So wait for the table, and for the first cell's text.
+        await expect(editor(page).locator("table")).toBeVisible();
         await page.keyboard.type(LONG_WORD);
+        await expect(editor(page).locator("th, td").first()).toContainText(LONG_WORD.slice(0, 30));
         await page.keyboard.press("Tab");
         await page.keyboard.type("cell " + LONG_URL);
         await page.keyboard.press("ArrowDown");

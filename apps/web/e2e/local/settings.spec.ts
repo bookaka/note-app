@@ -104,7 +104,10 @@ test.describe("Settings", () => {
     await open(page, "notes");
     await expect(page.locator("a.link-row", { hasText: "Google Keep" })).toBeVisible();
     await expect(page.locator("a.link-row", { hasText: "Work" })).toBeVisible();
-    await open(page);
+    // The task has no date, so it is not in the Checklist's Today tab. Where else it shows depends
+    // on the hour (after 4:00 the Plan screen opens by itself and offers it), so look it up.
+    await open(page, "search");
+    await page.getByRole("textbox").fill("Todoist chore");
     await expect(page.getByText("Todoist chore")).toBeVisible();
   });
 
