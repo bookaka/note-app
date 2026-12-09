@@ -29,11 +29,18 @@ Noted 2026-12-09. Order is a suggestion, not a promise.
     the place (in the background, 20 s per point); the emulator still sent nothing. The notification is only
     covered by a unit test of the handler. Try a real phone.
   - Vietnamese text: ML Kit has no Vietnamese model, so `src/vi-fix.ts` repairs its output (a stray letter
-    where a vowel with marks was, a dropped vowel, a price's "đ"). On 38 made-up images (fonts, blur, noise,
-    tilt): wrong characters 5.8% to 4.2%, right words 78% to 85%, English and the 164 true lines untouched.
-    Compared and rejected: Tesseract `vie` (more exact lines, more wrong characters), PaddleOCR v5/v6
-    (drops marks), image clean-up before reading (no gain). A wrong tone that spells another real word
-    ("sắm" read as "săm") cannot be fixed offline. Handwriting and a real receipt are unchecked.
+    where a vowel with marks was, a dropped vowel, a price's "đ") and `src/vi-tone.ts` re-picks a tone or
+    mark by the neighbouring words (a small syllable-pair model, `scripts/vi-lm/`). On 38 made-up images:
+    wrong characters 5.8% to 4.1%, right words 78% to 85%, English and the 164 true lines untouched. The
+    tone step is deliberately timid (a swap must be e^9 times likelier): it repairs 71% of tone errors put
+    into held-out Wikipedia text and changes 0.07% of correct syllables; it was built from only ~100k
+    syllables of encyclopaedic text, so a bigger, more casual corpus would let it do more.
+    Compared and rejected: Tesseract `vie`, PaddleOCR v5/v6 (drops marks), image clean-up before reading.
+  - Handwriting and receipts (made-up: hand-drawn marks on cursive fonts, faded crumpled prints): ML Kit
+    reads the letters but not hand-drawn marks (wrong characters 16.5% with, 6.8% without marks counted),
+    and on a receipt it hands back the item names and the prices as separate blocks, so a price ends up
+    far from its item. The text API gives strings only, no positions, so pairing them again needs a
+    different recognizer call. No real photographed handwriting or receipt was available to test.
   - The import of Google Keep, Evernote, Apple Notes (html/txt) and Todoist files: unit and web e2e
     tested with hand-made samples, never with a real export (check the Todoist PRIORITY meaning).
   - The merged release manifest was read after `expo prebuild`: `ACCESS_BACKGROUND_LOCATION` present,

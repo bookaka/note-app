@@ -37,3 +37,21 @@ describe("fixVietnamese", () => {
     expect(fixWord("GLO")).toBe("GẠO");
   });
 });
+
+describe("fixTones", () => {
+  it("picks the tone by the words around it", () => {
+    expect(fixVietnamese("Danh sách mua săm")).toBe("Danh sách mua sắm");
+  });
+
+  it("does not change correct everyday text", () => {
+    for (const t of [
+      "mua gạo và trứng gà",
+      "gọi điện cho chị Hương",
+      "Uống thuốc sau bữa ăn, ngày hai lần",
+      "Kiêng đồ cay và rượu bia",
+      "Việc cần làm hôm nay",
+    ]) {
+      expect(fixVietnamese(t)).toBe(t);
+    }
+  });
+});

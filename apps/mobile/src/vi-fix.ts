@@ -9,6 +9,8 @@
  * alone, so English text is never touched by accident.
  */
 
+import { fixRun } from "./vi-tone";
+
 const TONED: Record<string, string> = {
   a: "aàáảãạ",
   ă: "ăằắẳẵặ",
@@ -95,7 +97,7 @@ function withTone(nucleus: string, at: number, tone: number): string {
 }
 
 let SYLLABLES: Set<string> | null = null;
-function syllables(): Set<string> {
+export function syllables(): Set<string> {
   if (SYLLABLES) return SYLLABLES;
   const out = new Set<string>();
   for (const on of ONSETS) {
@@ -238,6 +240,37 @@ function fixCurrency(line: string): string {
   return line.replace(/(\d[.,]\d{3}(?:[.,]\d{3})*)\s?d(?![\p{L}\d])/gu, "$1đ");
 }
 
+/**
+ * Re-picks the tone and marks of each run of real syllables by their neighbours ("mua săm" is
+ * "mua sắm"). A number, an English word or anything that is not a syllable ends a run.
+ */
+export function fixTones(line: string): string {
+  const parts = line.split(/(\p{L}+)/u); // odd entries are words, even are what lies between
+  const runs: { at: number[]; words: string[] }[] = [];
+  let cur: { at: number[]; words: string[] } | null = null;
+  parts.forEach((p, i) => {
+    if (i % 2 === 0) {
+      if (cur && !/^[ ,:]*$/.test(p)) cur = null; // a stop other than a space or comma ends the run
+      return;
+    }
+    const lower = p.toLowerCase().normalize("NFC");
+    if (!syllables().has(lower)) {
+      cur = null;
+      return;
+    }
+    if (!cur) runs.push((cur = { at: [], words: [] }));
+    cur.at.push(i);
+    cur.words.push(lower);
+  });
+  for (const run of runs) {
+    const fixed = fixRun(run.words);
+    run.at.forEach((i, k) => {
+      if (fixed[k] !== run.words[k]) parts[i] = casing(parts[i]!, fixed[k]!);
+    });
+  }
+  return parts.join("");
+}
+
 /** Do the fixes on a text that is read as Vietnamese (any line with a mark, or a repaired word). */
 export function fixVietnamese(text: string): string {
   const vi = /[ăâêôơưđĂÂÊÔƠƯĐàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/u.test(
@@ -246,6 +279,6 @@ export function fixVietnamese(text: string): string {
   if (!vi) return text;
   return text
     .split("\n")
-    .map((line) => fixCurrency(line).replace(/\p{L}+/gu, (w) => fixWord(w)))
+    .map((line) => fixTones(fixCurrency(line).replace(/\p{L}+/gu, (w) => fixWord(w))))
     .join("\n");
 }
