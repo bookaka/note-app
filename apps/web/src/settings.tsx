@@ -1,5 +1,6 @@
 /** Settings: language, appearance, default reminder, account, connected apps; and the trash. */
 import { forgetChats } from "./chat";
+import { DeleteAccountSheet } from "./delete-account";
 import { useEffect, useMemo, useState } from "react";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { ConnectionsClient, SCOPE_KEYS, type Connection } from "../../mobile/src/sync/connections";
@@ -37,6 +38,7 @@ export function SettingsPage() {
   }, [client, state]);
   const [notif, setNotif] = useState(notificationsState());
   const [ocr, setOcr] = useState(ocrEnabled());
+  const [deleting, setDeleting] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [push, setPush] = useState<PushState>("off");
   useEffect(() => {
@@ -307,7 +309,11 @@ export function SettingsPage() {
         >
           <Icon name="logout" size={18} /> {t("signOutEverywhere")}
         </button>
+        <button className="row menu-row danger-text" onClick={() => setDeleting(true)}>
+          <Icon name="trash" size={18} /> {t("deleteAccount")}
+        </button>
       </div>
+      {deleting && <DeleteAccountSheet onClose={() => setDeleting(false)} />}
 
       <div className="label">{t("teams")}</div>
       <a className="card row link-row" href="#/teams">

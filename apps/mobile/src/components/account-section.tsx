@@ -14,6 +14,7 @@ import { Card, Divider } from "../ui/kit";
 import { usePalette } from "../ui/theme";
 import { GoogleLinkDialog } from "./google-link-dialog";
 import { GuestUploadDialog, hasGuestRows } from "./guest-upload-dialog";
+import { DeleteAccountDialog } from "./delete-account-dialog";
 import { PasswordDialog } from "./password-dialog";
 
 export function AccountSection() {
@@ -25,6 +26,7 @@ export function AccountSection() {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [googleOpen, setGoogleOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const failed = (e: unknown) => Alert.alert(t(errorKey(e)));
   const signOut = () => {
@@ -60,6 +62,7 @@ export function AccountSection() {
     rows.push({ label: t("linkGoogle"), onPress: () => setGoogleOpen(true) });
     if (guestRows) rows.push({ label: t("uploadGuestLater"), onPress: () => setUploadOpen(true) });
     rows.push({ label: t("signOutEverywhere"), onPress: signOutEverywhere });
+    rows.push({ label: t("deleteAccount"), onPress: () => setDeleteOpen(true), tone: "danger" });
   }
   if (state !== "signed_out") rows.push({ label: t("signOut"), onPress: signOut, tone: "danger" });
 
@@ -93,6 +96,7 @@ export function AccountSection() {
       <PasswordDialog visible={passwordOpen} onClose={() => setPasswordOpen(false)} />
       <GuestUploadDialog visible={uploadOpen} onClose={() => setUploadOpen(false)} />
       <GoogleLinkDialog visible={googleOpen} onClose={() => setGoogleOpen(false)} />
+      <DeleteAccountDialog visible={deleteOpen} onClose={() => setDeleteOpen(false)} />
     </View>
   );
 }

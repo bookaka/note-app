@@ -289,6 +289,18 @@ export class SessionManager {
     await this.keep(pair);
   }
 
+  /**
+   * Deletes the account on the server for good (its notes, tasks, devices, everything), then wipes
+   * this device. The email is typed again and the password given, so a stray tap cannot do it. A wrong
+   * password is ApiError 403 current_password_wrong and nothing is deleted.
+   */
+  async eraseAccount(email: string, password: string): Promise<void> {
+    await this.api.request("POST", "/v1/account/erase", {
+      body: { confirm_email: email, password },
+    });
+    await this.forget();
+  }
+
   private async forget(): Promise<void> {
     const user = this.userId;
     this.access = null;

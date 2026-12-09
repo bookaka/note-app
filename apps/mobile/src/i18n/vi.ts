@@ -373,6 +373,13 @@ export const vi = {
   chatPlaceholder: "Hỏi về ghi chú của bạn…",
   chatSend: "Gửi",
   chatNew: "Cuộc trò chuyện mới",
+  deleteAccount: "Xóa tài khoản",
+  deleteAccountWarning:
+    "Thao tác này xóa vĩnh viễn tài khoản và mọi thứ trong đó: ghi chú, việc cần làm, tệp và thiết bị. Không thể hoàn tác. Ghi chú người khác đã chia sẻ cho bạn vẫn ở lại với họ.",
+  deleteAccountEmail: "Nhập email của bạn để xác nhận",
+  deleteAccountConfirm: "Xóa tất cả",
+  accountDeleted: "Tài khoản của bạn đã được xóa.",
+  deleteAccountEmailWrong: "Email này không phải của tài khoản.",
   quickAddMany: "Thêm {count} việc",
   chatAddTask: "Thêm thành việc",
   relatedNotes: "Ghi chú liên quan",

@@ -372,6 +372,13 @@ export const en: Record<MessageKey, string> = {
   chatPlaceholder: "Ask about your notes…",
   chatSend: "Send",
   chatNew: "New chat",
+  deleteAccount: "Delete account",
+  deleteAccountWarning:
+    "This deletes your account and everything in it for good: your notes, tasks, files and devices. It cannot be undone. Notes that other people shared with you stay with them.",
+  deleteAccountEmail: "Type your email to confirm",
+  deleteAccountConfirm: "Delete everything",
+  accountDeleted: "Your account was deleted.",
+  deleteAccountEmailWrong: "That is not the email of this account.",
   quickAddMany: "Add {count} tasks",
   chatAddTask: "Add as a task",
   relatedNotes: "Related notes",
