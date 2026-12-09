@@ -6,3 +6,8 @@ packages:
 # 260-character path limit, long paths are off on the dev PC, and native Android builds write
 # very deep paths under node_modules (found in P1 task T8).
 nodeLinker: hoisted
+
+# pnpm 11+ refuses to install when a dependency has a build script nobody approved. esbuild's
+# postinstall only picks the right prebuilt binary for the platform (vite and vitest use it).
+allowBuilds:
+  esbuild: true
