@@ -9,6 +9,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Every night, so the race detector (which pull requests skip) also runs on a quiet main.
+  schedule:
+    - cron: "41 19 * * *"
 
 # A newer push to the same pull request stops the run still going for the older one. Runs on main
 # are never stopped, so every commit there gets a result.
@@ -21,6 +24,48 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    # What a pull request touches, so the jobs it cannot affect are skipped. Anything that is not
+    # clearly the API, the apps or docs (workflows, scripts, root config, the lockfile) runs
+    # everything, and so does every run that is not a pull request.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      api: ${{ steps.paths.outputs.api }}
+      web: ${{ steps.paths.outputs.web }}
+      live: ${{ steps.paths.outputs.live }}
+    steps:
+      - id: paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          all=false api=false web=false
+          if [ "$EVENT" != "pull_request" ]; then
+            all=true
+          else
+            gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' > files.txt
+            while IFS= read -r f; do
+              case "$f" in
+                apps/api/*) api=true ;;
+                apps/web/* | apps/mobile/* | packages/* | assets/*) web=true ;;
+                docs/* | *.md) ;;
+                *) all=true ;;
+              esac
+            done < files.txt
+            echo "changed files:"; cat files.txt
+          fi
+          if [ "$all" = true ]; then api=true web=true; fi
+          live=false
+          if [ "$api" = true ] || [ "$web" = true ]; then live=true; fi
+          echo "api=$api web=$web live=$live" | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo "api=$api"; echo "web=$web"; echo "live=$live"; } >> "$GITHUB_OUTPUT"
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -33,6 +78,8 @@ jobs:
       - run: pnpm secret-scan
 
   api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -66,7 +113,9 @@ jobs:
       - run: pnpm api:test-int
 
   api-race:
-    # The slowest Go check, in its own job so it runs beside the others instead of after them.
+    # The slowest Go check (about 3.5 minutes). Pull requests skip it; it runs on every push to main,
+    # every night and by hand, so a race is found soon after it lands rather than before.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -96,17 +145,41 @@ jobs:
         run: go test -race -tags integration ./...
 
   web-e2e:
-    # The web version in a real browser: everything that lives in the browser, then two browsers and
-    # the real server (sign-in, sync between devices, live typing).
-    # Not ubuntu-latest: it now means Ubuntu 26.04, which Playwright 1.57 cannot install browsers on.
-    # Split in three parts that run side by side (Playwright --shard), each with its own database.
+    # Everything that lives in the browser (the "local" Playwright project: no server, no database),
+    # split in three parts that run side by side. In Playwright's own image, so the browser and the
+    # libraries it needs are already there.
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.57.0-noble # keep in step with @playwright/test
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
     name: web-e2e (${{ matrix.shard }}/3)
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+      - run: pnpm e2e:web --project=local --shard=${{ matrix.shard }}/3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: web-e2e-results-${{ matrix.shard }}
+          path: test-results
+
+  web-e2e-live:
+    # The real build against the real Go server and a throwaway database: sign-in, two browsers that
+    # sync, sign-out. Runs when either the API or the apps change.
+    needs: changes
+    if: needs.changes.outputs.live == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.57.0-noble # keep in step with @playwright/test
+      options: --ipc=host
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -114,41 +187,45 @@ jobs:
           POSTGRES_USER: note
           POSTGRES_DB: postgres
           POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U note"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      TEST_DATABASE_ADMIN_URL: postgres://note@127.0.0.1:5432/postgres?sslmode=disable
+      # Inside a container job the database is reached by its service name.
+      TEST_DATABASE_ADMIN_URL: postgres://note@postgres:5432/postgres?sslmode=disable
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         with:
           go: "true"
-      - run: npx playwright install --with-deps chromium
-      - run: pnpm e2e:web --shard=${{ matrix.shard }}/3
+      # The checkout belongs to another user than the container's root, so git refuses it, and go
+      # build cannot stamp the commit into the server without this.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: pnpm e2e:web --project=live
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
-          name: web-e2e-results-${{ matrix.shard }}
+          name: web-e2e-live-results
           path: test-results
 
   ci-ok:
-    # The one check a ruleset needs to require. It runs even when a job before it failed or was
-    # skipped, and fails then, so a red or missing job never reads as green.
+    # The one check a ruleset needs to require. It runs even when a job before it failed, and fails
+    # then. A job skipped on purpose (nothing it checks changed) counts as passed; `changes` itself
+    # must pass, since the jobs after it are skipped when it does not.
     if: always()
-    needs: [check, api, api-race, web-e2e]
+    needs: [changes, check, api, api-race, web-e2e, web-e2e-live]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every job passed
         env:
+          CHANGES: ${{ needs.changes.result }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "results: $RESULTS"
+          echo "changes: $CHANGES; all: $RESULTS"
+          if [ "$CHANGES" != "success" ]; then exit 1; fi
           for r in $RESULTS; do
-            if [ "$r" != "success" ]; then exit 1; fi
+            case "$r" in success | skipped) ;; *) exit 1 ;; esac
           done
