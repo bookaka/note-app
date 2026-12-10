@@ -200,6 +200,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           go: "true"
+      # The checkout belongs to another user than the container's root, so git refuses it, and go
+      # build cannot stamp the commit into the server without this.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: pnpm e2e:web --project=live
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
