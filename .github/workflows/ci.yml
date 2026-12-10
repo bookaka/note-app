@@ -5,8 +5,18 @@
 name: ci
 
 on:
+  # Branches are checked through their pull request; a push to a branch without one runs nothing, so a
+  # push to a branch with a pull request is not checked twice. Run it by hand from the Actions tab.
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# A newer push to the same pull request stops the run still going for the older one. Runs on main
+# are never stopped, so every commit there gets a result.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -62,6 +72,32 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - run: pnpm api:test
       - run: pnpm api:test-int
+
+  api-race:
+    # The slowest Go check, in its own job so it runs beside the others instead of after them.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: note
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U note"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_ADMIN_URL: postgres://note@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
       - name: Race detector (needs cgo, available on the runner)
         working-directory: apps/api
         run: go test -race -tags integration ./...
@@ -70,7 +106,13 @@ jobs:
     # The web version in a real browser: everything that lives in the browser, then two browsers and
     # the real server (sign-in, sync between devices, live typing).
     # Not ubuntu-latest: it now means Ubuntu 26.04, which Playwright 1.57 cannot install browsers on.
+    # Split in three parts that run side by side (Playwright --shard), each with its own database.
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    name: web-e2e (${{ matrix.shard }}/3)
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -100,9 +142,9 @@ jobs:
           cache-dependency-path: apps/api/go.sum
       - run: pnpm install --frozen-lockfile
       - run: npx playwright install --with-deps chromium
-      - run: pnpm e2e:web
+      - run: pnpm e2e:web --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: web-e2e-results
+          name: web-e2e-results-${{ matrix.shard }}
           path: test-results
