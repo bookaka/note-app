@@ -11,22 +11,20 @@ concurrency:
   group: android-e2e
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 17
-      - run: pnpm install --frozen-lockfile
 
       - name: Build the development client
         working-directory: apps/mobile
@@ -41,7 +39,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Run the scenarios
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           target: google_apis
@@ -50,7 +48,7 @@ jobs:
           disable-animations: true
           script: bash apps/mobile/e2e/ci-run.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: android-e2e-screens
