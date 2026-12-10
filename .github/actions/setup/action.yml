@@ -1,0 +1,25 @@
+# The setup every JavaScript job shares: pnpm, Node with its store cached, optionally Go, then the
+# workspace dependencies. Used after actions/checkout (a local action needs the repository).
+name: Setup
+description: pnpm, Node 22, optionally Go, and pnpm install
+
+inputs:
+  go:
+    description: Also install Go (the version in apps/api/go.mod), with its caches.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: 22
+        cache: pnpm
+    - if: inputs.go == 'true'
+      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      with:
+        go-version-file: apps/api/go.mod
+        cache-dependency-path: apps/api/go.sum
+    - shell: bash
+      run: pnpm install --frozen-lockfile

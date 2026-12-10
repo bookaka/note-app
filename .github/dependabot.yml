@@ -1,0 +1,37 @@
+# Weekly pull requests that keep dependencies current. Minor and patch updates of each ecosystem come
+# as one pull request; a major version comes on its own, since it may need changes.
+version: 2
+updates:
+  # The actions used by the workflows and by the local setup action. They are pinned to a commit;
+  # Dependabot moves the commit and the version comment together.
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: gomod
+    directory: /apps/api
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      go-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps

@@ -1,7 +1,5 @@
-# CI for the note monorepo.
-# NOTE: there is no git repository or remote yet (decision RI8), so this workflow has NOT been run
-# in a real CI environment. The same commands are run locally as evidence. Action versions are
-# unverified until the first real run.
+# CI for the note monorepo. Branch rulesets should require only the `ci-ok` job: it passes when every
+# other job did, so jobs can be added, renamed or split without touching the ruleset.
 name: ci
 
 on:
@@ -18,17 +16,17 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The token only reads the repository; no job here writes anything to GitHub.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -36,6 +34,7 @@ jobs:
 
   api:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -54,17 +53,10 @@ jobs:
     env:
       TEST_DATABASE_ADMIN_URL: postgres://note@127.0.0.1:5432/postgres?sslmode=disable
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: pnpm
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: apps/api/go.mod
-          cache-dependency-path: apps/api/go.sum
-      - run: pnpm install --frozen-lockfile
+          go: "true"
       - run: pnpm api:fmt-check
       - run: pnpm api:vet
       - name: Known vulnerabilities (Go standard library and dependencies)
@@ -76,6 +68,7 @@ jobs:
   api-race:
     # The slowest Go check, in its own job so it runs beside the others instead of after them.
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -93,8 +86,8 @@ jobs:
     env:
       TEST_DATABASE_ADMIN_URL: postgres://note@127.0.0.1:5432/postgres?sslmode=disable
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: apps/api/go.mod
           cache-dependency-path: apps/api/go.sum
@@ -108,6 +101,7 @@ jobs:
     # Not ubuntu-latest: it now means Ubuntu 26.04, which Playwright 1.57 cannot install browsers on.
     # Split in three parts that run side by side (Playwright --shard), each with its own database.
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -130,21 +124,31 @@ jobs:
     env:
       TEST_DATABASE_ADMIN_URL: postgres://note@127.0.0.1:5432/postgres?sslmode=disable
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: pnpm
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: apps/api/go.mod
-          cache-dependency-path: apps/api/go.sum
-      - run: pnpm install --frozen-lockfile
+          go: "true"
       - run: npx playwright install --with-deps chromium
       - run: pnpm e2e:web --shard=${{ matrix.shard }}/3
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: web-e2e-results-${{ matrix.shard }}
           path: test-results
+
+  ci-ok:
+    # The one check a ruleset needs to require. It runs even when a job before it failed or was
+    # skipped, and fails then, so a red or missing job never reads as green.
+    if: always()
+    needs: [check, api, api-race, web-e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then exit 1; fi
+          done
