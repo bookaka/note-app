@@ -16,6 +16,7 @@ import { useTasks } from "../../mobile/src/tasks/use-tasks";
 import {
   blockPatch,
   clearBlockPatch,
+  dayPatch,
   DAY_HOURS,
   layoutBlocks,
   lengthOf,
@@ -158,7 +159,7 @@ function clock(min: number, lang: string): string {
 }
 
 /** A day on a 15-minute grid: drag a task to a time, pull its bottom edge to size it, see overlaps side by side. */
-function Schedule({ tasks, isToday }: { tasks: Task[]; isToday: boolean }) {
+function Schedule({ tasks, day, isToday }: { tasks: Task[]; day: string; isToday: boolean }) {
   const { t, lang } = useT();
   const store = useStore();
   const [over, setOver] = useState<number | "loose" | null>(null);
@@ -189,7 +190,12 @@ function Schedule({ tasks, isToday }: { tasks: Task[]; isToday: boolean }) {
     return r ? startH * 60 + (clientY - r.top) / PX_PER_MIN : startH * 60;
   };
   const set = (task: Task, patch: Partial<Task>, message: string) => {
-    const before = { startMin: task.startMin, endMin: task.endMin, remindMin: task.remindMin };
+    const before = {
+      day: task.day,
+      startMin: task.startMin,
+      endMin: task.endMin,
+      remindMin: task.remindMin,
+    };
     store.updateTask(task.id, patch);
     showToast(message, { label: t("undo"), run: () => store.updateTask(task.id, before) });
   };
@@ -200,7 +206,7 @@ function Schedule({ tasks, isToday }: { tasks: Task[]; isToday: boolean }) {
     if (!task || !draggable(task)) return;
     if (atMin === null) set(task, clearBlockPatch, t("blockCleared", { title: task.title }));
     else {
-      const patch = blockPatch(task, atMin);
+      const patch = { ...blockPatch(task, atMin), ...dayPatch(task, day) };
       set(task, patch, t("blockSet", { title: task.title, time: clock(patch.startMin, lang) }));
     }
   };
@@ -212,10 +218,14 @@ function Schedule({ tasks, isToday }: { tasks: Task[]; isToday: boolean }) {
       setLive({ id: x.id, endMin: (x.startMin ?? 0) + resizeLen(x, minuteAt(ev.clientY)) });
     const resizeLen = (task: Task, at: number) =>
       (resizePatch(task, at).endMin ?? 0) - (task.startMin ?? 0);
-    const up = (ev: PointerEvent) => {
+    const stop = () => {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", stop);
       setLive(null);
+    };
+    const up = (ev: PointerEvent) => {
+      stop();
       const patch = resizePatch(x, minuteAt(ev.clientY));
       if (patch.endMin !== (x.endMin ?? (x.startMin ?? 0) + lengthOf(x)))
         set(
@@ -226,6 +236,7 @@ function Schedule({ tasks, isToday }: { tasks: Task[]; isToday: boolean }) {
     };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", stop);
   };
   const chip = (x: Task) => (
     <span
@@ -437,7 +448,14 @@ export function CalendarPage() {
       ) : (
         <div className="card">
           {dayTasks.map((task) => (
-            <TaskLine key={task.id} task={task} today={selected} onOpen={setOpen} source />
+            <TaskLine
+              key={task.id}
+              task={task}
+              today={selected}
+              now={today}
+              onOpen={setOpen}
+              source
+            />
           ))}
         </div>
       )}
@@ -449,7 +467,7 @@ export function CalendarPage() {
       >
         {t("scheduleTitle")}
       </button>
-      {hours && <Schedule tasks={dayTasks} isToday={selected === today} />}
+      {hours && <Schedule tasks={dayTasks} day={selected} isToday={selected === today} />}
       <button className="btn ghost" style={{ alignSelf: "center" }} onClick={() => setOpen("new")}>
         <Icon name="plus" size={16} /> {t("addTask")}
       </button>

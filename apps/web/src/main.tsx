@@ -8,8 +8,11 @@ import { App } from "./app";
 import { ErrorBoundary } from "./error-boundary";
 import { setSharedStore } from "./shims/store-open";
 import { openWebDb } from "./sqlite-db";
-import { loadImage, saveImage } from "./storage";
+import { claimImage, loadImage, saveImage } from "./storage";
+import { leaveTab, showMoved, takeTab } from "./single-tab";
 import { SyncProvider } from "./sync";
+import { showToast } from "./toast";
+import { resolveLanguage, translate } from "../../mobile/src/i18n";
 
 /** Marks the app as started once its first render has been committed (see index.html). */
 function Started() {
@@ -19,9 +22,25 @@ function Started() {
   return null;
 }
 
+const isNoteLink = () => /^#\/?s\/./.test(location.hash);
+
 async function start(): Promise<void> {
-  const root = createRoot(document.getElementById("root")!);
+  const box = document.getElementById("root")!;
+  // A note link only reads: it needs no turn, keeps nothing, and going on into the app starts it.
+  const guest = isNoteLink();
+  let letGo = () => Promise.resolve();
+  if (guest) {
+    window.addEventListener("hashchange", () => {
+      if (!isNoteLink()) location.reload();
+    });
+  } else if (!(await takeTab(() => letGo()))) {
+    (window as { __appStarted?: boolean }).__appStarted = true;
+    showMoved(box);
+    return;
+  }
+  const root = createRoot(box);
   const sqlite3 = await sqlite3InitModule();
+  if (!guest) await claimImage();
   const db = openWebDb(sqlite3, await loadImage());
   const store = new LocalStore(db, { newId: () => crypto.randomUUID() });
   setSharedStore(store);
@@ -32,9 +51,31 @@ async function start(): Promise<void> {
 
   // Save the database image shortly after every change, and when the page is hidden.
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let mine = !guest;
+  let saveFailed = false;
   const save = () => {
     timer = undefined;
-    void saveImage(db.image()).catch(() => undefined);
+    if (!mine) return;
+    saveImage(db.image())
+      .then((kept) => {
+        saveFailed = false;
+        if (!kept && mine) leaveTab(); // another tab has the app now
+      })
+      .catch(() => {
+        // (a full disk, a private window) said once, not with every change
+        if (saveFailed) return;
+        saveFailed = true;
+        const lang = resolveLanguage(store.getSetting("language"), [...navigator.languages]);
+        showToast(translate(lang, "webSaveFailed"));
+      });
+  };
+  // Another tab wants the app: what is open is closed (which stores its last edits), then saved.
+  letGo = async () => {
+    root.unmount();
+    await new Promise((r) => setTimeout(r, 50));
+    clearTimeout(timer);
+    mine = false;
+    await saveImage(db.image());
   };
   store.subscribe(() => {
     timer ??= setTimeout(save, 1500);
@@ -53,7 +94,7 @@ async function start(): Promise<void> {
 
   root.render(
     <StoreProvider>
-      <SyncProvider>
+      <SyncProvider guest={guest}>
         <ErrorBoundary>
           <Started />
           <App />

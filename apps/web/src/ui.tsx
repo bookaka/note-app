@@ -1,6 +1,15 @@
 /** Small shared pieces of the web UI: icons, modal sheet, hash navigation helpers. */
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { useT } from "../../mobile/src/store/provider";
 
 const PATHS: Record<string, string> = {
   check: "M5 12.5l4.5 4.5L19 7.5",
@@ -69,6 +78,65 @@ export function Icon({ name, size = 20 }: { name: keyof typeof PATHS | string; s
   );
 }
 
+/** Enter, unless it only picks a word in an input method (Vietnamese, Chinese, Japanese typing). */
+export const isEnter = (e: { key: string; nativeEvent: Event }) =>
+  e.key === "Enter" && !(e.nativeEvent as globalThis.KeyboardEvent).isComposing;
+
+/** The open dialogs, the one on top last. */
+const dialogs: { box: HTMLElement | null; opener: HTMLElement | null }[] = [];
+export const dialogOpen = () => dialogs.length > 0;
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="file"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex="0"]';
+
+/**
+ * What every dialog does with the keyboard: the focus goes into it and stays there (Tab goes round),
+ * Escape closes the one on top, and the control that opened it gets the focus back.
+ */
+export function useDialog(box: RefObject<HTMLElement | null>, onClose: () => void): void {
+  // read while drawing: by the time effects run, a field with autoFocus already has the focus
+  const [opener] = useState(() => {
+    const active = document.activeElement as HTMLElement | null;
+    // opened by a row of a menu that closes with the click: back to what opened the menu
+    return { active, before: dialogs.find((d) => d.box?.contains(active))?.opener ?? null };
+  });
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  // (a layout effect, so one dialog gives the focus back before the next one's field takes it)
+  useLayoutEffect(() => {
+    const me = { box: box.current, opener: opener.active };
+    dialogs.push(me);
+    if (!box.current?.contains(document.activeElement)) box.current?.focus();
+    const on = (e: KeyboardEvent) => {
+      if (dialogs[dialogs.length - 1] !== me) return;
+      if (e.key === "Escape") {
+        close.current();
+        return;
+      }
+      if (e.key !== "Tab" || !box.current) return;
+      const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (x) => x.offsetParent !== null,
+      );
+      const first = items[0];
+      const last = items[items.length - 1];
+      const at = document.activeElement;
+      const outside = !box.current.contains(at) || at === box.current;
+      if (e.shiftKey ? outside || at === first : outside || at === last) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
+    };
+    window.addEventListener("keydown", on);
+    return () => {
+      window.removeEventListener("keydown", on);
+      dialogs.splice(dialogs.indexOf(me), 1);
+      (opener.active?.isConnected ? opener.active : opener.before)?.focus();
+    };
+  }, []);
+}
+
 /**
  * A dialog over a dimmed page: Escape or a click outside closes it. On a touch screen it is a
  * bottom sheet that is dragged down by its title bar to close, like the app's.
@@ -84,18 +152,10 @@ export function Sheet({
   children: ReactNode;
   wide?: boolean;
 }) {
-  // The control that opened the sheet gets the focus back when it closes.
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    return () => opener?.focus?.();
-  }, []);
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, [onClose]);
+  const { t } = useT();
   const modal = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
+  useDialog(sheet, onClose);
   const drag = useRef<{ y0: number; t0: number; dy: number } | null>(null);
   const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
   // a close that was started by a flick must not run after the sheet is gone another way
@@ -155,6 +215,7 @@ export function Sheet({
     >
       <div
         ref={sheet}
+        tabIndex={-1}
         className={`sheet${wide ? " wide" : ""}`}
         role="dialog"
         aria-modal="true"
@@ -162,7 +223,7 @@ export function Sheet({
       >
         <div className="sheet-head" {...grab}>
           <h3>{title}</h3>
-          <button className="icon-btn" aria-label="Close" onClick={onClose}>
+          <button className="icon-btn" aria-label={t("close")} onClick={onClose}>
             <Icon name="x" />
           </button>
         </div>
@@ -196,6 +257,7 @@ export function NameSheet({
   placeholder,
   submitLabel,
   cancelLabel,
+  allowEmpty = false,
   onSubmit,
   onClose,
 }: {
@@ -204,12 +266,15 @@ export function NameSheet({
   placeholder?: string;
   submitLabel: string;
   cancelLabel: string;
+  /** Saving nothing is an answer too (all the tags taken off). */
+  allowEmpty?: boolean;
   onSubmit: (value: string) => void;
   onClose: () => void;
 }) {
   const [value, setValue] = useState(initial);
+  const missing = !allowEmpty && value.trim() === "";
   const submit = () => {
-    if (value.trim() === "") return;
+    if (missing) return;
     onSubmit(value.trim());
     onClose();
   };
@@ -222,14 +287,14 @@ export function NameSheet({
           value={value}
           placeholder={placeholder}
           onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && submit()}
+          onKeyDown={(e) => isEnter(e) && submit()}
         />
         <div className="actions">
           <span className="grow" />
           <button className="btn ghost" onClick={onClose}>
             {cancelLabel}
           </button>
-          <button className="btn" onClick={submit} disabled={value.trim() === ""}>
+          <button className="btn" onClick={submit} disabled={missing}>
             {submitLabel}
           </button>
         </div>

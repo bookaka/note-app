@@ -58,7 +58,7 @@ export function SettingsPage() {
             onClick={() => store.setSetting("language", l)}
           >
             {l === "system"
-              ? t("languageSystem").replace(/phone|điện thoại/i, "browser")
+              ? t("languageSystemWeb")
               : l === "vi"
                 ? t("languageVi")
                 : t("languageEn")}
@@ -75,7 +75,7 @@ export function SettingsPage() {
             onClick={() => store.setSetting("theme", v)}
           >
             {v === "system"
-              ? t("languageSystem").replace(/phone|điện thoại/i, "browser")
+              ? t("languageSystemWeb")
               : v === "light"
                 ? t("themeLight")
                 : t("themeDark")}

@@ -5,6 +5,7 @@ import { translate } from "../../mobile/src/i18n";
 import type { FolderNode, NoteRow } from "../../mobile/src/store";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { tintOf } from "../../mobile/src/ui/style-colors";
+import { openNewNote } from "./new-note";
 import { StylePicker } from "./style-picker";
 import { TemplateSheet } from "./templates";
 import { Icon, NameSheet, go } from "./ui";
@@ -173,8 +174,7 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
   const fail = (e: unknown) => showToast(translate(lang, errorKey(e)));
   const newNote = () => {
     try {
-      const n = store.createNote({ folderId: tag ? null : folderId, tags: tag ? [tag] : [] });
-      go(`#/note/${n.id}`);
+      openNewNote(store, { folderId: tag ? null : folderId, tags: tag ? [tag] : [] });
     } catch (e) {
       fail(e);
     }

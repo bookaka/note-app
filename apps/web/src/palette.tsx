@@ -5,7 +5,10 @@ import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { fold } from "../../mobile/src/store/text";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
 import type { MessageKey } from "../../mobile/src/i18n";
-import { go, Icon } from "./ui";
+import { relativeDay } from "../../mobile/src/tasks/format";
+import type { Task } from "../../mobile/src/tasks/model";
+import { openNewNote } from "./new-note";
+import { go, Icon, useDialog, isEnter } from "./ui";
 
 interface Item {
   id: string;
@@ -17,19 +20,27 @@ interface Item {
 
 const MAX_PER_GROUP = 6;
 
-export function Palette({ onClose }: { onClose: () => void }) {
-  const { t } = useT();
+export function Palette({
+  onClose,
+  onOpenTask,
+}: {
+  onClose: () => void;
+  onOpenTask: (task: Task) => void;
+}) {
+  const { t, lang } = useT();
   const store = useStore();
-  const { tasks } = useTasks();
+  const { tasks, today } = useTasks();
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useDialog(box, onClose);
   const hits = useStoreQuery((s) => s.search(q));
   const folders = useStoreQuery((s) => s.folderTree());
 
   const commands: { key: MessageKey; icon: string; run: () => void }[] = useMemo(
     () => [
-      { key: "newNote", icon: "plus", run: () => go(`#/note/${store.createNote({}).id}`) },
+      { key: "newNote", icon: "plus", run: () => openNewNote(store) },
       {
         key: "addTask",
         icon: "task",
@@ -77,7 +88,13 @@ export function Palette({ onClose }: { onClose: () => void }) {
       const ts = tasks
         .filter((x) => fold(x.title).includes(needle))
         .slice(0, MAX_PER_GROUP)
-        .map<Item>((x) => ({ id: `t:${x.id}`, icon: "task", label: x.title, run: () => go("#/") }));
+        .map<Item>((x) => ({
+          id: `t:${x.id}`,
+          icon: "task",
+          label: x.title,
+          hint: x.day ? relativeDay(lang, x.day, today) : undefined,
+          run: () => onOpenTask(x),
+        }));
       if (ts.length) out.push({ title: t("groupTasks"), items: ts });
       const flat: { id: string; name: string }[] = [];
       const walk = (nodes: typeof folders) => {
@@ -101,7 +118,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
     if (cmd.length)
       out.push({ title: needle === "" ? t("webCommands") : t("webCommands"), items: cmd });
     return out;
-  }, [q, hits, tasks, folders, commands, t]);
+  }, [q, hits, tasks, folders, commands, t, lang, today, onOpenTask]);
 
   const flat = groups.flatMap((g) => g.items);
   useEffect(() => setCursor(0), [q]);
@@ -121,7 +138,14 @@ export function Palette({ onClose }: { onClose: () => void }) {
       className="modal palette-wrap"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="palette" role="dialog" aria-modal="true" aria-label={t("webPalette")}>
+      <div
+        className="palette"
+        ref={box}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("webPalette")}
+      >
         <div className="palette-input">
           <Icon name="search" size={18} />
           <input
@@ -136,11 +160,9 @@ export function Palette({ onClose }: { onClose: () => void }) {
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setCursor((c) => Math.max(0, c - 1));
-              } else if (e.key === "Enter") {
+              } else if (isEnter(e)) {
                 e.preventDefault();
                 choose(flat[cursor]);
-              } else if (e.key === "Escape") {
-                onClose();
               }
             }}
           />

@@ -53,7 +53,11 @@ export function GettingStarted({
           <span className="gs-dot">{s.done && <Icon name="check" size={13} />}</span>
           <span className="grow">
             <span className="gs-title">{t(s.titleKey)}</span>
-            {!s.done && <span className="sub gs-hint">{t(s.hintKey)}</span>}
+            {!s.done && (
+              <span className="sub gs-hint">
+                {t(s.id === "tick" ? "gsTickHintWeb" : s.hintKey)}
+              </span>
+            )}
           </span>
         </button>
       ))}

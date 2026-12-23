@@ -26,6 +26,7 @@ import { AiPanel, CommentsPanel, HistoryPanel, SharePanel } from "./panels";
 import { canDictate, canRead, dictate, readAloud } from "./speech";
 import { FrameBridge } from "./frame-bridge";
 import { useSession, useSyncStatus } from "./sync";
+import { leaveNote, openNewNote } from "./new-note";
 import { StylePicker } from "./style-picker";
 import { download, Icon, NameSheet, Sheet, go } from "./ui";
 import { showToast } from "./toast";
@@ -71,6 +72,18 @@ export function NotePage({ id }: { id: string }) {
   const links = useStoreQuery((s) => s.noteLinks(id));
   const noteStyle = useStoreQuery((s) => s.listStyles()[id]);
   const [title, setTitle] = useState(note?.title ?? "");
+  /** What was typed and is not saved yet. */
+  const pendingTitle = useRef<string | null>(null);
+  const saveTitle = () => {
+    const value = pendingTitle.current;
+    pendingTitle.current = null;
+    if (value === null || store.getNote(id)?.deletedAt !== null) return;
+    try {
+      store.updateNote(id, { title: value });
+    } catch (e) {
+      showToast(translate(lang, errorKey(e)));
+    }
+  };
   // the title wraps onto more lines instead of being cut off at the edge of a phone
   const titleBox = useRef<HTMLTextAreaElement>(null);
   const fitTitle = () => {
@@ -133,7 +146,8 @@ export function NotePage({ id }: { id: string }) {
     void host.start();
     store.markOpened(id);
     return () => {
-      void host.stop();
+      saveTitle();
+      void host.stop().then(() => leaveNote(store, id, host.doc));
       bridge.attach(null);
     };
   }, [bridge, host, store, id]);
@@ -252,11 +266,30 @@ export function NotePage({ id }: { id: string }) {
       setPresent([]);
     };
   }, [state, id, host, bridge, followNote, sendBodies, sendCursor]);
+  // The title is saved shortly after typing stops, and when leaving the note or the page.
   useEffect(() => {
-    if (!note || title === note.title) return;
-    const timer = setTimeout(() => store.updateNote(id, { title }), 500);
+    if (pendingTitle.current === null) return;
+    const timer = setTimeout(saveTitle, 500);
     return () => clearTimeout(timer);
-  }, [title, note, store, id]);
+  }, [title]);
+  useEffect(() => {
+    // (captured, so it is in the database before the page's own listeners save that)
+    window.addEventListener("pagehide", saveTitle, true);
+    document.addEventListener("visibilitychange", saveTitle, true);
+    return () => {
+      window.removeEventListener("pagehide", saveTitle, true);
+      document.removeEventListener("visibilitychange", saveTitle, true);
+    };
+  }, []);
+  // A title changed on another device shows here, unless one is being typed.
+  const savedTitle = note?.title;
+  useEffect(() => {
+    if (savedTitle !== undefined && pendingTitle.current === null) setTitle(savedTitle);
+  }, [savedTitle]);
+  // Reading aloud and dictation stop with the note.
+  const voices = useRef<(() => void)[]>([]);
+  voices.current = [reading, listening].filter((x) => x !== null);
+  useEffect(() => () => voices.current.forEach((stop) => stop()), []);
 
   if (!note)
     return (
@@ -267,9 +300,7 @@ export function NotePage({ id }: { id: string }) {
   const fail = (e: unknown) => showToast(translate(lang, errorKey(e)));
   const addSubPage = () => {
     try {
-      const child = store.createNote({ folderId: note.folderId });
-      store.setParent(child.id, id);
-      go(`#/note/${child.id}`);
+      openNewNote(store, { folderId: note.folderId }, id);
     } catch (e) {
       fail(e);
     }
@@ -428,7 +459,11 @@ export function NotePage({ id }: { id: string }) {
           value={title}
           placeholder={t("titlePlaceholder")}
           aria-label={t("titlePlaceholder")}
-          onChange={(e) => setTitle(e.target.value.replace(/\r?\n/g, " "))}
+          onChange={(e) => {
+            const value = e.target.value.replace(/\r?\n/g, " ");
+            pendingTitle.current = value;
+            setTitle(value);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.preventDefault(); // one title, however many lines it wraps to
           }}
@@ -705,6 +740,7 @@ export function NotePage({ id }: { id: string }) {
           title={t("editTags")}
           initial={note.tags.join(", ")}
           placeholder="work, ideas"
+          allowEmpty
           submitLabel={t("save")}
           cancelLabel={t("cancel")}
           onSubmit={(v) => {

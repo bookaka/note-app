@@ -72,6 +72,12 @@ export function SearchPage() {
           )}
         </span>
       </div>
+      {state === "signed_in" && q.trim() === "" && (
+        // the bottom bar of a phone has no room for the chat: it is reached from here
+        <a className="chip phone-only" href="#/ask">
+          <Icon name="spark" size={14} /> {t("askAi")}
+        </a>
+      )}
       {q.trim() === "" && (
         <div className="empty">
           <div>{t("searchHint")}</div>

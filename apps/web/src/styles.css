@@ -127,6 +127,10 @@ p {
 .splash {
   min-height: 100vh;
 }
+.sheet:focus,
+.palette:focus {
+  outline: none;
+}
 .label {
   font-size: 12px;
   font-weight: 600;
@@ -622,6 +626,10 @@ select.field {
   gap: 14px;
   flex-wrap: wrap;
 }
+/* the buttons go under the date and the title when there is no room beside them */
+.hero.day-hero > .grow {
+  flex: 1 1 180px;
+}
 .title {
   font-size: 34px;
   line-height: 1.1;
@@ -808,6 +816,7 @@ select.field {
 }
 .empty-hint .starters {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   flex-basis: 100%;
   margin-top: 6px;
@@ -1632,9 +1641,23 @@ iframe.editor {
     transform: translate(-50%, 0);
   }
 }
+/* over a note the message sits above the editor's toolbar */
+body:has(.page.editor) .toast {
+  bottom: 88px;
+}
 @media (max-width: 720px) {
+  /* a tab with its count stays on one line; a longer one gets more of the width */
+  .seg[role="tablist"] button {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
   .toast {
     bottom: 84px;
+  }
+  body:has(.page.editor) .toast {
+    bottom: 152px;
   }
 }
 
@@ -1853,8 +1876,8 @@ kbd {
 }
 /* the Search tab is for the phone: on a wide screen the box and Ctrl K do the same */
 @media (min-width: 721px) {
-  .nav a.phone-only {
-    display: none;
+  .phone-only {
+    display: none !important;
   }
 }
 

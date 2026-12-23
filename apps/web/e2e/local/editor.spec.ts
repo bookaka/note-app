@@ -311,6 +311,8 @@ test.describe("Editor: more in the / menu, and [[", () => {
   test("Take a photo asks the browser for the camera (a file picker on a computer)", async ({
     page,
   }) => {
+    // listening from the start: the browser is told to hand pickers over before the key is pressed
+    page.on("filechooser", () => undefined);
     await newNote(page, "Slash camera");
     await editor(page).locator(".ProseMirror").click();
     await page.keyboard.type("/photo");
@@ -320,6 +322,8 @@ test.describe("Editor: more in the / menu, and [[", () => {
   });
 
   test("Image opens a file picker, and the picture lands in the note", async ({ page }) => {
+    // listening from the start: the browser is told to hand pickers over before the key is pressed
+    page.on("filechooser", () => undefined);
     await newNote(page, "Slash image");
     await editor(page).locator(".ProseMirror").click();
     await page.keyboard.type("/image");

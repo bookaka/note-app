@@ -45,13 +45,42 @@ export async function loadImage(): Promise<Uint8Array | undefined> {
   });
 }
 
-export async function saveImage(image: Uint8Array): Promise<void> {
+/** Which tab the image belongs to: written when a tab starts, checked with every save. */
+const OWNER = "owner";
+const me = crypto.randomUUID();
+
+/** Makes this tab the one whose saves count, from now on. */
+export async function claimImage(): Promise<void> {
   const db = await openIdb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put(image, KEY);
+    tx.objectStore(STORE).put(me, OWNER);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("indexedDB"));
+    tx.onabort = () => reject(tx.error ?? new Error("indexedDB"));
+  });
+}
+
+/**
+ * Saves the database. False, with nothing written, when another tab has claimed it since: the check
+ * and the write are one transaction, so a tab that was frozen cannot put its old copy over the new.
+ */
+export async function saveImage(image: Uint8Array): Promise<boolean> {
+  const db = await openIdb();
+  return new Promise<boolean>((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const files = tx.objectStore(STORE);
+    let kept = false;
+    const owner = files.get(OWNER);
+    owner.onsuccess = () => {
+      if (owner.result !== me) return;
+      files.put(image, KEY);
+      kept = true;
+    };
+    tx.oncomplete = () => resolve(kept);
+    tx.onerror = () => reject(tx.error ?? new Error("indexedDB"));
+    // a full disk ends the transaction without an error event of its own
+    tx.onabort = () => reject(tx.error ?? new Error("indexedDB"));
   });
 }
 
