@@ -7,7 +7,7 @@ Noted 2026-12-09. Order is a suggestion, not a promise.
 
 ## Not built
 - iOS: never built or run. The JavaScript bundle and the generated Xcode project (`expo prebuild`) are checked;
-  the app itself needs a Mac with Xcode or EAS Build, and an Apple Developer account (`ios.appleTeamId`
+  the app itself needs EAS Build (ready, see `docs/ios-build.md`) or a Mac, and an Apple Developer account (`ios.appleTeamId`
   in `app.json` for the widget).
 - "Share with the whole team" button (deferred in the design).
 

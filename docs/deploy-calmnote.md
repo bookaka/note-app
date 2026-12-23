@@ -261,7 +261,8 @@ cd android && ./gradlew assembleRelease     # or bundleRelease for the Play Stor
 
 With `CALMNOTE_KEYSTORE_PATH` unset the build still works and is signed with the debug key (fine for
 trying it on a phone). If it is set without the password or alias the build stops. EAS Build
-(`eas build -p android --profile production`) is the other way: it keeps the key for you.
+(`eas build -p android --profile production`) is the other way: it keeps the key for you. There the
+version code comes from EAS (`eas build:version:set`), not from `app.json`.
 
 ## After the first deploy
 

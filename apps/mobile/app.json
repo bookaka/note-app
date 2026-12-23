@@ -39,6 +39,7 @@
         {
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": false,
+          "motionUsagePermission": false,
           "locationAlwaysAndWhenInUsePermission": "Know when you arrive at or leave a place you set, to remind you of a task there. Your location stays on this phone.",
           "locationWhenInUsePermission": "Save where you are as a place for a reminder. Your location stays on this phone."
         }
@@ -123,6 +124,17 @@
     },
     "ios": {
       "bundleIdentifier": "me.calmnote.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": ["CA92.1", "1C8F.1"]
+          }
+        ]
+      },
       "entitlements": {
         "com.apple.security.application-groups": ["group.me.calmnote.app"]
       }

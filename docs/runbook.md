@@ -138,7 +138,8 @@ Off until all of this is done once (nothing of it can be done from the repositor
 2. Android: a Firebase project with the app `me.calmnote.app`; put `google-services.json` in `apps/mobile`,
    name it in `app.json` (`android.googleServicesFile`), and upload the service account key for FCM V1
    with `npx eas-cli credentials`.
-3. iOS: an Apple Developer account; `npx eas-cli credentials` makes the push key.
+3. iOS: an Apple Developer account; `npx eas-cli credentials` makes the push key. The iOS builds
+   themselves: [ios-build.md](ios-build.md).
 4. On the server: `PHONE_PUSH=true` in `.env`; then a new build of the app.
 
 What is sent: a silent wake when a task or reminder changed on another device (the phone then syncs and
