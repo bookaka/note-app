@@ -2,9 +2,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { errorKey } from "../../mobile/src/errors";
 import { translate, type MessageKey } from "../../mobile/src/i18n";
-import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
+import { useT } from "../../mobile/src/store/provider";
 import { ApiError } from "../../mobile/src/sync/api";
+import type { AuthOptions } from "../../mobile/src/sync/session";
 import { newPkce, rememberVerifier, webRedirect } from "./google-web";
+import { LanguageSwitch } from "./language-switch";
 import { useSession } from "./sync";
 import { Icon, go } from "./ui";
 
@@ -22,22 +24,6 @@ const STEPS: { title: MessageKey; text: MessageKey }[] = [
   { title: "webStep2Title", text: "webStep2Text" },
   { title: "webStep3Title", text: "webStep3Text" },
 ];
-
-export function LanguageSwitch() {
-  const store = useStore();
-  const { lang } = useT();
-  const setting = useStoreQuery((s) => s.getSetting("language"));
-  void setting;
-  return (
-    <button
-      className="btn ghost small"
-      aria-label={`${lang === "vi" ? "Ngôn ngữ" : "Language"}: ${lang === "vi" ? "EN" : "VI"}`}
-      onClick={() => store.setSetting("language", lang === "vi" ? "en" : "vi")}
-    >
-      <Icon name="globe" size={16} /> {lang === "vi" ? "EN" : "VI"}
-    </button>
-  );
-}
 
 function Preview() {
   const { t } = useT();
@@ -116,7 +102,22 @@ function useReveal(): void {
   }, []);
 }
 
+/** What this server offers visitors; null until it has answered. */
+function useAuthOptions(): AuthOptions | null {
+  const { session } = useSession();
+  const [options, setOptions] = useState<AuthOptions | null>(null);
+  useEffect(() => {
+    let here = true;
+    void session.authOptions().then((o) => here && setOptions(o));
+    return () => {
+      here = false;
+    };
+  }, [session]);
+  return options;
+}
+
 export function Landing() {
+  const signUp = useAuthOptions()?.signUp === true;
   useReveal();
   const { t } = useT();
   const toLogin = () => go("#/login");
@@ -157,7 +158,9 @@ export function Landing() {
               {t("webCtaFeatures")}
             </a>
           </div>
-          <div className="sub">{t("webFooterNote")}</div>
+          <div className="sub">
+            {signUp ? <a href="#/sign-up">{t("createAccount")}</a> : t("webFooterNote")}
+          </div>
         </div>
         <Preview />
       </section>
@@ -208,7 +211,7 @@ export function Landing() {
 
       <footer className="l-foot">
         <span>© calmnote</span>
-        <span>{t("webFooterNote")}</span>
+        {!signUp && <span>{t("webFooterNote")}</span>}
       </footer>
     </div>
   );
@@ -221,6 +224,7 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const options = useAuthOptions();
   // Google: go to the page the server names; the way back is handled when the app starts.
   const google = async () => {
     setBusy(true);
@@ -298,9 +302,17 @@ export function Login() {
         >
           <Icon name="globe" size={18} /> {t("signInWithGoogle")}
         </button>
-        <div className="sub" style={{ textAlign: "center" }}>
-          {t("webFooterNote")}
-        </div>
+        {(options?.passwordReset || options?.signUp) && (
+          <div className="login-links">
+            {options.passwordReset && <a href="#/forgot">{t("forgotPassword")}</a>}
+            {options.signUp && <a href="#/sign-up">{t("createAccount")}</a>}
+          </div>
+        )}
+        {!options?.signUp && (
+          <div className="sub" style={{ textAlign: "center" }}>
+            {t("webFooterNote")}
+          </div>
+        )}
       </form>
     </div>
   );

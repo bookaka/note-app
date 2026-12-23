@@ -11,7 +11,6 @@ import { AppState } from "react-native";
 import {
   ACTION_DONE,
   ACTION_SNOOZE,
-  expoScheduler,
   noteOfResponse,
   dismissNotification,
   registerTaskActions,
@@ -19,20 +18,15 @@ import {
   snoozeTask,
   taskOfResponse,
 } from "./expo-reminders";
+import { refreshDevice } from "./device-refresh";
 import { record } from "./diagnostics";
 import { NetworkError, SessionEndedError, UpgradeRequiredError } from "./sync/api";
+import { isNoticePush, usePhonePush } from "./phone-push";
 import { systemRecognizer } from "./expo-ocr";
 import { runOcr } from "./ocr";
-import { syncGeofences } from "./places/geofence";
-import { reconcileReminders } from "./reminders";
 import { rangeLabel, toDay } from "./tasks/dates";
-import { completeTask, effectiveTasks } from "./tasks/link";
-import { morningSummaries, eveningReviews, taskReminders } from "./tasks/reminders";
+import { completeTask } from "./tasks/link";
 import { useStore, useT } from "./store/provider";
-import { buildSnapshot } from "./widget-data";
-import { widgetTasks } from "./widget-tasks";
-import { applyWidgetCheck } from "./widget-actions";
-import { publishSnapshot, takeQueuedChecks } from "./widgets/publish";
 
 const DEBOUNCE_MS = 1500;
 
@@ -99,57 +93,7 @@ export function DeviceExtras() {
       }
       running = true;
       try {
-        // P12: to-dos checked on the iOS widget while the app was not running.
-        for (const c of takeQueuedChecks()) applyWidgetCheck(store, c);
-        // Note reminders (P10) and the reminders of tasks (P14), in one pass.
-        const now = Date.now();
-        const tasks = effectiveTasks(store, store.listTasks(), toDay(new Date(now)));
-        await reconcileReminders(
-          [
-            ...store.activeReminders(),
-            ...taskReminders(tasks, now, lang, (time) => t("taskStartsAt", { time })),
-            ...(store.getSetting("morningSummary") === "off"
-              ? []
-              : morningSummaries(tasks, now, (n) => t("summaryTitle", { n }))),
-            ...(store.getSetting("reviewReminder") === "off"
-              ? []
-              : eveningReviews(tasks, now, {
-                  title: t("reviewNudgeTitle"),
-                  body: t("reviewNudgeBody"),
-                })),
-          ],
-          expoScheduler,
-          { untitled: t("untitled"), body: t("reminderBody") },
-        ).catch((e: unknown) => console.warn(`reminders: ${e instanceof Error ? e.name : ""}`));
-        // Reminders by place: the phone watches the places of tasks that are not done.
-        await syncGeofences(store, {
-          arrive: t("placeArrived", { place: "{place}" }),
-          leave: t("placeLeft", { place: "{place}" }),
-        });
-        const snapshot = buildSnapshot(
-          store.widgetNotes(),
-          (id) => store.loadBody(id),
-          Date.now(),
-          {
-            title: t("widgetTitle"),
-            empty: t("widgetEmpty"),
-            quick: t("quickAddTitle"),
-            more: t("widgetMore"),
-            today: t("widgetToday"),
-            left: t("widgetLeft"),
-            allDone: t("widgetAllDone"),
-            tasksToday: t("widgetTasksToday"),
-            calm: t("widgetCalm"),
-            none: t("widgetNone"),
-            add: t("widgetAdd"),
-            lang,
-          },
-          store.space,
-          widgetTasks(store, Date.now(), lang),
-        );
-        await publishSnapshot(snapshot).catch((e: unknown) =>
-          console.warn(`widget: ${e instanceof Error ? e.name : ""}`),
-        );
+        await refreshDevice(store, lang);
         // P12: read the text of new images (a few at a time; their store change runs this again).
         await runOcr(store, systemRecognizer).catch((e: unknown) =>
           console.warn(`ocr: ${e instanceof Error ? e.name : ""}`),
@@ -177,7 +121,9 @@ export function DeviceExtras() {
       sub.remove();
       if (timer) clearTimeout(timer);
     };
-  }, [store, t, lang]);
+  }, [store, lang]);
+
+  usePhonePush();
 
   // A tapped reminder opens its note (also when the tap started the app).
   const last = Notifications.useLastNotificationResponse();
@@ -188,6 +134,14 @@ export function DeviceExtras() {
     const key = task?.key ?? null;
     if (last && handled.current === last) return; // language changes re-run this; a tap runs once
     handled.current = last ?? null;
+    if (last && isNoticePush(last)) {
+      const seen = `push:${last.notification.request.identifier}`;
+      if (store.getSetting("lastNotifAction") !== seen) {
+        store.setSetting("lastNotifAction", seen);
+        router.push("/notices");
+      }
+      return;
+    }
     // A notification button runs once: the last response stays around until the next one.
     if (task && key !== store.getSetting("lastNotifAction")) {
       const found = store.getTask(task.taskId);

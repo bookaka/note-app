@@ -42,6 +42,7 @@ export function adoptGuest(db: Db, space: string): number {
     db.run("UPDATE note_parents SET space = ? WHERE space = ?", space, GUEST_SPACE);
     db.run("UPDATE item_styles SET space = ? WHERE space = ?", space, GUEST_SPACE);
     db.run("UPDATE tasks SET space = ? WHERE space = ?", space, GUEST_SPACE);
+    db.run("UPDATE OR IGNORE task_done SET space = ? WHERE space = ?", space, GUEST_SPACE);
     // Guest items become the account's and are sent with it (an item already queued wins).
     db.run(
       "INSERT OR IGNORE INTO item_outbox (space, kind, id, rev) SELECT ?, kind, id, rev FROM item_outbox WHERE space = ?",
@@ -74,6 +75,7 @@ export function wipeSpace(db: Db, space: string): void {
     db.run("DELETE FROM task_places WHERE space = ?", space);
     db.run("DELETE FROM places WHERE space = ?", space);
     db.run("DELETE FROM tasks WHERE space = ?", space);
+    db.run("DELETE FROM task_done WHERE space = ?", space);
     db.run("DELETE FROM item_outbox WHERE space = ?", space);
     db.run("DELETE FROM item_sync WHERE space = ?", space);
   });

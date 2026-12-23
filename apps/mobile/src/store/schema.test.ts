@@ -142,3 +142,34 @@ describe("schema", () => {
     });
   });
 });
+
+describe("V17: the days repeating tasks were done", () => {
+  it("starts the history from the last day known and reads the items again", () => {
+    const db = openNodeDb();
+    migrateTo(db, 16);
+    const add = (id: string, repeat: string, done: string | null) =>
+      db.run(
+        "INSERT INTO tasks (id, space, title, repeat, done_day, created_at, updated_at) VALUES (?, 'user:u1', 'x', ?, ?, 1, 1)",
+        id,
+        repeat,
+        done,
+      );
+    const id = "5f0a3c1e-1111-4222-8333-444455556666";
+    add(id, "daily", "2026-12-22");
+    add("5f0a3c1e-1111-4222-8333-444455550000", "none", "2026-12-22");
+    add("5f0a3c1e-1111-4222-8333-444455550001", "daily", null);
+    db.run("INSERT INTO item_outbox (space, kind, id, rev) VALUES ('user:u1', 'task', ?, 3)", id);
+    db.run("INSERT INTO item_sync (space, cursor) VALUES ('user:u1', 40)");
+    migrate(db);
+    expect(db.all("SELECT * FROM task_done")).toEqual([
+      {
+        space: "user:u1",
+        id: "5f0a3c1e-1111-4222-8333-444420261222",
+        task_id: id,
+        day: "2026-12-22",
+      },
+    ]);
+    expect(db.all("SELECT kind, id, rev FROM item_outbox")).toEqual([{ kind: "task", id, rev: 3 }]);
+    expect(db.all("SELECT * FROM item_sync")).toEqual([]);
+  });
+});

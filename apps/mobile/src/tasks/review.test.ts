@@ -78,3 +78,25 @@ describe("the daily log", () => {
     expect(store.getNote(id)?.title).toBe("Daily log");
   });
 });
+
+describe("repeating tasks in the review", () => {
+  const habit = T("h", {
+    day: "2026-12-01",
+    repeat: "daily",
+    list: "health",
+    doneDay: "2026-12-06",
+    doneDays: ["2026-12-03", "2026-12-04", "2026-12-06"],
+  });
+
+  it("counts every day it was done", () => {
+    const r = weekReview([habit], "2026-12-06");
+    expect(r.days.map((d) => d.done)).toEqual([0, 0, 0, 1, 1, 0, 1]);
+    expect(r.total).toBe(3);
+    expect(r.byList).toEqual([{ list: "health", done: 3 }]);
+  });
+
+  it("is open on a day it was not done, and done on the others", () => {
+    expect(dayReview([habit], "2026-12-04").done).toHaveLength(1);
+    expect(dayReview([habit], "2026-12-05").open).toHaveLength(1);
+  });
+});

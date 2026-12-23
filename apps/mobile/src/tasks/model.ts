@@ -28,6 +28,8 @@ export interface Task {
    * done on the days it was completed.
    */
   doneDay: string | null;
+  /** Every day a repeating task was completed, oldest first (absent on a one-off task). */
+  doneDays?: string[];
   /** The note and checklist item it came from (the item's stable Yjs id, "client:clock"). */
   noteId: string | null;
   itemKey: string | null;

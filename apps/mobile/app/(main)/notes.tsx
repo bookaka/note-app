@@ -1,12 +1,13 @@
 /** The notes (P14): folders as rows you open (with a breadcrumb), pinned cards, then the notes. */
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../src/ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NewFolderButton } from "../../src/components/folder-actions";
 import { NoteCard, NoteRow, type Pick } from "../../src/components/note-row";
-import type { FolderNode } from "../../src/store";
+import { NOTE_SORTS, noteSortOf, sortNotes, type FolderNode, type NoteSort } from "../../src/store";
+import type { MessageKey } from "../../src/i18n";
 import { errorKey } from "../../src/errors";
 import { useNewNote } from "../../src/new-note";
 import { CameraDeniedError, noteFromScan, scanPhoto } from "../../src/scan-note";
@@ -45,6 +46,12 @@ function findPath(nodes: FolderNode[], id: string, trail: FolderNode[] = []): Fo
 function countNotes(node: FolderNode): number {
   return node.noteCount + node.children.reduce((n, c) => n + countNotes(c), 0);
 }
+
+const SORT_LABEL: Record<NoteSort, MessageKey> = {
+  updated: "sortUpdated",
+  created: "sortCreated",
+  title: "sortTitle",
+};
 
 const FOLDER_TINTS = ["#E0B15C", "#6CC9A0", "#F08A7E", "#97A1F5", "#C79BF2", "#6CB8E0"];
 
@@ -85,7 +92,11 @@ export default function NotesScreen() {
     place.kind === "folder" ? `f:${place.id}` : place.kind === "tag" ? `t:${place.tag}` : "all";
   useEffect(() => setPicked(new Set()), [placeKey]);
   const { syncNow } = useSession();
-  const notes = useStoreQuery((s) => s.listNotes(place));
+  const listed = useStoreQuery((s) => s.listNotes(place));
+  const sort = useStoreQuery((s) => noteSortOf(s.getSetting("noteSort")));
+  const notes = useMemo(() => sortNotes(listed, sort), [listed, sort]);
+  const nextSort = () =>
+    store.setSetting("noteSort", NOTE_SORTS[(NOTE_SORTS.indexOf(sort) + 1) % NOTE_SORTS.length]!);
   // a photo read on the phone becomes a note in the place being shown
   const scan = (source: "camera" | "library") => {
     void scanPhoto(source)
@@ -257,14 +268,32 @@ export default function NotesScreen() {
           ))}
 
           {rest.length > 0 && (
-            <SectionLabel>{pairs.length > 0 ? t("recent") : t("allNotes")}</SectionLabel>
+            <View style={styles.listHead}>
+              <View style={{ flex: 1 }}>
+                <SectionLabel>
+                  {pairs.length > 0 && sort === "updated" ? t("recent") : t("allNotes")}
+                </SectionLabel>
+              </View>
+              <Pressable
+                onPress={nextSort}
+                accessibilityRole="button"
+                accessibilityLabel={`${t("sortNotes")}: ${t(SORT_LABEL[sort])}`}
+                hitSlop={8}
+                style={styles.sort}
+              >
+                <Icon name="chevrons-down" size={14} color={p.textMuted} />
+                <Text style={{ fontSize: 13, fontWeight: "600", color: p.textMuted }}>
+                  {t(SORT_LABEL[sort])}
+                </Text>
+              </Pressable>
+            </View>
           )}
           {rest.length > 0 && (
             <Card>
               {rest.map((n, i) => (
                 <Appear key={n.id} index={i}>
                   {i > 0 && <Divider inset={16} />}
-                  <NoteRow note={n} pick={pickOf(n.id)} />
+                  <NoteRow note={n} pick={pickOf(n.id)} created={sort === "created"} />
                 </Appear>
               ))}
             </Card>
@@ -310,6 +339,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  listHead: { flexDirection: "row", alignItems: "center", gap: 12 },
+  sort: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
   selectAction: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   crumbs: { flexDirection: "row", alignItems: "center", gap: 6 },

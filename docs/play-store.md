@@ -78,6 +78,7 @@ web page). Nothing is sold. No data is used for ads or analytics.
 | Audio | no (speech is turned into text by the phone's own service; calmnote keeps no audio) | no | | |
 | App info and performance: crash/diagnostic text | yes, only when the person presses Send | no | support | yes |
 | Device or other IDs: push address (web) | yes, only if notifications are on in the browser | no | notifications | yes |
+| Device or other IDs: push address (phone app, only once phone push is set up) | yes | yes, with Expo and Google (delivery) | notifications | yes |
 
 "Shared" means sent to a third party for their own use. The service providers that store or process
 data on your behalf (your server host, Cloudflare R2) are not "sharing". The notes chat sends the

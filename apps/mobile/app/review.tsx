@@ -75,38 +75,41 @@ export default function ReviewScreen() {
                   {i > 0 && <Divider />}
                   <View style={{ padding: 14, gap: 10 }}>
                     <Text style={{ fontSize: 15, fontWeight: "600" }}>{x.title}</Text>
-                    <View style={{ flexDirection: "row", gap: 8 }}>
-                      <Button
-                        compact
-                        label={t("moveToTomorrow")}
-                        onPress={() => {
-                          const before = x.day;
-                          store.updateTask(x.id, { day: addDays(today, 1) });
-                          toast({
-                            message: t("movedToTomorrow", { n: 1 }),
-                            actionLabel: t("undo"),
-                            onAction: () => store.updateTask(x.id, { day: before }),
-                          });
-                        }}
-                      />
-                      <Button
-                        compact
-                        variant="secondary"
-                        label={t("letGo")}
-                        onPress={() => {
-                          const steps = store.subtasksOf(x.id);
-                          store.deleteTask(x.id);
-                          toast({
-                            message: t("letGone", { n: 1 }),
-                            actionLabel: t("undo"),
-                            onAction: () => {
-                              store.restoreTask(x);
-                              for (const s of steps) store.restoreTask(s);
-                            },
-                          });
-                        }}
-                      />
-                    </View>
+                    {/* moving or letting go of a repeating task would change all its days */}
+                    {x.repeat === "none" && (
+                      <View style={{ flexDirection: "row", gap: 8 }}>
+                        <Button
+                          compact
+                          label={t("moveToTomorrow")}
+                          onPress={() => {
+                            const before = x.day;
+                            store.updateTask(x.id, { day: addDays(today, 1) });
+                            toast({
+                              message: t("movedToTomorrow", { n: 1 }),
+                              actionLabel: t("undo"),
+                              onAction: () => store.updateTask(x.id, { day: before }),
+                            });
+                          }}
+                        />
+                        <Button
+                          compact
+                          variant="secondary"
+                          label={t("letGo")}
+                          onPress={() => {
+                            const steps = store.subtasksOf(x.id);
+                            store.deleteTask(x.id);
+                            toast({
+                              message: t("letGone", { n: 1 }),
+                              actionLabel: t("undo"),
+                              onAction: () => {
+                                store.restoreTask(x);
+                                for (const s of steps) store.restoreTask(s);
+                              },
+                            });
+                          }}
+                        />
+                      </View>
+                    )}
                   </View>
                 </View>
               ))}

@@ -31,7 +31,8 @@ import { listTrash, purgeExpired } from "./trash";
 import type { Task, TaskInput } from "../tasks/model";
 
 export type { Folder, FolderNode } from "./folders";
-export type { Note, NoteRow, Place } from "./notes";
+export type { Note, NoteRow, NoteSort, Place } from "./notes";
+export { NOTE_SORTS, noteSortOf, sortNotes } from "./notes";
 export type { SearchHit } from "./search";
 export type { GeoPlace, PlaceTrigger, TaskPlaceLink } from "./places";
 export type { TrashItem } from "./trash";
@@ -61,7 +62,9 @@ export type SettingKey =
   | "lastNotifAction"
   | "gettingStarted"
   | "geoWords"
-  | "diagnostics";
+  | "diagnostics"
+  | "noteSort"
+  | "phonePush";
 export { InvalidTaskError } from "./tasks";
 export type { Task, TaskInput } from "../tasks/model";
 export type ThemeSetting = "system" | "light" | "dark";

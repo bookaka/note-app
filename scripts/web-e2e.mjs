@@ -12,7 +12,7 @@
 // E2E_CHANNEL=msedge or chrome. Nothing secret is printed or written to the repository.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { rmSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,6 +26,7 @@ const exe = join(
   tmpdir(),
   `note-api-webe2e-${process.pid}${process.platform === "win32" ? ".exe" : ""}`,
 );
+const mailDir = join(tmpdir(), `note-api-webe2e-mail-${process.pid}`);
 const LIVE_ORIGIN = "http://localhost:5198";
 
 /** @param {string} message */
@@ -171,7 +172,16 @@ async function main() {
   let dbUrl = null;
   let server = null;
   let gemini = null;
+  let smtp = null;
   try {
+    // sign-up and forgotten passwords: a stand-in mail service that writes the emails to a folder
+    mkdirSync(mailDir);
+    const smtpPort = await freePort();
+    smtp = spawn(
+      process.execPath,
+      [join(root, "scripts", "fake-smtp.mjs"), String(smtpPort), mailDir],
+      { stdio: "ignore" },
+    );
     // the notes chat talks to a stand-in Gemini server (no key, no network) when "ask your notes" is on
     // (its own process: the test run below blocks this one, which could not answer meanwhile)
     if (process.env.E2E_EMBED_URL) {
@@ -199,6 +209,11 @@ async function main() {
         LOG_LEVEL: "warn",
         CORS_ALLOWED_ORIGINS: LIVE_ORIGIN,
         ATTACHMENTS_DIR: attachmentsDir,
+        WEB_URL: LIVE_ORIGIN,
+        SMTP_HOST: "127.0.0.1",
+        SMTP_PORT: String(smtpPort),
+        MAIL_FROM: "calmnote <calmnote@example.test>",
+        SIGN_UP_OPEN: "true",
         // "Ask your notes" needs the embedding service; E2E_EMBED_URL turns it on for the live tests
         ...(process.env.E2E_EMBED_URL
           ? { EMBED_URL: process.env.E2E_EMBED_URL, EMBED_INDEX_DELAY: "1s" }
@@ -215,13 +230,19 @@ async function main() {
     const password = randomBytes(18).toString("base64url");
     await bootstrap(dbUrl, email, password);
     build({ WEB_API_URL: url, WEB_OUT: "apps/web/dist-e2e-live" });
-    const tests = playwright({ E2E_LIVE: "1", E2E_EMAIL: email, E2E_PASSWORD: password });
+    const tests = playwright({
+      E2E_LIVE: "1",
+      E2E_EMAIL: email,
+      E2E_PASSWORD: password,
+      E2E_MAIL_DIR: mailDir,
+    });
     if (tests.status !== 0) fail("the end-to-end tests failed");
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   } finally {
     if (server) server.kill();
     if (gemini) gemini.child.kill();
+    if (smtp) smtp.kill();
     await new Promise((r) => setTimeout(r, 500));
     if (dbUrl) {
       try {
@@ -232,6 +253,7 @@ async function main() {
     }
     rmSync(exe, { force: true });
     rmSync(attachmentsDir, { recursive: true, force: true });
+    rmSync(mailDir, { recursive: true, force: true });
     if (testDb.started) stopTestDb();
   }
 }

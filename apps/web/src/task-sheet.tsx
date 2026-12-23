@@ -17,6 +17,7 @@ import type { Repeat, Task } from "../../mobile/src/tasks/model";
 import { toDay } from "../../mobile/src/tasks/dates";
 import { relativeDay } from "../../mobile/src/tasks/format";
 import { parseQuickAdd } from "../../mobile/src/tasks/parse";
+import { TaskHistory } from "./task-history";
 import { showToast } from "./toast";
 import { Icon, Sheet, isEnter } from "./ui";
 
@@ -332,6 +333,7 @@ export function TaskSheet({
             </div>
           </div>
         )}
+        {task && task.repeat !== "none" && <TaskHistory task={task} today={today} />}
         {task?.noteId && noteTitle !== undefined && (
           <a
             className="chip"

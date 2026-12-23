@@ -3,18 +3,19 @@
 Noted 2026-12-09. Order is a suggestion, not a promise.
 
 ## Needs a decision first
-- **Sign-up and forgotten password.** Today there is no sign-up (an operator creates accounts with
-  `api admin bootstrap`) and no password reset by email (only `api admin reset-password`). Needed
-  before strangers can use the app from Google Play. Options: invitation codes (no email service
-  needed) or open sign-up with email verification (needs a mail service: Resend, SES or SMTP).
 - Whether the Data safety form declares the notes chat as "shared" with Google (see `docs/play-store.md`).
 
 ## Not built
-- iOS: the new UI, widgets and the iOS parts of P12 were never built (`@bacons/apple-targets` is configured only).
+- iOS: never built or run. The JavaScript bundle and the generated Xcode project (`expo prebuild`) are checked;
+  the app itself needs a Mac with Xcode or EAS Build, and an Apple Developer account (`ios.appleTeamId`
+  in `app.json` for the widget).
 - "Share with the whole team" button (deferred in the design).
-- Mobile push notifications (the web has Web Push; the phone uses local reminders).
 
 ## Built but never checked for real
+- Added 2026-12-23. Accounts by email with a real mail service (checked end to end with a stand-in one), and the
+  phone screens for it. Phone push: no part of it ran on a phone (it needs an Expo project, Firebase and Apple
+  keys, see `docs/runbook.md`); the server side and the choice of what to do with a push have unit tests. On the
+  phone, the history of a repeating task, the order of the notes and the search in the pickers were not seen on a device.
 - Screens: Related notes, "Add as a task", "Add N tasks", Delete account (phone and web).
 - Widget: the "late" and "no tasks" states, the periodic refresh (needs `expo prebuild`), camera attach, an arm64 device.
 - Reminder delay on a phone in deep sleep, now that exact alarms are off.

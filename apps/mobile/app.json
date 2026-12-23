@@ -107,7 +107,8 @@
         {
           "defaultChannel": "reminders",
           "icon": "./assets/notification-icon.png",
-          "color": "#ff5c93"
+          "color": "#ff5c93",
+          "enableBackgroundRemoteNotifications": true
         }
       ],
       [

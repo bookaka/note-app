@@ -1,6 +1,6 @@
 /** Reminders for tasks (P14): a notification before a task starts. */
 import type { ReminderEntry } from "../reminders";
-import { addDays, atMinute, isDoneOn, isOnDay, timeLabel, toDay } from "./dates";
+import { addDays, atMinute, isDoneOn, isOnDay, timeLabel, toDay, wasDoneOn } from "./dates";
 import type { Task } from "./model";
 
 /** How many occurrences of a weekday or monthly task are scheduled ahead. */
@@ -29,7 +29,7 @@ export function taskReminders(
       for (let i = 0, day = today; i < 62 && found < OCCURRENCES; i++, day = addDays(day, 1)) {
         if (!isOnDay(t, day)) continue;
         const at = atMinute(day, t.startMin - t.remindMin).getTime();
-        if (at <= now || t.doneDay === day) continue;
+        if (at <= now || wasDoneOn(t, day)) continue;
         found++;
         out.push({
           id: `task:${t.id}:${at}:none:${t.updatedAt}`,
@@ -111,7 +111,7 @@ export function eveningReviews(
   for (let i = 0, day = toDay(new Date(now)); i < days; i++, day = addDays(day, 1)) {
     const at = atMinute(day, REVIEW_HOUR * 60).getTime();
     if (at <= now) continue;
-    const any = tasks.some((t) => t.parentId === null && (isOnDay(t, day) || t.doneDay === day));
+    const any = tasks.some((t) => t.parentId === null && (isOnDay(t, day) || wasDoneOn(t, day)));
     if (!any) continue;
     out.push({
       id: `review:${day}`,

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { CalendarPage } from "./calendar";
 import { ChecklistPage, openNewTask } from "./checklist";
+import { ChoosePasswordPage, RequestLinkPage } from "./email-link";
 import { Landing, Login } from "./landing";
 import { NotePage } from "./note";
 import { NotesPage } from "./notes";
@@ -314,17 +315,34 @@ export function App() {
       </>
     );
   }
+  // the links of the emails: they work whether or not this browser is signed in
+  if ((route[0] === "confirm" || route[0] === "reset") && route[1]) {
+    return (
+      <>
+        <ChoosePasswordPage
+          key={route[1]}
+          kind={route[0] === "confirm" ? "sign-up" : "reset"}
+          token={route[1]}
+        />
+        <Toasts />
+      </>
+    );
+  }
   const visitor = state !== "signed_in" && !__PREVIEW__;
   return (
     <>
       {visitor ? (
         route[0] === "login" ? (
           <Login />
+        ) : route[0] === "forgot" ? (
+          <RequestLinkPage kind="reset" />
+        ) : route[0] === "sign-up" ? (
+          <RequestLinkPage kind="sign-up" />
         ) : (
           <Landing />
         )
       ) : (
-        <Shell route={route[0] === "login" ? [] : route} />
+        <Shell route={["login", "forgot", "sign-up"].includes(route[0] ?? "") ? [] : route} />
       )}
       <Toasts />
       <ConfirmHost />

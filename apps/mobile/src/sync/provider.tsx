@@ -7,6 +7,7 @@
 import Constants from "expo-constants";
 import { createContext, useContext, useEffect, useReducer, useState, type ReactNode } from "react";
 import { AppState, Platform } from "react-native";
+import type { LocalStore } from "../store";
 import { useStore } from "../store/provider";
 import { ApiClient, SessionEndedError, UpgradeRequiredError, type FetchLike } from "./api";
 import { LiveClient, liveUrl, type PresentUser, type SocketLike } from "./live";
@@ -18,6 +19,7 @@ import { expoSecureStorage } from "./secure-storage";
 import { chooseServerUrl } from "./server-url";
 import { SessionManager, type SessionState } from "./session";
 import { ItemSync } from "./items";
+import { appSyncs, headlessDone } from "./one-pass";
 
 interface SyncContextValue {
   api: ApiClient;
@@ -63,21 +65,49 @@ export function serverUrl(setting: string | null): string {
 
 const platformFetch: FetchLike = (url, init) => fetch(url, init);
 
+function newSession(store: LocalStore): { api: ApiClient; session: SessionManager } {
+  const ref: { session?: SessionManager } = {};
+  const api = new ApiClient({
+    baseUrl: serverUrl(store.getSetting("serverUrl")),
+    fetch: platformFetch,
+    clientVersion: Constants.expoConfig?.version ?? "0.0.0",
+    platform: Platform.OS,
+    accessToken: () => ref.session?.accessToken() ?? Promise.resolve(null),
+    onUnauthorized: () => ref.session?.refresh() ?? Promise.resolve(false),
+    allowHttp: __DEV__,
+  });
+  const session = new SessionManager({ api, storage: expoSecureStorage(), store });
+  ref.session = session;
+  return { api, session };
+}
+
+/**
+ * A sync pass without the app's screens, for a push that woke the app (see one-pass.ts): the notes and
+ * the person's own items, no attachments and no live connection. Does nothing when signed out.
+ */
+export async function syncWithoutApp(store: LocalStore): Promise<void> {
+  const { api, session } = newSession(store);
+  await session.restore();
+  if (session.state !== "signed_in") return;
+  const items = new ItemSync(store, api);
+  const loop = new SyncLoop({
+    store,
+    api,
+    session,
+    now: Date.now,
+    setTimer: () => null, // one pass only
+    clearTimer: () => undefined,
+    afterPass: async () => {
+      await items.run();
+    },
+  });
+  await loop.runNow();
+}
+
 export function SyncProvider({ children }: { children: ReactNode }) {
   const store = useStore();
   const [value] = useState<SyncContextValue>(() => {
-    const ref: { session?: SessionManager } = {};
-    const api = new ApiClient({
-      baseUrl: serverUrl(store.getSetting("serverUrl")),
-      fetch: platformFetch,
-      clientVersion: Constants.expoConfig?.version ?? "0.0.0",
-      platform: Platform.OS,
-      accessToken: () => ref.session?.accessToken() ?? Promise.resolve(null),
-      onUnauthorized: () => ref.session?.refresh() ?? Promise.resolve(false),
-      allowHttp: __DEV__,
-    });
-    const session = new SessionManager({ api, storage: expoSecureStorage(), store });
-    ref.session = session;
+    const { api, session } = newSession(store);
     const notices = new NoticeBoard(api);
     const attachments = new AttachmentSync({
       store,
@@ -174,8 +204,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Files of attachments whose notes left this device (purged, revoked, signed out).
     void removeUnreferencedFiles(store.referencedFiles()).catch(() => 0);
-    value.session
-      .restore()
+    // from here on a push uses this sync; one that is already syncing on its own ends first
+    let ready = Promise.resolve();
+    const release = appSyncs(async () => {
+      await ready;
+      await value.loop.runNow();
+    });
+    ready = headlessDone()
+      .then(() => value.session.restore())
       .catch((error: unknown) => {
         console.warn(`session: restore failed: ${error instanceof Error ? error.name : ""}`);
       })
@@ -188,6 +224,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       else value.loop.stop();
     });
     return () => {
+      release();
       sub.remove();
       value.loop.stop();
     };

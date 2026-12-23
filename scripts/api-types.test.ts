@@ -47,7 +47,8 @@ describe("generated API types", () => {
     // 24 + refreshTokens (P3a task 3) + changePassword (P3a task 5) + three folder routes (task 8)
     // + ten team routes and three invitation routes (P3b) + four share routes (P4)
     // + three attachment routes (P6) + four AI routes (P8) + two version routes (P10) + four comment routes (P11) + three personal item routes (P12) + the search by meaning and the notes chat (recall, chat)
-    expect(ids.length).toBe(78);
+    // + five routes for accounts by email and two for phone push
+    expect(ids.length).toBe(85);
     for (const id of ids) expect(generated, `operation ${id}`).toContain(`${id}: {`);
   });
 

@@ -5,7 +5,7 @@ import { DocHost } from "../../mobile/src/doc-host";
 import { errorKey } from "../../mobile/src/errors";
 import { exportFileName, toHtml, toMarkdown } from "../../mobile/src/export";
 import { translate } from "../../mobile/src/i18n";
-import type { FolderNode } from "../../mobile/src/store";
+import { folderChoices, noteChoices } from "../../mobile/src/picker";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { MAX_MARKDOWN_CHARS } from "@note/shared";
 import { CursorBoard } from "../../mobile/src/cursors";
@@ -29,14 +29,8 @@ import { useSession, useSyncStatus } from "./sync";
 import { leaveNote, openNewNote } from "./new-note";
 import { StylePicker } from "./style-picker";
 import { download, Icon, NameSheet, Sheet, go } from "./ui";
+import { PickerSheet } from "./picker";
 import { showToast } from "./toast";
-
-function flatten(nodes: FolderNode[], depth = 0): { id: string; label: string }[] {
-  return nodes.flatMap((n) => [
-    { id: n.id, label: `${"— ".repeat(depth)}${n.name}` },
-    ...flatten(n.children, depth + 1),
-  ]);
-}
 
 const STARTER_LABEL = {
   meeting: "starterMeeting",
@@ -68,7 +62,6 @@ export function NotePage({ id }: { id: string }) {
       : "#/notes";
   const subPages = useStoreQuery((s) => s.listChildNotes(id));
   const folderTree = useStoreQuery((s) => s.folderTree());
-  const nestTargets = useStoreQuery((s) => s.recentNotes(30)).filter((n) => n.id !== id);
   const links = useStoreQuery((s) => s.noteLinks(id));
   const noteStyle = useStoreQuery((s) => s.listStyles()[id]);
   const [title, setTitle] = useState(note?.title ?? "");
@@ -759,72 +752,49 @@ export function NotePage({ id }: { id: string }) {
         />
       )}
       {panel === "move" && (
-        <Sheet title={t("moveTo")} onClose={() => setPanel(null)}>
-          <div className="menu">
-            <button
-              className="menu-row"
-              onClick={() => {
-                relocate(() => store.moveNote(id, null));
-                setPanel(null);
-              }}
-            >
-              {t("topLevel")}
-            </button>
-            {flatten(folderTree).map((f) => (
-              <button
-                key={f.id}
-                className="menu-row"
-                onClick={() => {
-                  relocate(() => store.moveNote(id, f.id));
-                  setPanel(null);
-                }}
-              >
-                <Icon name="folder" size={18} /> {f.label}
-              </button>
-            ))}
-          </div>
-        </Sheet>
+        <PickerSheet
+          title={t("moveTo")}
+          icon="folder"
+          choices={(q) =>
+            folderChoices(folderTree, q).map((f) =>
+              q.trim() === ""
+                ? { id: f.id, label: f.name, depth: f.depth }
+                : { id: f.id, label: f.path },
+            )
+          }
+          first={{ label: t("topLevel"), onPick: () => relocate(() => store.moveNote(id, null)) }}
+          onPick={(folderId) => relocate(() => store.moveNote(id, folderId))}
+          onClose={() => setPanel(null)}
+        />
       )}
       {panel === "link" && (
-        <Sheet title={t("linkToNote")} onClose={() => setPanel(null)}>
-          <div className="menu">
-            {nestTargets
-              .filter((n) => n.title.trim() !== "")
-              .map((n) => (
-                <button
-                  key={n.id}
-                  className="menu-row"
-                  onClick={() => {
-                    bridge.send({
-                      type: "command",
-                      command: { name: "insertText", text: `[[${n.title.trim()}]]` },
-                    });
-                    setPanel(null);
-                  }}
-                >
-                  <Icon name="note" size={18} /> {n.title.trim()}
-                </button>
-              ))}
-          </div>
-        </Sheet>
+        <PickerSheet
+          title={t("linkToNote")}
+          icon="note"
+          choices={(q) =>
+            noteChoices(store, id, q)
+              .filter((n) => n.title !== "")
+              .map((n) => ({ id: n.id, label: n.title }))
+          }
+          onPick={(noteId) =>
+            bridge.send({
+              type: "command",
+              command: { name: "insertText", text: `[[${store.getNote(noteId)?.title.trim()}]]` },
+            })
+          }
+          onClose={() => setPanel(null)}
+        />
       )}
       {panel === "nest" && (
-        <Sheet title={t("nestUnder")} onClose={() => setPanel(null)}>
-          <div className="menu">
-            {nestTargets.map((n) => (
-              <button
-                key={n.id}
-                className="menu-row"
-                onClick={() => {
-                  relocate(() => store.setParent(id, n.id));
-                  setPanel(null);
-                }}
-              >
-                <Icon name="note" size={18} /> {n.title.trim() || t("emptyNote")}
-              </button>
-            ))}
-          </div>
-        </Sheet>
+        <PickerSheet
+          title={t("nestUnder")}
+          icon="note"
+          choices={(q) =>
+            noteChoices(store, id, q).map((n) => ({ id: n.id, label: n.title || t("emptyNote") }))
+          }
+          onPick={(parentId) => relocate(() => store.setParent(id, parentId))}
+          onClose={() => setPanel(null)}
+        />
       )}
     </div>
   );

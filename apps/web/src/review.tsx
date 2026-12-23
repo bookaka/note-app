@@ -54,28 +54,33 @@ export function ReviewPage() {
             {day.open.map((x) => (
               <div className="row" key={x.id}>
                 <span className="grow name">{x.title}</span>
-                <button
-                  className="btn ghost small"
-                  onClick={() => moveTo(x.id, addDays(today, 1), x.day)}
-                >
-                  {t("moveToTomorrow")}
-                </button>
-                <button
-                  className="btn ghost small"
-                  onClick={() => {
-                    const steps = store.subtasksOf(x.id);
-                    store.deleteTask(x.id);
-                    showToast(t("letGone", { n: 1 }), {
-                      label: t("undo"),
-                      run: () => {
-                        store.restoreTask(x);
-                        for (const st of steps) store.restoreTask(st);
-                      },
-                    });
-                  }}
-                >
-                  {t("letGo")}
-                </button>
+                {/* moving or letting go of a repeating task would change all its days */}
+                {x.repeat === "none" && (
+                  <>
+                    <button
+                      className="btn ghost small"
+                      onClick={() => moveTo(x.id, addDays(today, 1), x.day)}
+                    >
+                      {t("moveToTomorrow")}
+                    </button>
+                    <button
+                      className="btn ghost small"
+                      onClick={() => {
+                        const steps = store.subtasksOf(x.id);
+                        store.deleteTask(x.id);
+                        showToast(t("letGone", { n: 1 }), {
+                          label: t("undo"),
+                          run: () => {
+                            store.restoreTask(x);
+                            for (const st of steps) store.restoreTask(st);
+                          },
+                        });
+                      }}
+                    >
+                      {t("letGo")}
+                    </button>
+                  </>
+                )}
               </div>
             ))}
           </div>

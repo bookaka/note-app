@@ -48,6 +48,12 @@ interface TokenPair {
   refresh_expires_at: string;
 }
 
+/** What the server offers besides signing in with a password. */
+export interface AuthOptions {
+  signUp: boolean;
+  passwordReset: boolean;
+}
+
 interface LoginResponse extends TokenPair {
   user: { id: string; email: string };
 }
@@ -139,6 +145,62 @@ export class SessionManager {
       auth: false,
     });
     await this.adopt(res, clean);
+  }
+
+  /**
+   * What to offer on the sign-in page. A server without the route (an older one) or out of reach
+   * offers neither, so the page shows only what is known to work.
+   */
+  async authOptions(): Promise<AuthOptions> {
+    try {
+      const o = await this.api.request<{ sign_up: boolean; password_reset: boolean }>(
+        "GET",
+        "/v1/auth/options",
+        { auth: false },
+      );
+      return { signUp: o.sign_up === true, passwordReset: o.password_reset === true };
+    } catch {
+      return { signUp: false, passwordReset: false };
+    }
+  }
+
+  /**
+   * Asks for the email with a link that opens an account ("sign-up") or changes a password
+   * ("reset"). The server answers the same whether or not the address has an account. Errors:
+   * ApiError 409 account_limit_reached (sign-up on a full server), 429 after too many.
+   */
+  async requestEmailLink(
+    kind: "sign-up" | "reset",
+    email: string,
+    language: "vi" | "en",
+  ): Promise<void> {
+    const clean = email.trim();
+    if (!EMAIL_SHAPE.test(clean)) throw new InvalidEmailError();
+    await this.api.request("POST", `/v1/auth/${kind}`, {
+      body: { email: clean, language },
+      auth: false,
+    });
+  }
+
+  /** Creates the account of a sign-up link and signs in. ApiError 404 email_link_invalid. */
+  async confirmSignUp(token: string, password: string): Promise<void> {
+    const res = await this.api.request<LoginResponse>("POST", "/v1/auth/sign-up/confirm", {
+      body: { token, password },
+      auth: false,
+    });
+    await this.adopt(res, res.user.email);
+  }
+
+  /**
+   * Sets a new password with a reset link; the server ends every session of the account. When it is
+   * the account of this device, its session ends here too. ApiError 404 email_link_invalid.
+   */
+  async confirmReset(token: string, password: string): Promise<void> {
+    await this.api.request("POST", "/v1/auth/reset/confirm", {
+      body: { token, password },
+      auth: false,
+    });
+    if (this.state === "signed_in") await this.refresh().catch(() => false);
   }
 
   /**

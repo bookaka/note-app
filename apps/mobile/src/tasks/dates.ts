@@ -104,8 +104,13 @@ export function isOnDay(t: Pick<Task, "day" | "repeat">, day: string): boolean {
   return weekdayOf(day) === weekdayOf(t.day);
 }
 
+/** Whether a task was completed on that very day (a one-off task counts on the day it was ticked). */
+export function wasDoneOn(t: Pick<Task, "doneDay" | "doneDays">, day: string): boolean {
+  return t.doneDay === day || (t.doneDays?.includes(day) ?? false);
+}
+
 /** Whether a task counts as done on a day. */
-export function isDoneOn(t: Pick<Task, "repeat" | "doneDay">, day: string): boolean {
-  if (t.doneDay === null) return false;
-  return t.repeat === "none" ? true : t.doneDay === day;
+export function isDoneOn(t: Pick<Task, "repeat" | "doneDay" | "doneDays">, day: string): boolean {
+  if (t.repeat === "none") return t.doneDay !== null;
+  return wasDoneOn(t, day);
 }
