@@ -1646,13 +1646,6 @@ body:has(.page.editor) .toast {
   bottom: 88px;
 }
 @media (max-width: 720px) {
-  /* a tab with its count stays on one line; a longer one gets more of the width */
-  .seg[role="tablist"] button {
-    flex: 1 1 auto;
-    padding-inline: 6px;
-    font-size: 13.5px;
-    white-space: nowrap;
-  }
   .toast {
     bottom: 84px;
   }
@@ -2968,4 +2961,28 @@ html {
 .hist-day.today {
   box-shadow: inset 0 0 0 1.5px var(--accent);
   color: var(--text);
+}
+
+@media (max-width: 720px) {
+  /* a tab with its count stays on one line; a longer one gets more of the width */
+  .seg[role="tablist"] button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 8px 6px;
+    font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 360px) {
+  /* the three filters of the checklist fit a 320px phone in a wide system font too */
+  .seg[role="tablist"] {
+    padding: 4px 2px;
+    gap: 0;
+  }
+  .seg[role="tablist"] button {
+    font-size: 12px;
+    padding: 8px 4px;
+  }
 }

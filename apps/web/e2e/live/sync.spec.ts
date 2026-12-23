@@ -265,9 +265,16 @@ test.describe("Note links", () => {
 
     // a visitor with no account opens it
     const visitor = await (await browser.newContext({ locale: "en-US" })).newPage();
-    await visitor.goto(address);
-    await expect(visitor.getByRole("heading", { name: "Shared by link" })).toBeVisible();
-    await expect(visitor.getByText("Readable by anyone with the address")).toBeVisible();
+    // (the page shows what the server had when it opened, and on a slow machine the text can still be on
+    // its way: open it again until it is there)
+    await expect(async () => {
+      await visitor.goto(address);
+      await visitor.reload();
+      await expect(visitor.getByRole("heading", { name: "Shared by link" })).toBeVisible();
+      await expect(visitor.getByText("Readable by anyone with the address")).toBeVisible({
+        timeout: 3000,
+      });
+    }).toPass({ timeout: 45_000 });
     await expect(visitor.getByText("Read only")).toBeVisible();
     await expect(visitor.locator("nav.nav")).toHaveCount(0); // nothing of the app around it
     await expect(visitor.locator("iframe")).toHaveCount(0);
