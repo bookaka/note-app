@@ -199,7 +199,12 @@ export default function CalendarScreen() {
           </Pressable>
         )}
         {blocks && dayTasks.length > 0 ? (
-          <DaySchedule tasks={dayTasks} isToday={selected === today} onDragging={setCarrying} />
+          <DaySchedule
+            tasks={dayTasks}
+            day={selected}
+            isToday={selected === today}
+            onDragging={setCarrying}
+          />
         ) : dayTasks.length === 0 ? (
           <View style={{ alignItems: "center", gap: 12, marginTop: 24 }}>
             <Text style={{ color: p.textMuted }}>{t("nothingThisDay")}</Text>
@@ -217,7 +222,7 @@ export default function CalendarScreen() {
             {dayTasks.map((task, i) => (
               <Appear key={task.id} index={i}>
                 {i > 0 && <Divider />}
-                <TaskRow task={task} today={selected} />
+                <TaskRow task={task} today={selected} now={today} />
               </Appear>
             ))}
           </Card>

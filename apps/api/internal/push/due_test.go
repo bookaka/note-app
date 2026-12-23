@@ -42,6 +42,39 @@ func TestDueSkips(t *testing.T) {
 	}
 }
 
+func TestDueOnAnEarlierDay(t *testing.T) {
+	for name, c := range map[string]struct {
+		task Task
+		now  time.Time
+		key  string
+	}{
+		"a day before":  {Task{Day: str("2026-11-27"), Start: num(540), Remind: num(1440), Repeat: "none"}, at(9, 1), "t:2026-11-27"},
+		"a week before": {Task{Day: str("2026-12-03"), Start: num(540), Remind: num(10080), Repeat: "none"}, at(9, 1), "t:2026-12-03"},
+		"over midnight": {Task{Day: str("2026-11-27"), Start: num(5), Remind: num(15), Repeat: "none"}, at(23, 51), "t:2026-11-27"},
+		"a daily task done today": {Task{Day: str("2026-11-19"), Start: num(540), Remind: num(1440), Repeat: "daily",
+			DoneDay: str("2026-11-26")}, at(9, 1), "t:2026-11-27"},
+		"not yet": {Task{Day: str("2026-11-28"), Start: num(540), Remind: num(1440), Repeat: "none"}, at(9, 1), ""},
+	} {
+		if key, _ := Due("t", c.task, c.now); key != c.key {
+			t.Errorf("%s: key = %q, want %q", name, key, c.key)
+		}
+	}
+}
+
+func TestMonthlyOnTheLastDayOfAShortMonth(t *testing.T) {
+	task := Task{Day: str("2027-01-31"), Start: num(540), Remind: num(0), Repeat: "monthly"}
+	for day, want := range map[time.Time]bool{
+		time.Date(2027, 2, 28, 9, 1, 0, 0, time.UTC): true,
+		time.Date(2027, 2, 27, 9, 1, 0, 0, time.UTC): false,
+		time.Date(2027, 3, 31, 9, 1, 0, 0, time.UTC): true,
+		time.Date(2027, 3, 28, 9, 1, 0, 0, time.UTC): false,
+	} {
+		if _, ok := Due("t", task, day); ok != want {
+			t.Errorf("%s: due = %v, want %v", day.Format("2006-01-02"), ok, want)
+		}
+	}
+}
+
 func TestDueRepeats(t *testing.T) {
 	now := at(8, 46) // a Thursday
 	for repeat, want := range map[string]bool{"daily": true, "weekdays": true, "weekly": true, "monthly": false} {

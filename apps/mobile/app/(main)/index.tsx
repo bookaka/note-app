@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GettingStartedCard } from "../../src/components/getting-started-card";
 import { useSession } from "../../src/sync/provider";
 import { addDays, timeLabel } from "../../src/tasks/dates";
-import { longDate, relativeDay } from "../../src/tasks/format";
+import { longDate, relativeDay, startsIn } from "../../src/tasks/format";
 import {
   counts as countTasks,
   type Filter,
@@ -140,6 +140,7 @@ export default function ChecklistScreen() {
   }, [firstCelebration, today, store]);
   const [showAllDone, setShowAllDone] = useState(false);
   const next = nextToday(tasks, today, nowMin);
+  const wait = startsIn((next?.startMin ?? nowMin) - nowMin);
   const fraction = prog.total === 0 ? 0 : prog.done / prog.total;
   // The ring fills smoothly when a task is done.
   const ringValue = useSharedValue(fraction);
@@ -411,9 +412,7 @@ export default function ChecklistScreen() {
                 <Text style={{ fontSize: 15.5, fontWeight: "600" }} numberOfLines={1}>
                   {next.title}
                 </Text>
-                <Text style={{ fontSize: 12.5, color: p.textMuted }}>
-                  {t("startsIn", { n: Math.max(0, next.startMin - nowMin) })}
-                </Text>
+                <Text style={{ fontSize: 12.5, color: p.textMuted }}>{t(wait.key, wait.vars)}</Text>
               </View>
               <Icon name="chevron-right" size={18} color={p.textFaint} />
             </Pressable>

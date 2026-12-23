@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockPatch, clearBlockPatch, layoutBlocks, resizePatch, snap } from "./blocks";
+import { blockPatch, clearBlockPatch, dayPatch, layoutBlocks, resizePatch, snap } from "./blocks";
 import { validTask } from "./model";
 
 describe("time blocks", () => {
@@ -14,6 +14,10 @@ describe("time blocks", () => {
       startMin: 960,
       endMin: 1020,
     });
+  });
+  it("moves a task of another day to the day it was dropped on", () => {
+    expect(dayPatch({ day: "2026-12-01" }, "2026-12-06")).toEqual({ day: "2026-12-06" });
+    expect(dayPatch({ day: "2026-12-06" }, "2026-12-06")).toEqual({});
   });
   it("stays inside the day", () => {
     const p = blockPatch({ startMin: null, endMin: null }, 1400);

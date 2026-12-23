@@ -32,6 +32,11 @@ export function blockPatch(
   return { startMin: start, endMin: end > start ? end : null };
 }
 
+/** The day a dropped task moves to, when it was on another one (an overdue task put on today's hours). */
+export function dayPatch(task: Pick<Task, "day">, day: string): { day?: string } {
+  return task.day === day ? {} : { day };
+}
+
 /** What to change when a block's bottom edge is pulled to a minute (at least one step long). */
 export function resizePatch(
   task: Pick<Task, "startMin" | "endMin">,

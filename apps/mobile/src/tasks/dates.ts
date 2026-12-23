@@ -95,7 +95,12 @@ export function isOnDay(t: Pick<Task, "day" | "repeat">, day: string): boolean {
     const w = weekdayOf(day);
     return w >= 1 && w <= 5;
   }
-  if (t.repeat === "monthly") return parseDay(day).getDate() === parseDay(t.day).getDate();
+  if (t.repeat === "monthly") {
+    // a month without that day (the 31st) has it on its last day
+    const d = parseDay(day);
+    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    return d.getDate() === Math.min(parseDay(t.day).getDate(), last);
+  }
   return weekdayOf(day) === weekdayOf(t.day);
 }
 

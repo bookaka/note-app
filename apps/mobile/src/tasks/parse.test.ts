@@ -99,6 +99,26 @@ describe("quick add (P14)", () => {
     expect(p("take medicine daily")).toMatchObject({ repeat: "daily", title: "take medicine" });
   });
 
+  it("reads ranges where either half says the part of the day", () => {
+    const range = (s: string) => {
+      const r = p(s);
+      return [r.title, r.startMin, r.endMin];
+    };
+    expect(range("Meeting 3pm-4pm")).toEqual(["Meeting", 900, 960]);
+    expect(range("Meeting 3pm - 4:30pm")).toEqual(["Meeting", 900, 990]);
+    expect(range("Standup 9am-10am")).toEqual(["Standup", 540, 600]);
+    expect(range("Lunch 11am-1pm")).toEqual(["Lunch", 660, 780]);
+    expect(range("Lunch 11am-1")).toEqual(["Lunch", 660, 780]);
+    expect(range("Meeting from 3pm to 4pm")).toEqual(["Meeting", 900, 960]);
+    expect(range("họp từ 2h chiều đến 4h chiều")).toEqual(["họp", 840, 960]);
+    expect(range("họp 9h tới 10h30")).toEqual(["họp", 540, 630]);
+    expect(range("review 9-10am")).toEqual(["review", 540, 600]);
+    expect(range("review 11-1pm")).toEqual(["review", 660, 780]);
+    expect(range("họp 14h-15h30")).toEqual(["họp", 840, 930]);
+    // no time in it: a plain number range stays in the title
+    expect(range("Read pages 3 to 4")).toEqual(["Read pages 3 to 4", null, null]);
+  });
+
   it("treats Mai as a name unless it clearly means tomorrow", () => {
     expect(p("Gọi chị Mai")).toMatchObject({ title: "Gọi chị Mai", day: null });
     expect(p("gọi chị Mai 9h")).toMatchObject({ title: "gọi chị Mai", day: TODAY, startMin: 540 });

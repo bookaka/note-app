@@ -29,11 +29,15 @@ export function remindText(t: ReturnType<typeof useT>["t"], min: number): string
 export function TaskRow({
   task,
   today,
+  now = today,
   showDay,
   select,
 }: {
   task: Task;
+  /** The day the row is shown for (the Calendar shows other days than today). */
   today: string;
+  /** The real today, when the row is shown for another day. */
+  now?: string;
   showDay?: boolean;
   /** Multi-select: a long press starts it; while it is on, a tap picks or drops the task. */
   select?: { active: boolean; picked: boolean; toggle: () => void };
@@ -59,7 +63,7 @@ export function TaskRow({
   // The row never moves: a drag to the left slides the delete button in from the right edge.
   // To the right the "done" panel slides in from the left edge (let go past the middle to apply
   // it); to the left, "tomorrow" (a task that does not repeat) and delete slide in from the right.
-  const canPostpone = task.repeat === "none";
+  const canPostpone = task.repeat === "none" && task.day !== addDays(now, 1);
   const leftWidth = canPostpone ? ACTION_WIDTH * 2 : ACTION_WIDTH;
   const open = useSharedValue(0);
   const start = useSharedValue(0);
@@ -69,10 +73,10 @@ export function TaskRow({
   const slideDone = useAnimatedStyle(() => ({
     transform: [{ translateX: -DONE_WIDTH + Math.max(0, open.value) }],
   }));
-  const toggleDone = () => completeTask(store, task, !done, today);
+  const toggleDone = () => completeTask(store, task, !done, task.repeat === "none" ? now : today);
   const postpone = () => {
     const before = task.day;
-    store.updateTask(task.id, { day: addDays(today, 1) });
+    store.updateTask(task.id, { day: addDays(now, 1) });
     open.value = withTiming(0, { duration: 160 });
     toast({
       message: t("movedToTomorrow", { n: 1 }),

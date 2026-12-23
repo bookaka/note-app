@@ -17,6 +17,7 @@ import { useStore, useT } from "../store/provider";
 import {
   blockPatch,
   clearBlockPatch,
+  dayPatch,
   DAY_HOURS,
   layoutBlocks,
   lengthOf,
@@ -129,10 +130,13 @@ function Grip({
 
 export function DaySchedule({
   tasks,
+  day,
   isToday,
   onDragging,
 }: {
   tasks: Task[];
+  /** The day on screen: a task dropped on its hours moves to it. */
+  day: string;
   isToday: boolean;
   /** The screen's scroll is switched off while a task is being carried. */
   onDragging: (on: boolean) => void;
@@ -165,7 +169,12 @@ export function DaySchedule({
   );
 
   const set = (task: Task, patch: Partial<Task>, message: string) => {
-    const before = { startMin: task.startMin, endMin: task.endMin, remindMin: task.remindMin };
+    const before = {
+      day: task.day,
+      startMin: task.startMin,
+      endMin: task.endMin,
+      remindMin: task.remindMin,
+    };
     try {
       store.updateTask(task.id, patch);
     } catch {
@@ -187,7 +196,7 @@ export function DaySchedule({
         return;
       }
       const at = startH * 60 + (absoluteY - gridY) / PX_PER_MIN - localY / PX_PER_MIN;
-      const patch = blockPatch(task, at);
+      const patch = { ...blockPatch(task, at), ...dayPatch(task, day) };
       set(
         task,
         patch,

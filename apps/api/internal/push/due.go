@@ -55,7 +55,9 @@ func (t Task) onDay(day time.Time) bool {
 	case "weekdays":
 		return day.Weekday() >= time.Monday && day.Weekday() <= time.Friday
 	case "monthly":
-		return day.Day() == start.Day()
+		// a month without that day (the 31st) has it on its last day
+		last := time.Date(day.Year(), day.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
+		return day.Day() == min(start.Day(), last)
 	default: // weekly
 		return day.Weekday() == start.Weekday()
 	}
@@ -69,24 +71,29 @@ func (t Task) doneOn(day string) bool {
 	return t.Repeat == "" || t.Repeat == "none" || *t.DoneDay == day
 }
 
-// Due says whether this task's reminder is due at localNow (the person's local time): the day is
-// today, it is not done, it has a time and a reminder, and the reminder time passed less than
-// Window ago. The key is the same for the whole day, so a reminder is sent once.
+// maxLeadDays is how many days before its task a reminder can come: up to a week (10080 minutes),
+// and one more day for a task that starts just after midnight.
+const maxLeadDays = 8
+
+// Due says whether this task's reminder is due at localNow (the person's local time): it falls on
+// today or on a day soon enough for its reminder to come today ("one day before"), it is not done
+// then, it has a time and a reminder, and the reminder time passed less than Window ago. The key
+// names the task's day, so each day's reminder is sent once.
 func Due(id string, t Task, localNow time.Time) (key string, ok bool) {
 	if t.Parent != nil || t.Start == nil || t.Remind == nil || t.Day == nil {
 		return "", false
 	}
-	today := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, time.UTC)
-	todayStr := today.Format("2006-01-02")
-	if !t.onDay(today) || t.doneOn(todayStr) {
-		return "", false
+	y, m, d := localNow.Date()
+	for lead := 0; lead <= maxLeadDays; lead++ {
+		at := time.Date(y, m, d+lead, 0, *t.Start-*t.Remind, 0, 0, localNow.Location())
+		if since := localNow.Sub(at); since < 0 || since >= Window {
+			continue
+		}
+		day := time.Date(y, m, d+lead, 0, 0, 0, 0, time.UTC)
+		dayStr := day.Format("2006-01-02")
+		if t.onDay(day) && !t.doneOn(dayStr) {
+			return id + ":" + dayStr, true
+		}
 	}
-	at := today.Add(time.Duration(*t.Start-*t.Remind) * time.Minute)
-	local := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, localNow.Location()).
-		Add(at.Sub(today))
-	since := localNow.Sub(local)
-	if since < 0 || since >= Window {
-		return "", false
-	}
-	return id + ":" + todayStr, true
+	return "", false
 }

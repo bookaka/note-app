@@ -41,6 +41,22 @@ describe("browser reminders", () => {
     expect(dueReminders([task({ day: "2026-11-27" })], now, new Set())).toHaveLength(0);
   });
 
+  it("comes on the day before when the reminder is a day, or crosses midnight", () => {
+    const dayBefore = task({ day: "2026-11-27", remindMin: 1440 });
+    const due = dueReminders([dayBefore], at(9, 1), new Set());
+    expect(due.map((d) => [d.key, d.day])).toEqual([["t1:2026-11-27", "2026-11-27"]]);
+    expect(dueReminders([dayBefore], at(9, 1), new Set(["t1:2026-11-27"]))).toHaveLength(0);
+    const midnight = task({ day: "2026-11-27", startMin: 5, remindMin: 15 });
+    expect(dueReminders([midnight], at(23, 51), new Set())).toHaveLength(1);
+    const week = task({ day: "2026-12-04", startMin: 5, remindMin: 10080 + 15 });
+    expect(dueReminders([week], at(23, 51), new Set())).toHaveLength(1);
+    // tomorrow's turn of a repeating task, though today's is done
+    const daily = task({ repeat: "daily", day: "2026-11-20", remindMin: 1440 });
+    expect(
+      dueReminders([{ ...daily, doneDay: "2026-11-26" }], at(9, 1), new Set()).map((d) => d.key),
+    ).toEqual(["t1:2026-11-27"]);
+  });
+
   it("a repeating task is due on its days", () => {
     const daily = task({ repeat: "daily", day: "2026-11-20" });
     expect(dueReminders([daily], at(8, 46), new Set())).toHaveLength(1);
