@@ -17,6 +17,8 @@ var operations = []string{
 	"GET /health", "GET /version", "GET /openapi.yaml",
 	"GET /v1/me/connections", "DELETE /v1/me/connections/{id}",
 	"GET /v1/push", "PUT /v1/push/subscription", "POST /v1/push/unsubscribe",
+	"PUT /v1/push/phone", "POST /v1/push/phone/remove",
+	"GET /v1/auth/options", "POST /v1/auth/sign-up", "POST /v1/auth/sign-up/confirm", "POST /v1/auth/reset", "POST /v1/auth/reset/confirm",
 	"POST /v1/diagnostics", "POST /v1/account/erase",
 	"GET /v1/notes/{id}/link", "POST /v1/notes/{id}/link", "DELETE /v1/notes/{id}/link", "GET /v1/public/notes/{token}",
 	"POST /v1/auth/login", "POST /v1/auth/refresh", "POST /v1/auth/logout", "POST /v1/auth/logout-all", "POST /v1/auth/password", "GET /v1/me",
@@ -50,6 +52,8 @@ var public = map[string]bool{
 	"GET /v1/auth/google/callback": true, "POST /v1/auth/exchange": true,
 	"POST /v1/invitations/preview": true, "POST /v1/invitations/accept": true,
 	"GET /v1/public/notes/{token}": true,
+	"GET /v1/auth/options":         true, "POST /v1/auth/sign-up": true, "POST /v1/auth/sign-up/confirm": true,
+	"POST /v1/auth/reset": true, "POST /v1/auth/reset/confirm": true,
 }
 
 var errorCodes = []string{
@@ -58,7 +62,7 @@ var errorCodes = []string{
 	"payload_too_large", "internal", "conflict", "current_password_wrong", "folder_cycle", "folder_unavailable", "folder_purged",
 	"team_limit_reached", "account_limit_reached", "account_exists", "invitation_invalid",
 	"invitation_limit_reached", "already_member", "last_owner", "not_owner", "share_unavailable", "quota_exceeded",
-	"ai_disabled", "ai_consent_required", "ai_cap_reached", "ai_unavailable",
+	"ai_disabled", "ai_consent_required", "ai_cap_reached", "ai_unavailable", "email_link_invalid",
 }
 
 func loadSpec(t testing.TB) *openapi3.T {

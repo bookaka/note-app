@@ -137,6 +137,13 @@ func (t *Throttle) Release(identifier, address string) {
 	t.refund(addressKey(address), addressFailureLimit)
 }
 
+// Clear forgets the failures of a pair and nothing else (the password was reset by email).
+func (t *Throttle) Clear(identifier, address string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.m, pairKey(identifier, address))
+}
+
 // Success clears the pair (a correct password) and gives back the address reservation.
 func (t *Throttle) Success(identifier, address string) {
 	t.mu.Lock()

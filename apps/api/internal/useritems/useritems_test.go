@@ -103,3 +103,23 @@ func TestStyleKind(t *testing.T) {
 		}
 	}
 }
+
+func TestDoneKindNamesItsTaskAndDayInTheID(t *testing.T) {
+	const task = "5f0a3c1e-1111-4222-8333-444455556666"
+	const id = "5f0a3c1e-1111-4222-8333-444420261223"
+	good := json.RawMessage(`{"task":"` + task + `","day":"2026-12-23"}`)
+	if _, out, err := check(KindDone, id, good); err != nil || string(out) != string(good) {
+		t.Fatalf("a completed day: %s, %v", out, err)
+	}
+	for name, c := range map[string][2]string{
+		"another day's id": {"5f0a3c1e-1111-4222-8333-444420261224", string(good)},
+		"no such day":      {"5f0a3c1e-1111-4222-8333-444420260230", `{"task":"` + task + `","day":"2026-02-30"}`},
+		"no day":           {id, `{"task":"` + task + `"}`},
+		"no task":          {id, `{"task":"x","day":"2026-12-23"}`},
+		"unknown field":    {id, `{"task":"` + task + `","day":"2026-12-23","x":1}`},
+	} {
+		if _, _, err := check(KindDone, c[0], json.RawMessage(c[1])); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}

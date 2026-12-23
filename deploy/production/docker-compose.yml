@@ -116,6 +116,16 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # Email (forgotten passwords, and accounts people create themselves): off without SMTP_HOST.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SIGN_UP_OPEN: ${SIGN_UP_OPEN:-}
+      # Push notifications of the phone app, through Expo's push service.
+      PHONE_PUSH: ${PHONE_PUSH:-}
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
       AUDIT_LOG_PATH: /var/log/note/audit.log
       # Pictures and files go to Cloudflare R2; the volume below only holds uploads on their way.
       ATTACHMENTS_STORE: ${ATTACHMENTS_STORE:-r2}

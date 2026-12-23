@@ -44,9 +44,11 @@ import (
 	"note/api/internal/notes"
 	"note/api/internal/notices"
 	"note/api/internal/permission"
+	"note/api/internal/push"
 	"note/api/internal/recall"
 	"note/api/internal/recall/recalltest"
 	"note/api/internal/shares"
+	"note/api/internal/signup"
 	"note/api/internal/teams"
 	"note/api/internal/testdb"
 	"note/api/internal/useritems"
@@ -71,6 +73,8 @@ type authEnv struct {
 	// and the session insert.
 	signIn   *signInHook
 	throttle *auth.Throttle
+	signup   *signup.Service
+	mailbox  *mailbox
 	clock    *time.Time // the sign-in throttle's clock
 	// sessionTime moves the session store's and the access tokens' clock: real time plus this offset.
 	sessionTime *atomic.Int64
@@ -145,6 +149,8 @@ func newAuthEnvOn(t *testing.T, pool *pgxpool.Pool, aliveTTL time.Duration) auth
 	recallEmb := &recalltest.Embedder{}
 	recallSearcher := recall.NewSearcher(pool, recallEmb)
 	aiSvc.WithRetriever(recallSearcher)
+	mailbox := &mailbox{}
+	signupSvc := signup.New(pool, mailbox, "https://notes.example.test", true, audit.New(auditOut), log)
 	router := httpapi.NewRouter(httpapi.Deps{
 		DB: pool, Tokens: tokens, Sessions: alive, Logger: log, ServerVersion: "test",
 		Auth: &httpapi.AuthDeps{Accounts: auth.NewPGAccounts(pool), Store: sessions, Throttle: throttle, Boss: handler,
@@ -164,6 +170,11 @@ func newAuthEnvOn(t *testing.T, pool *pgxpool.Pool, aliveTTL time.Duration) auth
 		Links:       links.New(links.NewPGStore(pool), noteSvc, body),
 		Diagnostics: diagnostics.New(pool),
 		Account:     account.New(pool, permission.New(), teamSvc, audit.New(auditOut)),
+		Signup:      signupSvc,
+		SignupLimits: httpapi.SignupLimiters{
+			Address: auth.NewLimiter(time.Now, 1000, time.Minute), Email: auth.NewLimiter(time.Now, 3, time.Hour),
+		},
+		Phones: push.NewPhones(push.NewPGStore(pool), nil, log),
 		TeamLimits: httpapi.TeamLimiters{
 			Invite: auth.NewLimiter(time.Now, 1000, time.Hour), Public: auth.NewLimiter(time.Now, 1000, time.Minute),
 		},
@@ -173,6 +184,7 @@ func newAuthEnvOn(t *testing.T, pool *pgxpool.Pool, aliveTTL time.Duration) auth
 	addUser(t, pool, "owner@example.test", "boss", ownerPassword, false)
 	return authEnv{pool: pool, body: body, life: life, auditOut: auditOut, gone: gone, client: client, handler: router.Handler(), sessions: sessions, signIn: hook,
 		throttle: throttle, clock: clock, sessionTime: offset, teams: teamSvc, attach: attachSvc, aiProvider: aiProvider,
+		signup: signupSvc, mailbox: mailbox,
 		recallIndex: recall.NewIndexer(pool, body, recallEmb, log, -time.Hour)}
 }
 

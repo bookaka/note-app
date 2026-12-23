@@ -36,6 +36,7 @@ import (
 	"note/api/internal/links"
 	"note/api/internal/live"
 	"note/api/internal/logx"
+	"note/api/internal/mail"
 	"note/api/internal/mcp"
 	"note/api/internal/notes"
 	"note/api/internal/notices"
@@ -45,6 +46,7 @@ import (
 	"note/api/internal/recall"
 	"note/api/internal/serve"
 	"note/api/internal/shares"
+	"note/api/internal/signup"
 	"note/api/internal/teams"
 	"note/api/internal/useritems"
 	"note/api/internal/yjs"
@@ -222,6 +224,23 @@ func run(cfg config.Config, log *slog.Logger) error {
 		pushSvc = svc
 		go svc.Run(ctx, 30*time.Second)
 	}
+	// Links by email (sign-up, forgotten password): only with a mail service.
+	var signupSvc httpapi.SignupService
+	if cfg.Mail.Host != "" {
+		svc := signup.New(pool, mail.SMTP{
+			Host: cfg.Mail.Host, Port: cfg.Mail.Port, Username: cfg.Mail.Username, Password: cfg.Mail.Password, From: cfg.Mail.From,
+		}, cfg.WebURL, cfg.SignUpOpen, auditLog, log)
+		signupSvc = svc
+		defer svc.Wait() // an email on its way is finished before the pool closes
+		go emailLinkCleanupLoop(ctx, svc, log)
+	}
+	// Push notifications for the phone app, through Expo's push service.
+	var phoneSvc httpapi.PhoneService
+	if cfg.PhonePush {
+		svc := push.NewPhones(push.NewPGStore(pool), push.Expo{AccessToken: cfg.ExpoAccessToken}, log)
+		phoneSvc = svc
+		go svc.Run(ctx, 10*time.Second)
+	}
 	linkSvc := links.New(links.NewPGStore(pool), noteSvc, bodySvc)
 	linkSvc.SetWebURL(cfg.WebURL)
 	apiHandler := httpapi.NewHandler(httpapi.Deps{
@@ -250,6 +269,8 @@ func run(cfg config.Config, log *slog.Logger) error {
 		UserItems:   userItems,
 		Agents:      agentGrants,
 		Push:        pushSvc,
+		Phones:      phoneSvc,
+		Signup:      signupSvc,
 		Links:       linkSvc,
 		Diagnostics: diagnostics.New(pool),
 	})
@@ -283,6 +304,22 @@ func run(cfg config.Config, log *slog.Logger) error {
 	case <-ctx.Done():
 		log.Info("shutting down")
 		return serve.Graceful(server, hub.Shutdown, serve.ShutdownTimeout)
+	}
+}
+
+// emailLinkCleanupLoop removes email links past their time, every ten minutes.
+func emailLinkCleanupLoop(ctx context.Context, svc *signup.Service, log *slog.Logger) {
+	ticker := time.NewTicker(10 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if _, err := svc.DeleteExpired(ctx); err != nil {
+				log.Warn("cleanup of email links failed", "error_type", fmt.Sprintf("%T", err))
+			}
+		}
 	}
 }
 
