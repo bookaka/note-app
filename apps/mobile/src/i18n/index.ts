@@ -26,21 +26,53 @@ export function translate(
   );
 }
 
-/** The device's time zone (times are stored in UTC and only shown in this zone). */
+let zone: { offset: number; name: string } | undefined;
+
+/**
+ * The device's time zone (times are stored in UTC and only shown in this zone). Asking for it is slow
+ * and every row with a date needs it, so it is asked again only when the clock's offset changed.
+ */
 export function deviceTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const offset = new Date().getTimezoneOffset();
+  if (zone?.offset !== offset) {
+    zone = { offset, name: Intl.DateTimeFormat().resolvedOptions().timeZone };
+  }
+  return zone.name;
 }
 
-/** The calendar day of a UTC instant in a time zone, as a day number. */
-function dayIn(ms: number, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date(ms));
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+/** A date format, made once: making one costs far more than using it. */
+function dateFormat(
+  locale: string,
+  timeZone: string,
+  parts: "numbers" | "day" | "dayYear",
+): Intl.DateTimeFormat {
+  const key = `${locale} ${timeZone} ${parts}`;
+  let format = formats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(
+      locale,
+      parts === "numbers"
+        ? { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }
+        : {
+            timeZone,
+            day: "numeric",
+            month: "short",
+            ...(parts === "dayYear" ? { year: "numeric" } : {}),
+          },
+    );
+    formats.set(key, format);
+  }
+  return format;
+}
+
+/** The calendar day of a UTC instant in a time zone, as a day number, and its year. */
+function dayIn(ms: number, timeZone: string): { day: number; year: number } {
+  const parts = dateFormat("en-CA", timeZone, "numbers").formatToParts(new Date(ms));
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-  return Date.UTC(get("year"), get("month") - 1, get("day")) / 86_400_000;
+  const year = get("year");
+  return { day: Date.UTC(year, get("month") - 1, get("day")) / 86_400_000, year };
 }
 
 /**
@@ -53,16 +85,13 @@ export function formatRelativeDate(
   now: number,
   timeZone: string = deviceTimeZone(),
 ): string {
-  const days = dayIn(now, timeZone) - dayIn(ms, timeZone);
-  if (days === 0) return translate(lang, "today");
-  if (days === 1) return translate(lang, "yesterday");
-  const year = (t: number) =>
-    new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric" }).format(new Date(t));
-  const sameYear = year(ms) === year(now);
-  return new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-GB", {
+  const then = dayIn(ms, timeZone);
+  const today = dayIn(now, timeZone);
+  if (then.day === today.day) return translate(lang, "today");
+  if (then.day === today.day - 1) return translate(lang, "yesterday");
+  return dateFormat(
+    lang === "vi" ? "vi-VN" : "en-GB",
     timeZone,
-    day: "numeric",
-    month: "short",
-    ...(sameYear ? {} : { year: "numeric" }),
-  }).format(new Date(ms));
+    then.year === today.year ? "day" : "dayYear",
+  ).format(new Date(ms));
 }

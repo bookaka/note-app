@@ -30,8 +30,10 @@ export function watchQuery<T>(
   store: LocalStore,
   read: (store: LocalStore) => T,
   onChange: () => void,
+  /** The query's result now, when the caller has just read it. */
+  now: T = read(store),
 ): QueryWatch<T> {
-  let last = read(store);
+  let last = now;
   const off = store.subscribe(() => {
     const next = read(store);
     if (sameValue(next, last)) return;

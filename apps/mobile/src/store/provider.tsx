@@ -2,7 +2,7 @@
  * React access to the local store: one LocalStore for the app, queries that re-run after every
  * write, and the translation hook (the language comes from the store's setting and the phone).
  */
-import { getLocales } from "expo-localization";
+import { useLocales } from "expo-localization";
 import {
   createContext,
   useContext,
@@ -25,10 +25,15 @@ import { sharedStore } from "./open";
 import { sameValue, watchQuery, type QueryWatch } from "./watch";
 
 const StoreContext = createContext<LocalStore | null>(null);
+const TranslatorContext = createContext<Translator | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [store] = useState(sharedStore);
-  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
+  return (
+    <StoreContext.Provider value={store}>
+      <TranslatorProvider>{children}</TranslatorProvider>
+    </StoreContext.Provider>
+  );
 }
 
 export function useStore(): LocalStore {
@@ -44,14 +49,17 @@ export function useStoreQuery<T>(read: (store: LocalStore) => T): T {
   const readRef = useRef(read);
   readRef.current = read;
   const value = read(store);
-  const rendered = useRef(value);
-  rendered.current = value;
+  const rendered = useRef({ value, revision: store.revision });
+  rendered.current = { value, revision: store.revision };
   const watch = useRef<QueryWatch<T> | null>(null);
   useEffect(() => {
-    const w = watchQuery(store, (s) => readRef.current(s), rerender);
+    const shown = rendered.current;
+    const w = watchQuery(store, (s) => readRef.current(s), rerender, shown.value);
     watch.current = w;
     // A write between this render and now would otherwise go unseen.
-    if (!sameValue(readRef.current(store), rendered.current)) rerender();
+    if (store.revision !== shown.revision && !sameValue(readRef.current(store), shown.value)) {
+      rerender();
+    }
     return () => {
       w.stop();
       watch.current = null;
@@ -70,13 +78,14 @@ export interface Translator {
   date: (ms: number) => string;
 }
 
-export function useT(): Translator {
+/** Works the language out once for the whole app: every row of every list asks for it. */
+function TranslatorProvider({ children }: { children: ReactNode }) {
   const setting = useStoreQuery((s) => s.getSetting("language"));
   const lang = resolveLanguage(
     setting,
-    getLocales().map((l) => l.languageTag),
+    useLocales().map((l) => l.languageTag),
   );
-  return useMemo(
+  const translator = useMemo<Translator>(
     () => ({
       lang,
       t: (key, params) => translate(lang, key, params),
@@ -84,4 +93,11 @@ export function useT(): Translator {
     }),
     [lang],
   );
+  return <TranslatorContext.Provider value={translator}>{children}</TranslatorContext.Provider>;
+}
+
+export function useT(): Translator {
+  const translator = useContext(TranslatorContext);
+  if (!translator) throw new Error("useT outside StoreProvider");
+  return translator;
 }

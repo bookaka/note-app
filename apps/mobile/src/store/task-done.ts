@@ -24,18 +24,19 @@ export function doneDaysOf(ctx: StoreContext, taskId: string): string[] {
     .map((r) => r.day);
 }
 
-/** The days of every task, oldest first. */
+/**
+ * The days of every task, oldest first. One row per task crosses from the database, not one per day:
+ * years of a daily task are thousands of days, read again after every change of a task.
+ */
 export function allDoneDays(ctx: StoreContext): Map<string, string[]> {
-  const out = new Map<string, string[]>();
-  for (const r of ctx.db.all<{ task_id: string; day: string }>(
-    "SELECT task_id, day FROM task_done WHERE space = ? ORDER BY day",
-    ctx.space,
-  )) {
-    const days = out.get(r.task_id);
-    if (days) days.push(r.day);
-    else out.set(r.task_id, [r.day]);
-  }
-  return out;
+  return new Map(
+    ctx.db
+      .all<{ task_id: string; days: string }>(
+        "SELECT task_id, group_concat(day) AS days FROM task_done WHERE space = ? GROUP BY task_id",
+        ctx.space,
+      )
+      .map((r) => [r.task_id, r.days.split(",").sort()]),
+  );
 }
 
 export function addDoneDay(ctx: StoreContext, taskId: string, day: string): void {

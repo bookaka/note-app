@@ -204,13 +204,26 @@ function toRow(r: NoteDbRow): NoteRow {
   };
 }
 
+// A sub-page lives inside its parent; it is a top-level note again when the parent is gone.
+const TOP_LEVEL = ` AND NOT EXISTS (SELECT 1 FROM note_parents np JOIN notes pn
+    ON pn.id = np.parent_id AND pn.deleted_at IS NULL WHERE np.note_id = n.id AND np.space = n.space)`;
+// Pinned notes first (most recently pinned on top), then the newest change first.
+const LIST_ORDER = " ORDER BY pin.pinned_at IS NULL, pin.pinned_at DESC, n.updated_at DESC, n.id";
+
+/** The titles of the top-level notes, in the order of the list of all notes. */
+export function noteTitles(ctx: StoreContext): { id: string; title: string }[] {
+  return ctx.db.all<{ id: string; title: string }>(
+    `SELECT n.id, n.title FROM notes n
+     LEFT JOIN pins pin ON pin.note_id = n.id AND pin.space = n.space
+     WHERE n.space = ? AND n.deleted_at IS NULL${TOP_LEVEL}${LIST_ORDER}`,
+    ctx.space,
+  );
+}
+
 export function listNotes(ctx: StoreContext, place: Place): NoteRow[] {
   const base = `${LIST_SELECT} WHERE n.space = ? AND n.deleted_at IS NULL`;
-  // A sub-page lives inside its parent; it is a top-level note again when the parent is gone.
-  const topLevel = ` AND NOT EXISTS (SELECT 1 FROM note_parents np JOIN notes pn
-    ON pn.id = np.parent_id AND pn.deleted_at IS NULL WHERE np.note_id = n.id AND np.space = n.space)`;
-  // Pinned notes first (most recently pinned on top), then the newest change first.
-  const order = " ORDER BY pin.pinned_at IS NULL, pin.pinned_at DESC, n.updated_at DESC, n.id";
+  const topLevel = TOP_LEVEL;
+  const order = LIST_ORDER;
   let rows: NoteDbRow[];
   if (place.kind === "all") {
     rows = ctx.db.all<NoteDbRow>(base + topLevel + order, ctx.space);

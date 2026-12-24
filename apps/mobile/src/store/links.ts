@@ -32,25 +32,27 @@ export function linkTitles(text: string): string[] {
   return out;
 }
 
-export function noteLinks(ctx: StoreContext, noteId: string): NoteLinks {
-  const notes = ctx.db.all<{ id: string; title: string }>(
+/** Every live note with its title, sub-pages too. */
+export function allTitles(ctx: StoreContext): { id: string; title: string }[] {
+  return ctx.db.all<{ id: string; title: string }>(
     "SELECT id, title FROM notes WHERE space = ? AND deleted_at IS NULL",
     ctx.space,
   );
+}
+
+export function noteLinks(ctx: StoreContext, noteId: string, notes = allTitles(ctx)): NoteLinks {
   const me = notes.find((n) => n.id === noteId);
   const locked = lockedNoteIds(ctx);
-  const byTitle = new Map<string, string>();
-  for (const n of notes) {
-    const key = fold(n.title.trim());
-    if (key !== "" && n.id !== noteId && !byTitle.has(key)) byTitle.set(key, n.id);
-  }
   const mine = ctx.db.get<{ text: string }>("SELECT text FROM note_text WHERE note_id = ?", noteId);
-  const outgoing = locked.has(noteId)
-    ? []
-    : linkTitles(mine?.text ?? "").map((title) => ({
-        title,
-        id: byTitle.get(fold(title)) ?? null,
-      }));
+  const titles = locked.has(noteId) ? [] : linkTitles(mine?.text ?? "");
+  const byTitle = new Map<string, string>();
+  if (titles.length > 0) {
+    for (const n of notes) {
+      const key = fold(n.title.trim());
+      if (key !== "" && n.id !== noteId && !byTitle.has(key)) byTitle.set(key, n.id);
+    }
+  }
+  const outgoing = titles.map((title) => ({ title, id: byTitle.get(fold(title)) ?? null }));
 
   const backlinks: { id: string; title: string }[] = [];
   const myKey = me ? fold(me.title.trim()) : "";
