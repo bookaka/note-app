@@ -12,6 +12,7 @@ import { errorKey } from "../../src/errors";
 import { useNewNote } from "../../src/new-note";
 import { CameraDeniedError, noteFromScan, scanPhoto } from "../../src/scan-note";
 import { useSession } from "../../src/sync/provider";
+import { useGrowing } from "../../src/ui/growing";
 import { Icon } from "../../src/ui/icon";
 import { Appear, pressable } from "../../src/ui/motion";
 import { tintOf } from "../../src/ui/style-colors";
@@ -134,6 +135,7 @@ export default function NotesScreen() {
   const itemStyles = useStoreQuery((s) => s.listStyles());
   const pinned = notes.filter((n) => n.pinned);
   const rest = notes.filter((n) => !n.pinned);
+  const growing = useGrowing(rest.length, placeKey);
 
   const pairs: (typeof pinned)[] = [];
   for (let i = 0; i < pinned.length; i += 2) pairs.push(pinned.slice(i, i + 2));
@@ -142,6 +144,8 @@ export default function NotesScreen() {
     <Screen>
       <ScrollView
         refreshControl={refresh}
+        onScroll={growing.onScroll}
+        scrollEventThrottle={100}
         contentContainerStyle={{
           paddingTop: insets.top + 14,
           paddingBottom: BAR_SPACE + 20,
@@ -290,7 +294,7 @@ export default function NotesScreen() {
           )}
           {rest.length > 0 && (
             <Card>
-              {rest.map((n, i) => (
+              {rest.slice(0, growing.rows).map((n, i) => (
                 <Appear key={n.id} index={i}>
                   {i > 0 && <Divider inset={16} />}
                   <NoteRow note={n} pick={pickOf(n.id)} created={sort === "created"} />

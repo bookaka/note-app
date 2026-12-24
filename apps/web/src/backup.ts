@@ -12,7 +12,7 @@ import {
   importKind,
   type ImportTask as ImportedTask,
 } from "../../mobile/src/import/convert";
-import { editorHtml } from "./editor-html";
+import { loadEditorHtml } from "./editor-html";
 import { FrameBridge } from "./frame-bridge";
 import { readZip, text, utf8, writeZip, type ZipEntry } from "./zip";
 
@@ -101,7 +101,7 @@ async function fillWithMarkdown(
   const iframe = document.createElement("iframe");
   iframe.sandbox.add("allow-scripts");
   iframe.style.cssText = "position:fixed;left:-9999px;top:0;width:600px;height:400px;border:0";
-  iframe.srcdoc = editorHtml;
+  iframe.srcdoc = await loadEditorHtml();
   document.body.append(iframe);
   const bridge = new FrameBridge();
   bridge.attach(iframe);

@@ -383,7 +383,7 @@ function NoteEditorScreen() {
   // The [[ menu lists the other notes by title.
   const otherTitles = useStoreQuery((s) =>
     s
-      .listNotes({ kind: "all" })
+      .noteTitles()
       .filter((n) => n.id !== id)
       .map((n) => n.title.trim())
       .filter((x) => x !== "")

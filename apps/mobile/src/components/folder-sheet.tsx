@@ -72,7 +72,7 @@ function FolderRow({
       <View
         style={[
           styles.row,
-          { paddingLeft: 10 + depth * 18, backgroundColor: active ? p.accentSoft : "transparent" },
+          { paddingLeft: 10 + depth * 18, backgroundColor: active ? p.fill : "transparent" },
         ]}
       >
         <Pressable
@@ -119,7 +119,7 @@ function Item(props: {
     <Pressable
       style={[
         styles.row,
-        { paddingLeft: 12, backgroundColor: props.active ? p.accentSoft : "transparent" },
+        { paddingLeft: 12, backgroundColor: props.active ? p.fill : "transparent" },
       ]}
       onPress={props.onPress}
       accessibilityRole="button"

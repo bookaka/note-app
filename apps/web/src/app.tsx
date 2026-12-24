@@ -5,6 +5,7 @@ import { CalendarPage } from "./calendar";
 import { ChecklistPage, openNewTask } from "./checklist";
 import { ChoosePasswordPage, RequestLinkPage } from "./email-link";
 import { Landing, Login } from "./landing";
+import { loadEditorHtml } from "./editor-html";
 import { NotePage } from "./note";
 import { NotesPage } from "./notes";
 import { PlanPage } from "./plan";
@@ -182,6 +183,8 @@ function Shell({ route }: { route: string[] }) {
   const [task, setTask] = useState<Task | null>(null);
   const store = useStore();
   useEffect(() => watchOcr(store), [store]);
+  // fetched ahead, so the first note opens at once (and without a network)
+  useEffect(() => void loadEditorHtml().catch(() => undefined), []);
   const { email, syncNow } = useSession();
   const status = useSyncStatus();
   const [pendingLong, setPendingLong] = useState(false);

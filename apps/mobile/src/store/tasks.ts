@@ -64,6 +64,18 @@ export function listTasks(ctx: StoreContext): Task[] {
     );
 }
 
+/** The steps of every task that has some, oldest first, by the task's id. */
+export function allSubtasks(ctx: StoreContext): Record<string, Task[]> {
+  const out: Record<string, Task[]> = {};
+  for (const r of ctx.db.all<Row>(
+    "SELECT * FROM tasks WHERE space = ? AND parent_id IS NOT NULL ORDER BY created_at, id",
+    ctx.space,
+  )) {
+    (out[r.parent_id!] ??= []).push(toTask(r));
+  }
+  return out;
+}
+
 /** The steps of a task, oldest first. */
 export function subtasksOf(ctx: StoreContext, parentId: string): Task[] {
   return ctx.db

@@ -6,3 +6,6 @@ export function getLocales(): { languageTag: string }[] {
       : ["en"];
   return tags.map((languageTag) => ({ languageTag }));
 }
+
+/** The same, for a component; a change of the browser's languages is seen when the page reloads. */
+export const useLocales = getLocales;

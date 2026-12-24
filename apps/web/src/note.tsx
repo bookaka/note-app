@@ -19,7 +19,7 @@ import { plainText } from "../../mobile/src/note-text";
 import { restoreStored } from "../../mobile/src/versions";
 import { stateOf } from "../../mobile/src/templates";
 import { AttachmentTooLargeError } from "../../mobile/src/store/attachments";
-import { editorHtml } from "./editor-html";
+import { useEditorHtml } from "./editor-html";
 import { tileStyle } from "./notes";
 import { FileTooLargeError, imageDataUri, keepFile, keepImage, openFile } from "./files";
 import { AiPanel, CommentsPanel, HistoryPanel, SharePanel } from "./panels";
@@ -115,6 +115,7 @@ export function NotePage({ id }: { id: string }) {
   const [zoom, setZoom] = useState<string | null>(null);
   const anyInput = useRef<HTMLInputElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  const editorHtml = useEditorHtml();
   const bridge = useMemo(() => new FrameBridge(), []);
   const host = useMemo(
     () =>
@@ -175,7 +176,7 @@ export function NotePage({ id }: { id: string }) {
   // The [[ menu lists the other notes by title.
   const otherTitles = useStoreQuery((s) =>
     s
-      .listNotes({ kind: "all" })
+      .noteTitles()
       .filter((n) => n.id !== id)
       .map((n) => n.title.trim())
       .filter((x) => x !== "")

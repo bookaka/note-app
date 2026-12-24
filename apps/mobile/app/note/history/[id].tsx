@@ -172,17 +172,21 @@ function DiffView({
             onPress={() => onSelect(false)}
             accessibilityRole="button"
             accessibilityState={{ selected: !full }}
-            style={[styles.mode, !full && { backgroundColor: p.accentSoft }]}
+            style={[styles.mode, !full && { backgroundColor: p.accent }]}
           >
-            <Text style={styles.modeText}>{t("versionChanges")}</Text>
+            <Text style={[styles.modeText, !full && { color: p.onAccent }]}>
+              {t("versionChanges")}
+            </Text>
           </Pressable>
           <Pressable
             onPress={() => onSelect(true)}
             accessibilityRole="button"
             accessibilityState={{ selected: full }}
-            style={[styles.mode, full && { backgroundColor: p.accentSoft }]}
+            style={[styles.mode, full && { backgroundColor: p.accent }]}
           >
-            <Text style={styles.modeText}>{t("versionFullText")}</Text>
+            <Text style={[styles.modeText, full && { color: p.onAccent }]}>
+              {t("versionFullText")}
+            </Text>
           </Pressable>
         </View>
       )}

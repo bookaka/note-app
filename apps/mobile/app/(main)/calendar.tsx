@@ -189,11 +189,11 @@ export default function CalendarScreen() {
             accessibilityState={{ checked: blocks }}
             style={[
               styles.add,
-              { backgroundColor: blocks ? p.accentSoft : p.fill, alignSelf: "center" },
+              { backgroundColor: blocks ? p.accent : p.fill, alignSelf: "center" },
             ]}
           >
-            <Icon name="clock" size={16} color={blocks ? p.accent : p.textMuted} />
-            <Text style={{ fontWeight: "600", color: blocks ? p.accent : p.textMuted }}>
+            <Icon name="clock" size={16} color={blocks ? p.onAccent : p.textMuted} />
+            <Text style={{ fontWeight: "600", color: blocks ? p.onAccent : p.textMuted }}>
               {t("scheduleToggle")}
             </Text>
           </Pressable>
@@ -211,7 +211,7 @@ export default function CalendarScreen() {
             <Pressable
               onPress={() => router.push({ pathname: "/quick-add", params: { day: selected } })}
               accessibilityRole="button"
-              style={[styles.add, { backgroundColor: p.accentSoft }]}
+              style={[styles.add, { backgroundColor: p.fill }]}
             >
               <Icon name="plus" size={16} color={p.accent} />
               <Text style={{ fontWeight: "600", color: p.accent }}>{t("addTask")}</Text>
@@ -231,7 +231,7 @@ export default function CalendarScreen() {
           <Pressable
             onPress={() => router.push({ pathname: "/quick-add", params: { day: selected } })}
             accessibilityRole="button"
-            style={[styles.add, { backgroundColor: p.accentSoft, alignSelf: "center" }]}
+            style={[styles.add, { backgroundColor: p.fill, alignSelf: "center" }]}
           >
             <Icon name="plus" size={16} color={p.accent} />
             <Text style={{ fontWeight: "600", color: p.accent }}>{t("addTask")}</Text>

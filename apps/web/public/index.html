@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>calmnote</title>
     <link rel="stylesheet" href="styles.css" />
+    <!-- fetched beside app.js, which would otherwise ask for it only once it runs -->
+    <link rel="preload" href="sqlite3.wasm" as="fetch" type="application/wasm" crossorigin />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32" />

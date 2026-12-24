@@ -1,5 +1,5 @@
-// Bundles the web version (P13) into apps/web/dist: index.html, app.js, styles.css, the SQLite
-// WebAssembly file and config.js (the server address). The web app reuses the app's store, sync and
+// Bundles the web version (P13) into apps/web/dist: index.html, app.js, editor.js (the editor page,
+// loaded after the app), styles.css, the SQLite WebAssembly file and config.js (the server address). The web app reuses the app's store, sync and
 // task code from apps/mobile/src; the few React Native / Expo modules that code touches are swapped
 // for browser versions (apps/web/src/shims).
 // Run: node scripts/build-web.mjs   (WEB_API_URL sets the server address, default http://localhost:8080)
@@ -29,6 +29,11 @@ const swap = {
     b.onResolve({ filter: /^(react-native|expo-localization)$/ }, (args) => ({
       path: alias.get(args.path),
     }));
+    // the editor page is a file of its own, built below
+    b.onResolve({ filter: /editor-html\.generated$/ }, () => ({
+      path: "./editor.js",
+      external: true,
+    }));
     // apps/mobile/src/store/open.ts opens the phone's database; the browser has its own.
     b.onResolve({ filter: /(^|\/)open$/ }, (args) => {
       if (!args.importer.replaceAll("\\", "/").includes("/apps/mobile/src/store/"))
@@ -55,6 +60,15 @@ await build({
     __PREVIEW__: process.env.WEB_PREVIEW === "1" ? "true" : "false",
   },
   plugins: [swap],
+  logLevel: "warning",
+});
+
+await build({
+  entryPoints: [join(root, "apps", "mobile", "src", "editor-html.generated.ts")],
+  outfile: join(dist, "editor.js"),
+  format: "esm",
+  target: "es2022",
+  minify: true,
   logLevel: "warning",
 });
 

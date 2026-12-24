@@ -88,7 +88,7 @@ export default function ShareScreen() {
                     accessibilityRole="button"
                     style={[styles.chip, styles.chipOn]}
                   >
-                    <Text>{t("linkShare")}</Text>
+                    <Text style={styles.chipOnText}>{t("linkShare")}</Text>
                   </Pressable>
                 )}
                 <Pressable
@@ -145,7 +145,7 @@ export default function ShareScreen() {
             accessibilityRole="button"
             accessibilityState={{ selected: team?.id === tm.id }}
           >
-            <Text>{tm.name}</Text>
+            <Text style={team?.id === tm.id && styles.chipOnText}>{tm.name}</Text>
           </Pressable>
         ))}
       </View>
@@ -186,7 +186,8 @@ const makeStyles = (p: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 6,
     },
-    chipOn: { borderColor: p.accent, backgroundColor: p.accentSoft },
+    chipOn: { borderColor: p.accent, backgroundColor: p.accent },
+    chipOnText: { color: p.onAccent },
     error: { color: p.danger },
     danger: { color: p.danger },
   });

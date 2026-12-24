@@ -6,6 +6,7 @@ const CACHE = "note-web-" + VERSION;
 const FILES = [
   "./",
   "app.js",
+  "editor.js",
   "styles.css",
   "config.js",
   "sqlite3.wasm",

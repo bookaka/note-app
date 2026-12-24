@@ -107,7 +107,7 @@ export function TimeFields({
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View
           style={{
-            backgroundColor: min !== null ? p.accentSoft : p.fill,
+            backgroundColor: p.fill,
             borderRadius: 8,
             paddingHorizontal: 10,
             paddingVertical: 4,

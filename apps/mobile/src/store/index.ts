@@ -15,7 +15,8 @@ import * as reminders from "./reminders";
 import * as taskStore from "./tasks";
 import * as templates from "./templates";
 import * as widget from "./widget";
-import { noteLinks } from "./links";
+import { allTitles, noteLinks } from "./links";
+import { ReadCache } from "./read-cache";
 import * as notes from "./notes";
 import * as pages from "./pages";
 import * as styles from "./styles";
@@ -79,6 +80,8 @@ export interface LocalStoreOptions {
 export class LocalStore {
   private readonly ctx: StoreContext;
   private readonly listeners = new Set<() => void>();
+  /** Lists many screens (or many rows of one) read: read once after a write, then shared. */
+  private readonly reads = new ReadCache();
 
   constructor(db: Db, opts: LocalStoreOptions = {}) {
     const { fts } = migrate(db);
@@ -97,13 +100,28 @@ export class LocalStore {
     return this.ctx.fts;
   }
 
+  /** Goes up with every write: two reads at the same revision give the same result. */
+  get revision(): number {
+    return this.reads.revision;
+  }
+
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
-  private write<T>(fn: () => T, changed: (result: T) => boolean = () => true): T {
-    const result = fn();
+  /** `what`: "text" when all it changes is a note's text (typing, which must stay light). */
+  private write<T>(
+    fn: () => T,
+    changed: (result: T) => boolean = () => true,
+    what: "all" | "text" = "all",
+  ): T {
+    let result: T;
+    try {
+      result = fn();
+    } finally {
+      this.reads.expire(what);
+    }
     if (changed(result)) {
       for (const l of [...this.listeners]) {
         try {
@@ -130,7 +148,7 @@ export class LocalStore {
   deleteFolder = (id: string) => this.write(() => folders.deleteFolder(this.ctx, id));
   restoreFolder = (id: string) => this.write(() => folders.restoreFolder(this.ctx, id));
   purgeFolder = (id: string) => this.write(() => folders.purgeFolder(this.ctx, id));
-  folderTree = () => folders.folderTree(this.ctx);
+  folderTree = () => this.reads.get("folderTree", () => folders.folderTree(this.ctx), "rest");
   folderBranch = (id: string) => folders.folderBranch(this.ctx, id);
   getFolder = (id: string) => folders.getFolder(this.ctx, id);
 
@@ -171,23 +189,36 @@ export class LocalStore {
       (discarded) => discarded,
     );
   getNote = (id: string) => notes.getNote(this.ctx, id);
-  listNotes = (place: notes.Place) => notes.listNotes(this.ctx, place);
+  listNotes = (place: notes.Place) =>
+    this.reads.get(`notes:${JSON.stringify(place)}`, () => notes.listNotes(this.ctx, place));
+  /**
+   * The titles of the listed notes, in the list's order (a light listNotes for the [[ menu). Editing a
+   * note's text does not read them again: only that note's own place in the order may be behind.
+   */
+  noteTitles = () => this.reads.get("noteTitles", () => notes.noteTitles(this.ctx), "rest");
   setStyle = (id: string, style: styles.Style | null) =>
     this.write(() => styles.setStyle(this.ctx, id, style));
-  listStyles = () => styles.listStyles(this.ctx);
-  noteLinks = (noteId: string) => noteLinks(this.ctx, noteId);
+  listStyles = () => this.reads.get("styles", () => styles.listStyles(this.ctx), "rest");
+  noteLinks = (noteId: string) =>
+    this.reads.get(`links:${noteId}`, () =>
+      noteLinks(
+        this.ctx,
+        noteId,
+        this.reads.get("allTitles", () => allTitles(this.ctx), "rest"),
+      ),
+    );
   listAllNotes = () => notes.listAllNotes(this.ctx);
   listChildNotes = (parentId: string) => notes.listChildNotes(this.ctx, parentId);
   ancestorsOf = (noteId: string) => pages.ancestorsOf(this.ctx, noteId);
   parentOf = (noteId: string) => pages.parentOf(this.ctx, noteId);
   setParent = (noteId: string, parentId: string | null) =>
     this.write(() => pages.setParent(this.ctx, noteId, parentId));
-  listTags = () => notes.listTags(this.ctx);
+  listTags = () => this.reads.get("tags", () => notes.listTags(this.ctx), "rest");
 
   // Bodies and search
   loadBody = (noteId: string) => loadBody(this.ctx, noteId);
   appendBody = (noteId: string, update: Uint8Array, text: string) =>
-    this.write(() => appendBody(this.ctx, noteId, update, text));
+    this.write(() => appendBody(this.ctx, noteId, update, text), undefined, "text");
   compactBody = (noteId: string) => compactBody(this.ctx, noteId);
   search = (query: string, scope?: notes.Place) => search(this.ctx, query, scope);
 
@@ -293,9 +324,10 @@ export class LocalStore {
   itemCursor = () => items.itemCursor(this.ctx);
   setItemCursor = (cursor: number) => items.setItemCursor(this.ctx, cursor);
   // Tasks (P14).
-  listTasks = () => taskStore.listTasks(this.ctx);
+  listTasks = () => this.reads.get("tasks", () => taskStore.listTasks(this.ctx), "rest");
   getTask = (id: string) => taskStore.getTask(this.ctx, id);
-  subtasksOf = (parentId: string) => taskStore.subtasksOf(this.ctx, parentId);
+  subtasksOf = (parentId: string): Task[] =>
+    this.reads.get("subtasks", () => taskStore.allSubtasks(this.ctx), "rest")[parentId] ?? [];
   taskForItem = (noteId: string, itemKey: string) =>
     taskStore.taskForItem(this.ctx, noteId, itemKey);
   tasksOfNote = (noteId: string) => taskStore.tasksOfNote(this.ctx, noteId);
@@ -353,10 +385,17 @@ export class LocalStore {
 
   // Settings
   getSetting(key: SettingKey): string | null {
-    return (
-      this.ctx.db.get<{ value: string }>("SELECT value FROM settings WHERE key = ?", key)?.value ??
-      null
+    const all = this.reads.get(
+      "settings",
+      () =>
+        Object.fromEntries(
+          this.ctx.db
+            .all<{ key: string; value: string }>("SELECT key, value FROM settings")
+            .map((r) => [r.key, r.value]),
+        ),
+      "rest",
     );
+    return all[key] ?? null;
   }
 
   setSetting(key: SettingKey, value: string): void {

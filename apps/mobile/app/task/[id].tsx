@@ -187,9 +187,9 @@ export default function TaskSheet() {
           accessibilityState={{ checked: priority }}
           accessibilityLabel={t("priorityLabel")}
           hitSlop={8}
-          style={[styles.flag, { backgroundColor: priority ? p.accentSoft : p.fill }]}
+          style={[styles.flag, { backgroundColor: priority ? p.accent : p.fill }]}
         >
-          <Icon name="flag" size={16} color={priority ? p.warn : p.textMuted} />
+          <Icon name="flag" size={16} color={priority ? p.onAccent : p.textMuted} />
         </Pressable>
       </View>
 
