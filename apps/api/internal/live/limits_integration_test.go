@@ -104,6 +104,18 @@ func TestMoreThan50FramesASecondCloseTheSocketWith4006(t *testing.T) {
 	other.ping()
 }
 
+// waitForSockets waits until the server counts n open sockets.
+func (e *env) waitForSockets(n int) {
+	e.t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for e.hub.Count() != n {
+		if time.Now().After(deadline) {
+			e.t.Fatalf("%d sockets open, want %d", e.hub.Count(), n)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func TestSocketLimitsInTotalAndBeforeAuth(t *testing.T) {
 	e := newEnv(t, live.Config{MaxSockets: 6, AuthTimeout: 10 * time.Second}, 0)
 	tok := e.token(e.alice)
@@ -113,6 +125,9 @@ func TestSocketLimitsInTotalAndBeforeAuth(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		waiting = append(waiting, e.dial(""))
 	}
+	// A dial returns before the server has counted the socket: on a slow machine the fourth could be
+	// counted before the third, which would then be the one that is closed.
+	e.waitForSockets(3)
 	if code := e.dial("").closed(5 * time.Second); code != live.CodeLimit {
 		t.Errorf("fourth unauthenticated socket: close %d, want 4006", code)
 	}
@@ -139,10 +154,7 @@ func TestSocketLimitsInTotalAndBeforeAuth(t *testing.T) {
 	}
 	// Closing one frees a place.
 	_ = a.ws.Close(websocket.StatusNormalClosure, "")
-	deadline := time.Now().Add(5 * time.Second)
-	for e.hub.Count() != 5 && time.Now().Before(deadline) {
-		time.Sleep(20 * time.Millisecond)
-	}
+	e.waitForSockets(5)
 	again := e.authed(tok)
 	again.ping()
 }
