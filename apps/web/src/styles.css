@@ -184,8 +184,8 @@ p {
   cursor: default;
 }
 .btn.ghost {
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: var(--fill);
+  color: var(--text);
 }
 .btn.danger {
   background: transparent;
@@ -247,8 +247,8 @@ p {
   color: var(--text);
 }
 .icon-btn[aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .field {
   width: 100%;
@@ -306,9 +306,8 @@ select.field {
   font-size: 14px;
 }
 .seg button.on {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .chips {
   display: flex;
@@ -321,7 +320,7 @@ select.field {
   gap: 6px;
   padding: 7px 13px;
   border-radius: 999px;
-  background: var(--accent-soft);
+  background: var(--fill);
   border: 0;
   font-weight: 600;
   font-size: 13.5px;
@@ -542,8 +541,11 @@ select.field {
   background: var(--fill);
 }
 .nav > a.on {
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.nav > a.on small {
+  color: inherit;
 }
 .nav .brand {
   color: var(--text);
@@ -1774,7 +1776,8 @@ body:has(.page.editor) .toast {
   cursor: grab;
 }
 .row.picked {
-  background: var(--accent-soft);
+  background: var(--fill);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .select-bar {
   position: sticky;
@@ -1841,8 +1844,12 @@ kbd {
   text-align: left;
 }
 .palette-row.on {
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.palette-row.on .meta,
+.palette-row.on svg {
+  color: inherit;
 }
 .palette-row .name,
 .palette-row .meta {
@@ -2017,7 +2024,8 @@ kbd {
 }
 .emoji.on {
   border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .title-icon {
   width: 44px;
@@ -2162,7 +2170,8 @@ kbd {
 
 /* choosing several notes */
 .row.picked {
-  background: var(--accent-soft);
+  background: var(--fill);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .pick-box {
   width: 22px;

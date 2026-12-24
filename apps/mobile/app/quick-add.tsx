@@ -180,10 +180,10 @@ export default function QuickAddSheet() {
         <Pressable
           onPress={addMany}
           accessibilityRole="button"
-          style={[styles.chip, { backgroundColor: p.accentSoft, alignSelf: "flex-start" }]}
+          style={[styles.chip, { backgroundColor: p.fill, alignSelf: "flex-start" }]}
         >
-          <Icon name="plus" size={14} color={p.pinkText} />
-          <Text style={{ fontSize: 13, fontWeight: "600", color: p.pinkText }}>
+          <Icon name="plus" size={14} color={p.text} />
+          <Text style={{ fontSize: 13, fontWeight: "600", color: p.text }}>
             {t("quickAddMany", { count: parts.length })}
           </Text>
         </Pressable>
@@ -200,14 +200,14 @@ export default function QuickAddSheet() {
             setDetails(!details);
           }}
           accessibilityRole="button"
-          style={[styles.chip, { backgroundColor: when !== "" ? p.accentSoft : p.fill }]}
+          style={[styles.chip, { backgroundColor: when !== "" ? p.accent : p.fill }]}
         >
-          <Icon name="calendar" size={14} color={when !== "" ? p.pinkText : p.textMuted} />
+          <Icon name="calendar" size={14} color={when !== "" ? p.onAccent : p.textMuted} />
           <Text
             style={{
               fontSize: 13,
               fontWeight: "600",
-              color: when !== "" ? p.pinkText : p.textMuted,
+              color: when !== "" ? p.onAccent : p.textMuted,
             }}
           >
             {when !== "" ? when : t("pickDay")}
@@ -219,7 +219,7 @@ export default function QuickAddSheet() {
               accessibilityLabel={t("chipRemove")}
               hitSlop={8}
             >
-              <Icon name="x" size={14} color={p.textMuted} />
+              <Icon name="x" size={14} color={p.onAccent} />
             </Pressable>
           )}
         </Pressable>
@@ -265,9 +265,9 @@ export default function QuickAddSheet() {
           accessibilityRole="switch"
           accessibilityState={{ checked: important }}
           accessibilityLabel={t("priorityLabel")}
-          style={[styles.chip, { backgroundColor: important ? p.accentSoft : p.fill }]}
+          style={[styles.chip, { backgroundColor: important ? p.accent : p.fill }]}
         >
-          <Icon name="flag" size={14} color={important ? p.warn : p.textMuted} />
+          <Icon name="flag" size={14} color={important ? p.onAccent : p.textMuted} />
         </Pressable>
       </View>
 

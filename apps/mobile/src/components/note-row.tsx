@@ -39,7 +39,7 @@ export function NoteRow({ note, pick, created }: { note: Row; pick?: Pick; creat
     .join(" · ");
   return (
     <Pressable
-      style={pressable([styles.row, pick?.picked && { backgroundColor: p.accentSoft }])}
+      style={pressable([styles.row, pick?.picked && { backgroundColor: p.fill }])}
       onPress={() => (pick?.active ? pick.toggle() : router.push(`/note/${note.id}`))}
       onLongPress={pick ? () => pick.toggle() : undefined}
       accessibilityRole={pick?.active ? "checkbox" : "button"}
@@ -118,7 +118,7 @@ export function NoteCard({ note, pick }: { note: Row; pick?: Pick }) {
       style={pressable([
         styles.card,
         {
-          backgroundColor: pick?.picked ? p.accentSoft : p.surface,
+          backgroundColor: pick?.picked ? p.fill : p.surface,
           borderColor: pick?.picked ? p.accent : p.hairline,
         },
       ])}

@@ -25,7 +25,7 @@ export interface Palette {
   textFaint: string;
   /** The ink: primary buttons, selected things, strong lines. */
   accent: string;
-  /** The pink wash behind a selected tab or a highlighted row. */
+  /** The pink wash behind an icon or a tip. Not for what is selected: that is ink (accent, onAccent). */
   accentSoft: string;
   /** calmnote's pink: the hard shadow, ticks, a pinned mark. */
   pink: string;
