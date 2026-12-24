@@ -13,6 +13,8 @@ import { WebView } from "react-native-webview";
 import * as Y from "yjs";
 import { MAX_MARKDOWN_CHARS } from "@note/shared";
 import { FolderPicker } from "../../src/components/folder-picker";
+import { PickerDialog } from "../../src/components/picker-dialog";
+import { noteChoices } from "../../src/picker";
 import { MenuSheet } from "../../src/components/menu-sheet";
 import { StylePicker } from "../../src/components/style-picker";
 import { TagEditor } from "../../src/components/tag-editor";
@@ -111,7 +113,6 @@ function NoteEditorScreen() {
   // Sub-pages: the notes above this one and the ones nested under it.
   const trail = useStoreQuery((s) => s.ancestorsOf(id));
   const subPages = useStoreQuery((s) => s.listChildNotes(id));
-  const nestTargets = useStoreQuery((s) => s.recentNotes(15)).filter((n) => n.id !== id);
   const links = useStoreQuery((s) => s.noteLinks(id));
   const noteStyle = useStoreQuery((s) => s.listStyles()[id]);
   // P5: the other people who have this note open right now.
@@ -1027,30 +1028,36 @@ function NoteEditorScreen() {
           onClose={() => setPanel(null)}
         />
       )}
-      <MenuSheet
-        visible={panel === "link"}
-        title={t("linkToNote")}
-        onClose={() => setPanel((cur) => (cur === "link" ? null : cur))}
-        actions={nestTargets
-          .filter((n) => n.title.trim() !== "")
-          .map((n) => ({
-            label: n.title.trim(),
-            onPress: () =>
-              bridge.send({
-                type: "command",
-                command: { name: "insertText", text: `[[${n.title.trim()}]]` },
-              }),
-          }))}
-      />
-      <MenuSheet
-        visible={panel === "nest"}
-        title={t("nestUnder")}
-        onClose={() => setPanel((cur) => (cur === "nest" ? null : cur))}
-        actions={nestTargets.map((n) => ({
-          label: n.title.trim() || t("emptyNote"),
-          onPress: () => nestUnder(n.id),
-        }))}
-      />
+      {panel === "link" && (
+        <PickerDialog
+          title={t("linkToNote")}
+          onClose={() => setPanel((cur) => (cur === "link" ? null : cur))}
+          choices={(query) =>
+            noteChoices(store, id, query, 15)
+              .filter((n) => n.title !== "")
+              .map((n) => ({ id: n.id, label: n.title }))
+          }
+          onPick={(noteId) =>
+            bridge.send({
+              type: "command",
+              command: { name: "insertText", text: `[[${store.getNote(noteId)?.title.trim()}]]` },
+            })
+          }
+        />
+      )}
+      {panel === "nest" && (
+        <PickerDialog
+          title={t("nestUnder")}
+          onClose={() => setPanel((cur) => (cur === "nest" ? null : cur))}
+          choices={(query) =>
+            noteChoices(store, id, query, 15).map((n) => ({
+              id: n.id,
+              label: n.title || t("emptyNote"),
+            }))
+          }
+          onPick={nestUnder}
+        />
+      )}
       {panel === "style" && (
         <StylePicker
           title={t("styleMenu")}

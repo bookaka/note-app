@@ -26,7 +26,8 @@ export interface Pick {
   toggle: () => void;
 }
 
-export function NoteRow({ note, pick }: { note: Row; pick?: Pick }) {
+/** `created`: the row shows when the note was made, not when it last changed. */
+export function NoteRow({ note, pick, created }: { note: Row; pick?: Pick; created?: boolean }) {
   const { t, date } = useT();
   const p = usePalette();
   const style = useStoreQuery((s) => s.listStyles()[note.id]);
@@ -76,7 +77,9 @@ export function NoteRow({ note, pick }: { note: Row; pick?: Pick }) {
                 <Text style={{ fontSize: 12.5, color: p.textMuted }}>{note.childCount}</Text>
               </View>
             )}
-            <Text style={{ fontSize: 12.5, color: p.textMuted }}>{date(note.updatedAt)}</Text>
+            <Text style={{ fontSize: 12.5, color: p.textMuted }}>
+              {date(created ? note.createdAt : note.updatedAt)}
+            </Text>
           </View>
         </View>
         {body !== "" && (

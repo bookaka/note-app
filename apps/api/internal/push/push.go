@@ -138,6 +138,10 @@ func (s *Service) Tick(ctx context.Context, now time.Time) (int, error) {
 			body := ""
 			if task.Start != nil {
 				body = fmt.Sprintf("%02d:%02d", *task.Start/60, *task.Start%60)
+				// a reminder that comes on an earlier day says which day the task is on
+				if day := key[strings.LastIndex(key, ":")+1:]; day != local.Format("2006-01-02") {
+					body = day + " " + body
+				}
 			}
 			raw := marshal(payload{Title: task.Title, Body: body, Tag: key})
 			for _, sub := range list {

@@ -1,5 +1,5 @@
 /** Day names and labels for tasks, in Vietnamese or English (no dependence on the phone's locale data). */
-import { addDays, parseDay } from "./dates";
+import { addDays, daysBetween, parseDay } from "./dates";
 
 const WEEKDAYS = {
   vi: ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"],
@@ -60,5 +60,23 @@ export function relativeDay(lang: Lang, day: string, today: string): string {
   if (day === today) return lang === "vi" ? "Hôm nay" : "Today";
   if (day === addDays(today, 1)) return lang === "vi" ? "Ngày mai" : "Tomorrow";
   if (day === addDays(today, -1)) return lang === "vi" ? "Hôm qua" : "Yesterday";
-  return `${weekdayName(lang, day)}, ${shortDate(lang, day)}`;
+  // a day far from now says its year, so next March is not read as the last one
+  const year = Math.abs(daysBetween(today, day)) > 180 ? `/${day.slice(0, 4)}` : "";
+  return `${weekdayName(lang, day)}, ${shortDate(lang, day)}${year}`;
+}
+
+/** Which "starts in" message fits the wait, and its numbers: minutes, or hours and minutes. */
+export function startsIn(
+  min: number,
+):
+  | { key: "startsIn"; vars: { n: number } }
+  | { key: "startsInHours"; vars: { h: number } }
+  | { key: "startsInHoursMin"; vars: { h: number; n: number } } {
+  const wait = Math.max(0, min);
+  const h = Math.floor(wait / 60);
+  const n = wait % 60;
+  if (h === 0) return { key: "startsIn", vars: { n } };
+  return n === 0
+    ? { key: "startsInHours", vars: { h } }
+    : { key: "startsInHoursMin", vars: { h, n } };
 }

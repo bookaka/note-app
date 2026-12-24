@@ -112,3 +112,36 @@ The server checks every 30 seconds, reads each task's day and time in the time z
 told it, and sends a push when a reminder is due (at most once, and only for five minutes after its
 time). A browser the push service says is gone is forgotten. Nothing about the notes is sent: only
 the task's title and its time.
+
+## Forgotten passwords and open sign-up (email)
+
+Both send a link by email and are off until the server has a mail service. Any SMTP service works
+(Resend, Amazon SES, Mailgun, your own):
+
+1. At the mail service: verify the domain the emails come from (SPF and DKIM records), create SMTP
+   credentials.
+2. In `.env`: `SMTP_HOST`, `SMTP_PORT` (587, or 465), `SMTP_USERNAME`, `SMTP_PASSWORD` and `MAIL_FROM`
+   (`calmnote <no-reply@example.com>`). Restart the api. "Forgot password?" now shows on the sign-in page.
+3. Only when anyone may create an account: `SIGN_UP_OPEN=true`. The account limit still holds
+   (`api admin account-limit`); a full server says so instead of sending an email.
+
+The links open the web version (`WEB_HOST`). A reset link works for one hour and signs every device out;
+a sign-up link works for 24 hours. The answer never says whether an address has an account; the emails do,
+to the owner of the address. A failed email is in the log as "an email was not sent", without the address.
+
+## Push notifications on the phone
+
+Off until all of this is done once (nothing of it can be done from the repository alone):
+
+1. An Expo account and project: `npx eas-cli init` in `apps/mobile` writes `extra.eas.projectId` in
+   `app.json`. Without it the app never registers and hides the setting.
+2. Android: a Firebase project with the app `me.calmnote.app`; put `google-services.json` in `apps/mobile`,
+   name it in `app.json` (`android.googleServicesFile`), and upload the service account key for FCM V1
+   with `npx eas-cli credentials`.
+3. iOS: an Apple Developer account; `npx eas-cli credentials` makes the push key. The iOS builds
+   themselves: [ios-build.md](ios-build.md).
+4. On the server: `PHONE_PUSH=true` in `.env`; then a new build of the app.
+
+What is sent: a silent wake when a task or reminder changed on another device (the phone then syncs and
+sets its own reminders again), and a short text for a new notice ("Someone mentioned you"). Texts of notes
+and tasks are never in a push. The server talks to `exp.host`; Expo passes it on to Google or Apple.

@@ -95,12 +95,22 @@ export function isOnDay(t: Pick<Task, "day" | "repeat">, day: string): boolean {
     const w = weekdayOf(day);
     return w >= 1 && w <= 5;
   }
-  if (t.repeat === "monthly") return parseDay(day).getDate() === parseDay(t.day).getDate();
+  if (t.repeat === "monthly") {
+    // a month without that day (the 31st) has it on its last day
+    const d = parseDay(day);
+    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    return d.getDate() === Math.min(parseDay(t.day).getDate(), last);
+  }
   return weekdayOf(day) === weekdayOf(t.day);
 }
 
+/** Whether a task was completed on that very day (a one-off task counts on the day it was ticked). */
+export function wasDoneOn(t: Pick<Task, "doneDay" | "doneDays">, day: string): boolean {
+  return t.doneDay === day || (t.doneDays?.includes(day) ?? false);
+}
+
 /** Whether a task counts as done on a day. */
-export function isDoneOn(t: Pick<Task, "repeat" | "doneDay">, day: string): boolean {
-  if (t.doneDay === null) return false;
-  return t.repeat === "none" ? true : t.doneDay === day;
+export function isDoneOn(t: Pick<Task, "repeat" | "doneDay" | "doneDays">, day: string): boolean {
+  if (t.repeat === "none") return t.doneDay !== null;
+  return wasDoneOn(t, day);
 }

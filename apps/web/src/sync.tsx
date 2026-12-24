@@ -54,7 +54,14 @@ export function apiUrl(): string {
 
 const platformFetch: FetchLike = (url, init) => fetch(url, init);
 
-export function SyncProvider({ children }: { children: ReactNode }) {
+export function SyncProvider({
+  children,
+  guest = false,
+}: {
+  children: ReactNode;
+  /** A note link in a tab of its own: no session and no syncing, the app may be open elsewhere. */
+  guest?: boolean;
+}) {
   const store = useStore();
   const [value] = useState<SyncContextValue>(() => {
     const ref: { session?: SessionManager } = {};
@@ -156,6 +163,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   });
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    if (guest) {
+      setReady(true);
+      return;
+    }
     value.session
       .restore()
       .catch(() => undefined)
@@ -176,7 +187,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
       value.loop.stop();
     };
-  }, [value]);
+  }, [value, guest]);
   return (
     <SyncContext.Provider value={value}>
       <ReadyContext.Provider value={ready}>{children}</ReadyContext.Provider>

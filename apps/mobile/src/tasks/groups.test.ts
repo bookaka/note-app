@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { counts, nextToday, noDateGroups, progress, todayGroups, upcomingGroups } from "./groups";
 import { addMonths, isDoneOn, isOnDay, monthGrid, rangeLabel, timeLabel, weekStart } from "./dates";
+import { relativeDay, startsIn } from "./format";
 import { validTask, type Task } from "./model";
 
 const TODAY = "2026-11-25";
@@ -84,6 +85,26 @@ describe("grouping tasks (P14)", () => {
     expect(isOnDay(monthly, "2026-09-25")).toBe(false);
   });
 
+  it("gives a monthly task on the 31st to the last day of shorter months", () => {
+    const t = task({ day: "2027-01-31", repeat: "monthly" });
+    const on = ["2027-02-28", "2027-03-31", "2027-04-30", "2028-02-29"];
+    expect(on.map((d) => isOnDay(t, d))).toEqual(on.map(() => true));
+    const off = ["2027-02-27", "2027-03-28", "2027-03-30", "2028-02-28"];
+    expect(off.map((d) => isOnDay(t, d))).toEqual(off.map(() => false));
+  });
+
+  it("says a wait in minutes, then in hours", () => {
+    expect(startsIn(45)).toEqual({ key: "startsIn", vars: { n: 45 } });
+    expect(startsIn(480)).toEqual({ key: "startsInHours", vars: { h: 8 } });
+    expect(startsIn(95)).toEqual({ key: "startsInHoursMin", vars: { h: 1, n: 35 } });
+    expect(startsIn(-3)).toEqual({ key: "startsIn", vars: { n: 0 } });
+  });
+
+  it("says the year of a day far away", () => {
+    expect(relativeDay("en", "2026-12-09", TODAY)).toBe("Wednesday, 12/9");
+    expect(relativeDay("vi", "2027-10-04", TODAY)).toBe("Thứ Hai, 4/10/2027");
+  });
+
   it("lists upcoming tasks by day and no-date tasks open first", () => {
     const tasks = [
       task({ id: "b", day: "2026-11-28" }),
@@ -96,6 +117,7 @@ describe("grouping tasks (P14)", () => {
     expect(upcomingGroups(tasks, TODAY).map((g) => [g.key, g.tasks.map((t) => t.id)])).toEqual([
       ["day:2026-11-26", ["a0", "a"]],
       ["day:2026-11-28", ["b"]],
+      ["day:2027-03-01", ["far"]], // however far away: it shows nowhere else
     ]);
     expect(noDateGroups(tasks).map((g) => [g.key, g.tasks.map((t) => t.id)])).toEqual([
       ["nodate", ["n1"]],

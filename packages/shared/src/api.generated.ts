@@ -151,6 +151,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/options": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which ways to get into an account this server offers
+         * @description `sign_up`: anyone may create an account with an email address. `password_reset`: a link to
+         *     choose a new password can be sent. The four routes below answer 404 when theirs is off.
+         */
+        get: operations["authOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sign-up": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a link that creates an account
+         * @description The answer is the same whether or not the address has an account (the owner of the address is
+         *     told by email). The link opens the web version, works once and for 24 hours. A server with no
+         *     room for another account answers `409 account_limit_reached` at once. Limited per address on
+         *     the network and per email address.
+         */
+        post: operations["requestSignUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sign-up/confirm": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create the account of a sign-up link and sign in
+         * @description A refusal other than `404 email_link_invalid` (a weak password, no room on the server) leaves
+         *     the link usable.
+         */
+        post: operations["confirmSignUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/reset": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a link to choose a new password
+         * @description The answer is the same whether or not the address has an account. The link opens the web
+         *     version, works once and for one hour. Limited per address on the network and per email address.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with a reset link
+         * @description Ends every session of the account; every device signs in again with the new password.
+         */
+        post: operations["confirmPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/password": {
         parameters: {
             query?: never;
@@ -1406,7 +1532,7 @@ export interface paths {
                 "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
             };
             path: {
-                kind: "reminder" | "pin" | "template" | "task" | "page" | "style";
+                kind: "reminder" | "pin" | "template" | "task" | "page" | "style" | "done";
                 item_id: string;
             };
             cookie?: never;
@@ -1421,6 +1547,8 @@ export interface paths {
          *     is later), `remind` (minutes before the start, or null), `repeat` (`none`, `daily`, `weekdays`,
          *     `weekly`, `monthly`), `list`, `priority`,
          *     `done_day`, `note_id` and `item_key` (a note, and optionally one of its checklist items), `created_at`, and `parent` (the task this is a step of: a step has no day, time, repeat or note of its own), `order` (0..1000000, the place the person gave the task among those without a time, or null).
+         *     done (a day a repeating task was completed): `task` (its uuid) and `day` (YYYY-MM-DD); the item id
+         *     is the task's id with its last eight digits replaced by the day (YYYYMMDD).
          *     Unknown fields are refused.
          */
         put: operations["putUserItem"];
@@ -1599,6 +1727,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/push/phone": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Register this phone for push notifications
+         * @description `token` is the phone's Expo push token. The phone belongs to the session that registers it and
+         *     gets nothing once that session has ended. It is woken silently when a task or a reminder
+         *     changed on another device, and told (without any text of the note) about new notices. Only
+         *     present when the server has phone push turned on; otherwise both routes answer 404.
+         */
+        put: operations["phoneRegister"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push/phone/remove": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop sending push notifications to a phone
+         * @description Removing a phone that is not registered is not an error.
+         */
+        post: operations["phoneUnregister"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/push/unsubscribe": {
         parameters: {
             query?: never;
@@ -1681,7 +1860,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "unauthenticated" | "forbidden_or_missing" | "note_deleted" | "note_purged" | "id_unavailable" | "idempotency_mismatch" | "validation_failed" | "rate_limited" | "upgrade_required" | "payload_too_large" | "internal" | "conflict" | "current_password_wrong" | "folder_cycle" | "folder_unavailable" | "folder_purged" | "team_limit_reached" | "account_limit_reached" | "account_exists" | "invitation_invalid" | "invitation_limit_reached" | "already_member" | "last_owner" | "not_owner" | "share_unavailable" | "quota_exceeded" | "ai_disabled" | "ai_consent_required" | "ai_cap_reached" | "ai_unavailable";
+        ErrorCode: "unauthenticated" | "forbidden_or_missing" | "note_deleted" | "note_purged" | "id_unavailable" | "idempotency_mismatch" | "validation_failed" | "rate_limited" | "upgrade_required" | "payload_too_large" | "internal" | "conflict" | "current_password_wrong" | "folder_cycle" | "folder_unavailable" | "folder_purged" | "team_limit_reached" | "account_limit_reached" | "account_exists" | "email_link_invalid" | "invitation_invalid" | "invitation_limit_reached" | "already_member" | "last_owner" | "not_owner" | "share_unavailable" | "quota_exceeded" | "ai_disabled" | "ai_consent_required" | "ai_cap_reached" | "ai_unavailable";
         ErrorBody: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -2054,6 +2233,19 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
         };
+        EmailLinkRequest: {
+            email: string;
+            /**
+             * @description The language of the email (en when left out)
+             * @enum {string}
+             */
+            language?: "en" | "vi";
+        };
+        EmailLinkConfirm: {
+            /** @description The last part of the link in the email */
+            token: string;
+            password: string;
+        };
         InvitationAccept: {
             code: string;
             email: string;
@@ -2244,7 +2436,7 @@ export interface components {
         };
         UserItem: {
             /** @enum {string} */
-            kind: "reminder" | "pin" | "template" | "task" | "page" | "style";
+            kind: "reminder" | "pin" | "template" | "task" | "page" | "style" | "done";
             /** Format: uuid */
             id: string;
             data: Record<string, never> | null;
@@ -2392,6 +2584,15 @@ export interface components {
         };
         /** @description `invitation_invalid`: unknown, used, revoked or expired (not told apart) */
         InvitationInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description `email_link_invalid`: an unknown, used or expired link (not told apart); or the server does not offer this */
+        EmailLinkInvalid: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2759,6 +2960,171 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    authOptions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sign_up: boolean;
+                        password_reset: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    requestSignUp: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description An email is on its way (when the address can get one) */
+            202: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            409: components["responses"]["TeamConflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    confirmSignUp: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailLinkConfirm"];
+            };
+        };
+        responses: {
+            /** @description The account exists and is signed in */
+            201: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["EmailLinkInvalid"];
+            409: components["responses"]["TeamConflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description An email is on its way (when the address has an account) */
+            202: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    confirmPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailLinkConfirm"];
+            };
+        };
+        responses: {
+            /** @description The password is changed */
+            204: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["EmailLinkInvalid"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
         };
     };
@@ -4807,7 +5173,7 @@ export interface operations {
                 "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
             };
             path: {
-                kind: "reminder" | "pin" | "template" | "task" | "page" | "style";
+                kind: "reminder" | "pin" | "template" | "task" | "page" | "style" | "done";
                 item_id: string;
             };
             cookie?: never;
@@ -4845,7 +5211,7 @@ export interface operations {
                 "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
             };
             path: {
-                kind: "reminder" | "pin" | "template" | "task" | "page" | "style";
+                kind: "reminder" | "pin" | "template" | "task" | "page" | "style" | "done";
                 item_id: string;
             };
             cookie?: never;
@@ -5112,6 +5478,76 @@ export interface operations {
         };
         responses: {
             /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    phoneRegister: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    /** @enum {string} */
+                    platform: "android" | "ios";
+                    /** @enum {string} */
+                    language?: "en" | "vi";
+                };
+            };
+        };
+        responses: {
+            /** @description Registered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            413: components["responses"]["PayloadTooLarge"];
+            426: components["responses"]["UpgradeRequired"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    phoneUnregister: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Semver of the client. Required in practice once the server sets a minimum version. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Removed */
             204: {
                 headers: {
                     [name: string]: unknown;

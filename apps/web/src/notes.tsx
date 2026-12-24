@@ -1,10 +1,18 @@
 /** Notes: folders as rows with a breadcrumb, pinned cards, tags and the list of notes. */
-import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { errorKey } from "../../mobile/src/errors";
-import { translate } from "../../mobile/src/i18n";
-import type { FolderNode, NoteRow } from "../../mobile/src/store";
+import { translate, type MessageKey } from "../../mobile/src/i18n";
+import {
+  NOTE_SORTS,
+  noteSortOf,
+  sortNotes,
+  type FolderNode,
+  type NoteRow,
+  type NoteSort,
+} from "../../mobile/src/store";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { tintOf } from "../../mobile/src/ui/style-colors";
+import { openNewNote } from "./new-note";
 import { StylePicker } from "./style-picker";
 import { TemplateSheet } from "./templates";
 import { Icon, NameSheet, go } from "./ui";
@@ -40,7 +48,14 @@ export interface Pick {
   toggle: () => void;
 }
 
-export function NoteLine({ n, pick }: { n: NoteRow; pick?: Pick }) {
+export const SORT_LABEL: Record<NoteSort, MessageKey> = {
+  updated: "sortUpdated",
+  created: "sortCreated",
+  title: "sortTitle",
+};
+
+/** `created`: the row shows when the note was made, not when it last changed. */
+export function NoteLine({ n, pick, created }: { n: NoteRow; pick?: Pick; created?: boolean }) {
   const { t, date } = useT();
   const style = useStoreQuery((s) => s.listStyles()[n.id]);
   const Row = pick?.active ? "div" : "a";
@@ -113,7 +128,7 @@ export function NoteLine({ n, pick }: { n: NoteRow; pick?: Pick }) {
             <Icon name="layers" size={12} /> {n.childCount}{" "}
           </span>
         )}
-        {date(n.updatedAt)}
+        {date(created ? n.createdAt : n.updatedAt)}
       </span>
     </Row>
   );
@@ -124,11 +139,13 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
   const store = useStore();
   const roots = useStoreQuery((s) => s.folderTree());
   const tags = useStoreQuery((s) => s.listTags());
-  const notes = useStoreQuery((s) =>
+  const listed = useStoreQuery((s) =>
     tag
       ? s.listNotes({ kind: "tag", tag })
       : s.listNotes(folderId ? { kind: "folder", id: folderId } : { kind: "all" }),
   );
+  const sort = useStoreQuery((s) => noteSortOf(s.getSetting("noteSort")));
+  const notes = useMemo(() => sortNotes(listed, sort), [listed, sort]);
   const [sheet, setSheet] = useState<"folder" | "rename" | "template" | "style" | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   // Several notes are picked with a right-click (or Ctrl-click, or Space): no separate mode button.
@@ -173,8 +190,7 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
   const fail = (e: unknown) => showToast(translate(lang, errorKey(e)));
   const newNote = () => {
     try {
-      const n = store.createNote({ folderId: tag ? null : folderId, tags: tag ? [tag] : [] });
-      go(`#/note/${n.id}`);
+      openNewNote(store, { folderId: tag ? null : folderId, tags: tag ? [tag] : [] });
     } catch (e) {
       fail(e);
     }
@@ -339,10 +355,26 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
 
       {rest.length > 0 && (
         <>
-          <div className="label">{pinned.length > 0 ? t("recent") : t("allNotes")}</div>
+          <div className="label-row">
+            <div className="label">
+              {pinned.length > 0 && sort === "updated" ? t("recent") : t("allNotes")}
+            </div>
+            <select
+              className="sort"
+              aria-label={t("sortNotes")}
+              value={sort}
+              onChange={(e) => store.setSetting("noteSort", e.target.value)}
+            >
+              {NOTE_SORTS.map((x) => (
+                <option key={x} value={x}>
+                  {t(SORT_LABEL[x])}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="card">
             {rest.map((n) => (
-              <NoteLine key={n.id} n={n} pick={pickOf(n.id)} />
+              <NoteLine key={n.id} n={n} pick={pickOf(n.id)} created={sort === "created"} />
             ))}
           </div>
         </>

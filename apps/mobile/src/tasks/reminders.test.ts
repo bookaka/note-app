@@ -107,7 +107,10 @@ describe("task reminders (P14)", () => {
     const monthly = { ...base, day: "2026-10-31", repeat: "monthly" as const };
     const m = taskReminders([monthly], NOW, "en", body);
     expect(m.length).toBeGreaterThan(0);
-    expect(m.every((r) => new Date(r.at).getDate() === 31)).toBe(true);
+    // the 31st, or the last day of a month without one
+    const lastDay = (at: number) => new Date(at + 86_400_000).getDate() === 1;
+    expect(m.every((r) => lastDay(r.at))).toBe(true);
+    expect(m.some((r) => new Date(r.at).getDate() < 31)).toBe(true);
   });
 });
 

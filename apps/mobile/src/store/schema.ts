@@ -9,7 +9,7 @@
  */
 import type { Db } from "./db";
 
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 const V1 = `
 CREATE TABLE folders (
@@ -405,6 +405,37 @@ const V16 = `
 ALTER TABLE places ADD COLUMN inside INTEGER;
 `;
 
+/**
+ * V17: every day a repeating task was completed, one row per task and day (the task itself keeps only
+ * the last one). The rows sync as items of kind "done"; `id` is that item's id, made from the task and
+ * the day. The last days known so far start the history. The item cursors are dropped, so "done" items
+ * an older version of the app read and skipped are read again.
+ */
+const V17 = `
+CREATE TABLE task_done (
+  space TEXT NOT NULL,
+  id TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  day TEXT NOT NULL,
+  PRIMARY KEY (space, id)
+);
+CREATE INDEX task_done_task ON task_done (space, task_id, day);
+INSERT OR IGNORE INTO task_done (space, id, task_id, day)
+  SELECT space, substr(id, 1, length(id) - 8) || replace(done_day, '-', ''), id, done_day FROM tasks
+  WHERE repeat <> 'none' AND done_day IS NOT NULL;
+CREATE TABLE item_outbox_v17 (
+  space TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('reminder', 'pin', 'template', 'task', 'page', 'style', 'done')),
+  id TEXT NOT NULL,
+  rev INTEGER NOT NULL,
+  PRIMARY KEY (space, kind, id)
+);
+INSERT INTO item_outbox_v17 SELECT space, kind, id, rev FROM item_outbox ORDER BY rowid;
+DROP TABLE item_outbox;
+ALTER TABLE item_outbox_v17 RENAME TO item_outbox;
+DELETE FROM item_sync;
+`;
+
 const SEARCH_FTS = `CREATE VIRTUAL TABLE search USING fts5 (note_id UNINDEXED, title, body, tags, tokenize = 'unicode61')`;
 export const SEARCH_PLAIN = `CREATE TABLE search (note_id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, tags TEXT NOT NULL)`;
 
@@ -517,6 +548,12 @@ export function migrateTo(db: Db, target: number): { fts: boolean } {
     db.tx(() => {
       db.exec(V16);
       db.exec("PRAGMA user_version = 16");
+    });
+  }
+  if (version < 17 && target >= 17) {
+    db.tx(() => {
+      db.exec(V17);
+      db.exec("PRAGMA user_version = 17");
     });
   }
   const search = db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'search'");

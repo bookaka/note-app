@@ -7,10 +7,11 @@
  */
 import { isStyle } from "./style-rules";
 import { base64ToBytes, bytesToBase64 } from "@note/shared";
-import { type Repeat, validTask } from "../tasks/model";
+import { isDay, type Repeat, validTask } from "../tasks/model";
 import type { StoreContext } from "./context";
+import { deleteDone, doneId, insertDone } from "./task-done";
 
-export type ItemKind = "reminder" | "pin" | "template" | "task" | "page" | "style";
+export type ItemKind = "reminder" | "pin" | "template" | "task" | "page" | "style" | "done";
 
 export interface QueuedItem {
   kind: ItemKind;
@@ -69,6 +70,14 @@ function dataOf(ctx: StoreContext, kind: ItemKind, id: string): Record<string, u
       ctx.space,
     );
     return r ? { parent: r.parent_id } : null;
+  }
+  if (kind === "done") {
+    const r = ctx.db.get<{ task_id: string; day: string }>(
+      "SELECT task_id, day FROM task_done WHERE id = ? AND space = ?",
+      id,
+      ctx.space,
+    );
+    return r ? { task: r.task_id, day: r.day } : null;
   }
   if (kind === "task") {
     const r = ctx.db.get<{
@@ -152,19 +161,43 @@ export function reaches(ctx: StoreContext, start: string, target: string): boole
   return false;
 }
 
+/** Whether a local change of the item has not reached the server yet. */
+function waiting(ctx: StoreContext, kind: string, id: string): boolean {
+  const pending = ctx.db.get<{ n: number }>(
+    "SELECT count(*) AS n FROM item_outbox WHERE space = ? AND kind = ? AND id = ?",
+    ctx.space,
+    kind,
+    id,
+  );
+  return (pending?.n ?? 0) > 0;
+}
+
+/**
+ * An older app or an AI agent ticks a repeating task by its `done_day` alone, without a "done" item:
+ * the history follows that day. (Nothing is sent: every device does the same with the same task.)
+ */
+function followDoneDay(
+  ctx: StoreContext,
+  taskId: string,
+  before: string | null,
+  task: RemoteTask,
+): void {
+  if (task.repeat === "none") return;
+  const day = task.done_day;
+  if (day !== null) {
+    if (isDay(day) && !waiting(ctx, "done", doneId(taskId, day))) insertDone(ctx, taskId, day);
+  } else if (before !== null && !waiting(ctx, "done", doneId(taskId, before))) {
+    deleteDone(ctx, doneId(taskId, before));
+  }
+}
+
 /** Applies items from the server; returns how many changed something here. */
 export function applyRemoteItems(ctx: StoreContext, items: RemoteItem[]): number {
   let changed = 0;
   ctx.db.tx(() => {
     for (const it of items) {
       if (!UUID.test(it.id)) continue;
-      const pending = ctx.db.get<{ n: number }>(
-        "SELECT count(*) AS n FROM item_outbox WHERE space = ? AND kind = ? AND id = ?",
-        ctx.space,
-        it.kind,
-        it.id,
-      );
-      if ((pending?.n ?? 0) > 0) continue; // a newer local change goes to the server next
+      if (waiting(ctx, it.kind, it.id)) continue; // a newer local change goes to the server next
       const d = it.deleted ? null : it.data;
       if (it.kind === "reminder") {
         ctx.db.run("DELETE FROM reminders WHERE id = ? AND space = ?", it.id, ctx.space);
@@ -223,10 +256,21 @@ export function applyRemoteItems(ctx: StoreContext, items: RemoteItem[]): number
             );
           }
         }
+      } else if (it.kind === "done") {
+        deleteDone(ctx, it.id);
+        if (d && typeof d.task === "string" && UUID.test(d.task) && isDay(d.day)) {
+          if (doneId(d.task, d.day) === it.id) insertDone(ctx, d.task, d.day);
+        }
       } else if (it.kind === "task") {
+        const before = ctx.db.get<{ done_day: string | null }>(
+          "SELECT done_day FROM tasks WHERE id = ? AND space = ?",
+          it.id,
+          ctx.space,
+        );
         ctx.db.run("DELETE FROM tasks WHERE id = ? AND space = ?", it.id, ctx.space);
         const task = d && readRemoteTask(d);
         if (task) {
+          followDoneDay(ctx, it.id, before?.done_day ?? null, task);
           ctx.db.run(
             `INSERT INTO tasks (id, space, title, day, start_min, end_min, remind_min, repeat, list,
                                 priority, done_day, note_id, item_key, parent_id, sort_order, created_at, updated_at)

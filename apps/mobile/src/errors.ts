@@ -19,6 +19,7 @@ const API_CODES: Record<string, MessageKey> = {
   invitation_invalid: "invitationInvalid",
   account_limit_reached: "accountLimitReached",
   account_exists: "accountExists",
+  email_link_invalid: "emailLinkInvalid",
   team_limit_reached: "teamLimitReached",
   invitation_limit_reached: "invitationLimitReached",
   already_member: "alreadyMember",

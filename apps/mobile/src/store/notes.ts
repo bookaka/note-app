@@ -32,6 +32,36 @@ export interface Note {
 export type Place =
   { kind: "all" } | { kind: "folder"; id: string | null } | { kind: "tag"; tag: string };
 
+/** The orders a list of notes can have; the person's choice is kept on the device. */
+export const NOTE_SORTS = ["updated", "created", "title"] as const;
+export type NoteSort = (typeof NOTE_SORTS)[number];
+
+/** The stored choice, or the newest change first. */
+export function noteSortOf(setting: string | null): NoteSort {
+  return NOTE_SORTS.find((s) => s === setting) ?? "updated";
+}
+
+/**
+ * The notes in the chosen order. Pinned notes keep their place on top. The key of a title is what the
+ * list shows: the title, or else the first line of the text; notes with neither come last.
+ */
+export function sortNotes(notes: NoteRow[], sort: NoteSort): NoteRow[] {
+  if (sort === "updated") return notes; // the order listNotes gives
+  const name = (n: NoteRow) => n.title.trim() || (n.snippet.trim().split("\n")[0] ?? "");
+  const byTitle = (a: NoteRow, b: NoteRow) => {
+    const x = name(a);
+    const y = name(b);
+    if (x === "" || y === "") return Number(x === "") - Number(y === "");
+    return compareNames(x, y);
+  };
+  const compare =
+    sort === "title" ? byTitle : (a: NoteRow, b: NoteRow) => b.createdAt - a.createdAt;
+  return [
+    ...notes.filter((n) => n.pinned),
+    ...notes.filter((n) => !n.pinned).sort((a, b) => compare(a, b) || (a.id < b.id ? -1 : 1)),
+  ];
+}
+
 export interface NoteRow extends Note {
   /** The first 120 characters of the body text (empty for a locked note, P11). */
   snippet: string;

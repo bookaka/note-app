@@ -210,3 +210,77 @@ describe("tasks in the local store (P14)", () => {
     expect(s.listTasks()).toEqual([]);
   });
 });
+
+describe("the days a repeating task was done", () => {
+  const habit = (s: LocalStore) =>
+    s.createTask({ title: "Uống thuốc", day: "2026-11-01", repeat: "daily" });
+
+  it("keeps every day, and unticking one leaves the others", () => {
+    const s = device();
+    const t = habit(s);
+    for (const d of ["2026-11-24", "2026-11-23", "2026-11-25"]) s.setTaskDone(t.id, true, d);
+    expect(s.getTask(t.id)).toMatchObject({
+      doneDay: "2026-11-25",
+      doneDays: ["2026-11-23", "2026-11-24", "2026-11-25"],
+    });
+    s.setTaskDone(t.id, false, "2026-11-25");
+    expect(s.listTasks()[0]).toMatchObject({
+      doneDay: "2026-11-24",
+      doneDays: ["2026-11-23", "2026-11-24"],
+    });
+    s.setTaskDone(t.id, false, "2026-11-23");
+    s.updateTask(t.id, { doneDay: null });
+    expect(s.getTask(t.id)).toMatchObject({ doneDay: null, doneDays: [] });
+  });
+
+  it("queues one item per day, named after the task and the day", () => {
+    const s = device();
+    const t = habit(s);
+    s.setTaskDone(t.id, true, "2026-11-25");
+    const done = s.queuedItems(10).find((i) => i.kind === "done")!;
+    expect(done.id).toBe(`${t.id.slice(0, -8)}20261125`);
+    expect(done.data).toEqual({ task: t.id, day: "2026-11-25" });
+    s.setTaskDone(t.id, false, "2026-11-25");
+    expect(s.queuedItems(10).find((i) => i.kind === "done")!.data).toBeNull();
+  });
+
+  it("comes back with a task whose removal is undone, and a one-off task has none", () => {
+    const s = device();
+    const t = habit(s);
+    s.setTaskDone(t.id, true, "2026-11-24");
+    const before = s.getTask(t.id)!;
+    s.deleteTask(t.id);
+    s.restoreTask(before);
+    expect(s.getTask(t.id)!.doneDays).toEqual(["2026-11-24"]);
+    const once = s.createTask({ title: "Một lần" });
+    s.setTaskDone(once.id, true, "2026-11-24");
+    expect(s.getTask(once.id)!.doneDays).toBeUndefined();
+    expect(s.queuedItems(20).filter((i) => i.kind === "done")).toHaveLength(1);
+  });
+
+  it("follows the last day of an app that does not know the history", () => {
+    const s = device();
+    s.useSpace("user:u1");
+    const id = "5f0a3c1e-1111-4222-8333-444455556666";
+    const remote = (done_day: string | null) =>
+      s.applyRemoteItems([
+        {
+          kind: "task",
+          id,
+          deleted: false,
+          data: { title: "x", day: "2026-11-01", repeat: "daily", done_day, created_at: 1 },
+        },
+      ]);
+    remote("2026-11-23");
+    remote("2026-11-24");
+    expect(s.getTask(id)!.doneDays).toEqual(["2026-11-23", "2026-11-24"]);
+    remote(null); // unticked there
+    expect(s.getTask(id)!.doneDays).toEqual(["2026-11-23"]);
+    expect(s.queuedItems(10)).toEqual([]);
+    // an item whose id does not fit its task and day is not taken
+    s.applyRemoteItems([
+      { kind: "done", id, deleted: false, data: { task: id, day: "2026-11-20" } },
+    ]);
+    expect(s.getTask(id)!.doneDays).toEqual(["2026-11-23"]);
+  });
+});

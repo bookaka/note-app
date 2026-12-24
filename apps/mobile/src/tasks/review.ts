@@ -1,13 +1,12 @@
 /**
  * The review of a day and of a week: what got done, what is still open, and a line for a daily log.
- * No streaks and no score: only what happened. The numbers count one-off tasks by the day they were
- * done (a repeating task keeps only its last day).
+ * No streaks and no score: only what happened. A repeating task counts on every day it was done.
  */
 import * as Y from "yjs";
 import { DOC_FRAGMENT_NAME } from "@note/shared";
 import { plainText } from "../note-text";
 import type { LocalStore } from "../store";
-import { addDays } from "./dates";
+import { addDays, isOnDay, wasDoneOn } from "./dates";
 import type { Task } from "./model";
 
 export interface DayReview {
@@ -20,8 +19,12 @@ export interface DayReview {
 export function dayReview(tasks: Task[], day: string): DayReview {
   const top = tasks.filter((t) => t.parentId === null);
   return {
-    done: top.filter((t) => t.doneDay === day),
-    open: top.filter((t) => t.doneDay === null && t.day !== null && t.day <= day),
+    done: top.filter((t) => wasDoneOn(t, day)),
+    open: top.filter((t) =>
+      t.repeat === "none"
+        ? t.doneDay === null && t.day !== null && t.day <= day
+        : isOnDay(t, day) && !wasDoneOn(t, day),
+    ),
   };
 }
 
@@ -37,17 +40,18 @@ export interface WeekReview {
 
 export function weekReview(tasks: Task[], end: string): WeekReview {
   const days = Array.from({ length: 7 }, (_, i) => addDays(end, i - 6));
-  const inWeek = tasks.filter(
-    (t) => t.parentId === null && t.doneDay !== null && days.includes(t.doneDay),
-  );
-  const per = days.map((day) => ({ day, done: inWeek.filter((t) => t.doneDay === day).length }));
+  const top = tasks.filter((t) => t.parentId === null);
+  const per = days.map((day) => ({ day, done: top.filter((t) => wasDoneOn(t, day)).length }));
   const lists = new Map<string, number>();
-  for (const t of inWeek) lists.set(t.list, (lists.get(t.list) ?? 0) + 1);
-  const top = per.reduce((a, b) => (b.done > a.done ? b : a), per[0]!);
+  for (const t of top) {
+    const times = days.filter((day) => wasDoneOn(t, day)).length;
+    if (times > 0) lists.set(t.list, (lists.get(t.list) ?? 0) + times);
+  }
+  const most = per.reduce((a, b) => (b.done > a.done ? b : a), per[0]!);
   return {
     days: per,
-    total: inWeek.length,
-    best: top.done > 0 ? top.day : null,
+    total: per.reduce((n, d) => n + d.done, 0),
+    best: most.done > 0 ? most.day : null,
     byList: [...lists.entries()]
       .map(([list, done]) => ({ list, done }))
       .sort((a, b) => b.done - a.done || a.list.localeCompare(b.list)),

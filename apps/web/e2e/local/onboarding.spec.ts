@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { open, quickAdd, settle, tick } from "./helpers";
+import { open, quickAdd, settle, tick, titleIs } from "./helpers";
 
 test.describe("A new person's first minutes", () => {
   test("the getting started card follows what was done, and can be hidden for good", async ({
@@ -19,6 +19,7 @@ test.describe("A new person's first minutes", () => {
     // the "write a note" step goes and makes one
     await card.getByRole("button", { name: /Write a note/ }).click();
     await expect(page.locator(".titleinput")).toBeVisible();
+    await titleIs(page, "My first note"); // one left empty would not be kept
     await open(page);
     await expect(card).toContainText("3/4");
 

@@ -17,8 +17,9 @@ import type { Repeat, Task } from "../../mobile/src/tasks/model";
 import { toDay } from "../../mobile/src/tasks/dates";
 import { relativeDay } from "../../mobile/src/tasks/format";
 import { parseQuickAdd } from "../../mobile/src/tasks/parse";
+import { TaskHistory } from "./task-history";
 import { showToast } from "./toast";
-import { Icon, Sheet } from "./ui";
+import { Icon, Sheet, isEnter } from "./ui";
 
 const hhmm = (min: number | null): string =>
   min === null
@@ -177,7 +178,7 @@ export function TaskSheet({
               aria-label={t("taskTitlePlaceholder")}
               placeholder={t("taskTitlePlaceholder")}
               onChange={(e) => setTitle(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && eff.title && save()}
+              onKeyDown={(e) => isEnter(e) && eff.title && save()}
             />
           </div>
           {understood.length > 0 && (
@@ -324,7 +325,7 @@ export function TaskSheet({
                 value={step}
                 placeholder={t("addStep")}
                 onChange={(e) => setStep(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addStep()}
+                onKeyDown={(e) => isEnter(e) && addStep()}
               />
               <button className="btn ghost" onClick={addStep} disabled={step.trim() === ""}>
                 <Icon name="plus" size={16} />
@@ -332,6 +333,7 @@ export function TaskSheet({
             </div>
           </div>
         )}
+        {task && task.repeat !== "none" && <TaskHistory task={task} today={today} />}
         {task?.noteId && noteTitle !== undefined && (
           <a
             className="chip"

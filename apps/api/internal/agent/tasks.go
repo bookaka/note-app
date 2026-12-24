@@ -43,6 +43,11 @@ func isDone(t taskJSON, today string) bool {
 	return t.Repeat == "none" || *t.DoneDay == today
 }
 
+// lastOfMonth is the last day of d's month: a monthly task on the 31st falls on it in a shorter month.
+func lastOfMonth(d time.Time) int {
+	return time.Date(d.Year(), d.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
+}
+
 // onDay says whether a task falls on the day (the app's rule: a repeating task from its first day on).
 func onDay(t taskJSON, day string) bool {
 	if t.Day == nil {
@@ -61,7 +66,7 @@ func onDay(t taskJSON, day string) bool {
 	case "weekly":
 		return !d.Before(first) && d.Weekday() == first.Weekday()
 	case "monthly":
-		return !d.Before(first) && d.Day() == first.Day()
+		return !d.Before(first) && d.Day() == min(first.Day(), lastOfMonth(d))
 	}
 	return *t.Day == day
 }

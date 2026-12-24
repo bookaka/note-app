@@ -5,7 +5,7 @@ import { DocHost } from "../../mobile/src/doc-host";
 import { errorKey } from "../../mobile/src/errors";
 import { exportFileName, toHtml, toMarkdown } from "../../mobile/src/export";
 import { translate } from "../../mobile/src/i18n";
-import type { FolderNode } from "../../mobile/src/store";
+import { folderChoices, noteChoices } from "../../mobile/src/picker";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { MAX_MARKDOWN_CHARS } from "@note/shared";
 import { CursorBoard } from "../../mobile/src/cursors";
@@ -26,16 +26,11 @@ import { AiPanel, CommentsPanel, HistoryPanel, SharePanel } from "./panels";
 import { canDictate, canRead, dictate, readAloud } from "./speech";
 import { FrameBridge } from "./frame-bridge";
 import { useSession, useSyncStatus } from "./sync";
+import { leaveNote, openNewNote } from "./new-note";
 import { StylePicker } from "./style-picker";
 import { download, Icon, NameSheet, Sheet, go } from "./ui";
+import { PickerSheet } from "./picker";
 import { showToast } from "./toast";
-
-function flatten(nodes: FolderNode[], depth = 0): { id: string; label: string }[] {
-  return nodes.flatMap((n) => [
-    { id: n.id, label: `${"— ".repeat(depth)}${n.name}` },
-    ...flatten(n.children, depth + 1),
-  ]);
-}
 
 const STARTER_LABEL = {
   meeting: "starterMeeting",
@@ -67,10 +62,21 @@ export function NotePage({ id }: { id: string }) {
       : "#/notes";
   const subPages = useStoreQuery((s) => s.listChildNotes(id));
   const folderTree = useStoreQuery((s) => s.folderTree());
-  const nestTargets = useStoreQuery((s) => s.recentNotes(30)).filter((n) => n.id !== id);
   const links = useStoreQuery((s) => s.noteLinks(id));
   const noteStyle = useStoreQuery((s) => s.listStyles()[id]);
   const [title, setTitle] = useState(note?.title ?? "");
+  /** What was typed and is not saved yet. */
+  const pendingTitle = useRef<string | null>(null);
+  const saveTitle = () => {
+    const value = pendingTitle.current;
+    pendingTitle.current = null;
+    if (value === null || store.getNote(id)?.deletedAt !== null) return;
+    try {
+      store.updateNote(id, { title: value });
+    } catch (e) {
+      showToast(translate(lang, errorKey(e)));
+    }
+  };
   // the title wraps onto more lines instead of being cut off at the edge of a phone
   const titleBox = useRef<HTMLTextAreaElement>(null);
   const fitTitle = () => {
@@ -133,7 +139,8 @@ export function NotePage({ id }: { id: string }) {
     void host.start();
     store.markOpened(id);
     return () => {
-      void host.stop();
+      saveTitle();
+      void host.stop().then(() => leaveNote(store, id, host.doc));
       bridge.attach(null);
     };
   }, [bridge, host, store, id]);
@@ -252,11 +259,30 @@ export function NotePage({ id }: { id: string }) {
       setPresent([]);
     };
   }, [state, id, host, bridge, followNote, sendBodies, sendCursor]);
+  // The title is saved shortly after typing stops, and when leaving the note or the page.
   useEffect(() => {
-    if (!note || title === note.title) return;
-    const timer = setTimeout(() => store.updateNote(id, { title }), 500);
+    if (pendingTitle.current === null) return;
+    const timer = setTimeout(saveTitle, 500);
     return () => clearTimeout(timer);
-  }, [title, note, store, id]);
+  }, [title]);
+  useEffect(() => {
+    // (captured, so it is in the database before the page's own listeners save that)
+    window.addEventListener("pagehide", saveTitle, true);
+    document.addEventListener("visibilitychange", saveTitle, true);
+    return () => {
+      window.removeEventListener("pagehide", saveTitle, true);
+      document.removeEventListener("visibilitychange", saveTitle, true);
+    };
+  }, []);
+  // A title changed on another device shows here, unless one is being typed.
+  const savedTitle = note?.title;
+  useEffect(() => {
+    if (savedTitle !== undefined && pendingTitle.current === null) setTitle(savedTitle);
+  }, [savedTitle]);
+  // Reading aloud and dictation stop with the note.
+  const voices = useRef<(() => void)[]>([]);
+  voices.current = [reading, listening].filter((x) => x !== null);
+  useEffect(() => () => voices.current.forEach((stop) => stop()), []);
 
   if (!note)
     return (
@@ -267,9 +293,7 @@ export function NotePage({ id }: { id: string }) {
   const fail = (e: unknown) => showToast(translate(lang, errorKey(e)));
   const addSubPage = () => {
     try {
-      const child = store.createNote({ folderId: note.folderId });
-      store.setParent(child.id, id);
-      go(`#/note/${child.id}`);
+      openNewNote(store, { folderId: note.folderId }, id);
     } catch (e) {
       fail(e);
     }
@@ -428,7 +452,11 @@ export function NotePage({ id }: { id: string }) {
           value={title}
           placeholder={t("titlePlaceholder")}
           aria-label={t("titlePlaceholder")}
-          onChange={(e) => setTitle(e.target.value.replace(/\r?\n/g, " "))}
+          onChange={(e) => {
+            const value = e.target.value.replace(/\r?\n/g, " ");
+            pendingTitle.current = value;
+            setTitle(value);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.preventDefault(); // one title, however many lines it wraps to
           }}
@@ -705,6 +733,7 @@ export function NotePage({ id }: { id: string }) {
           title={t("editTags")}
           initial={note.tags.join(", ")}
           placeholder="work, ideas"
+          allowEmpty
           submitLabel={t("save")}
           cancelLabel={t("cancel")}
           onSubmit={(v) => {
@@ -723,72 +752,49 @@ export function NotePage({ id }: { id: string }) {
         />
       )}
       {panel === "move" && (
-        <Sheet title={t("moveTo")} onClose={() => setPanel(null)}>
-          <div className="menu">
-            <button
-              className="menu-row"
-              onClick={() => {
-                relocate(() => store.moveNote(id, null));
-                setPanel(null);
-              }}
-            >
-              {t("topLevel")}
-            </button>
-            {flatten(folderTree).map((f) => (
-              <button
-                key={f.id}
-                className="menu-row"
-                onClick={() => {
-                  relocate(() => store.moveNote(id, f.id));
-                  setPanel(null);
-                }}
-              >
-                <Icon name="folder" size={18} /> {f.label}
-              </button>
-            ))}
-          </div>
-        </Sheet>
+        <PickerSheet
+          title={t("moveTo")}
+          icon="folder"
+          choices={(q) =>
+            folderChoices(folderTree, q).map((f) =>
+              q.trim() === ""
+                ? { id: f.id, label: f.name, depth: f.depth }
+                : { id: f.id, label: f.path },
+            )
+          }
+          first={{ label: t("topLevel"), onPick: () => relocate(() => store.moveNote(id, null)) }}
+          onPick={(folderId) => relocate(() => store.moveNote(id, folderId))}
+          onClose={() => setPanel(null)}
+        />
       )}
       {panel === "link" && (
-        <Sheet title={t("linkToNote")} onClose={() => setPanel(null)}>
-          <div className="menu">
-            {nestTargets
-              .filter((n) => n.title.trim() !== "")
-              .map((n) => (
-                <button
-                  key={n.id}
-                  className="menu-row"
-                  onClick={() => {
-                    bridge.send({
-                      type: "command",
-                      command: { name: "insertText", text: `[[${n.title.trim()}]]` },
-                    });
-                    setPanel(null);
-                  }}
-                >
-                  <Icon name="note" size={18} /> {n.title.trim()}
-                </button>
-              ))}
-          </div>
-        </Sheet>
+        <PickerSheet
+          title={t("linkToNote")}
+          icon="note"
+          choices={(q) =>
+            noteChoices(store, id, q)
+              .filter((n) => n.title !== "")
+              .map((n) => ({ id: n.id, label: n.title }))
+          }
+          onPick={(noteId) =>
+            bridge.send({
+              type: "command",
+              command: { name: "insertText", text: `[[${store.getNote(noteId)?.title.trim()}]]` },
+            })
+          }
+          onClose={() => setPanel(null)}
+        />
       )}
       {panel === "nest" && (
-        <Sheet title={t("nestUnder")} onClose={() => setPanel(null)}>
-          <div className="menu">
-            {nestTargets.map((n) => (
-              <button
-                key={n.id}
-                className="menu-row"
-                onClick={() => {
-                  relocate(() => store.setParent(id, n.id));
-                  setPanel(null);
-                }}
-              >
-                <Icon name="note" size={18} /> {n.title.trim() || t("emptyNote")}
-              </button>
-            ))}
-          </div>
-        </Sheet>
+        <PickerSheet
+          title={t("nestUnder")}
+          icon="note"
+          choices={(q) =>
+            noteChoices(store, id, q).map((n) => ({ id: n.id, label: n.title || t("emptyNote") }))
+          }
+          onPick={(parentId) => relocate(() => store.setParent(id, parentId))}
+          onClose={() => setPanel(null)}
+        />
       )}
     </div>
   );

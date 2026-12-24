@@ -1,5 +1,5 @@
 // Package useritems keeps a person's own items, synced between their devices (P12): reminders,
-// pinned notes and note templates. Every query is limited to the signed-in user in SQL
+// pinned notes, note templates, tasks and the days repeating ones were done, and more (see the kinds). Every query is limited to the signed-in user in SQL
 // (permission.Scope); another person's items answer like missing ones. The server checks each
 // kind's shape; a reminder or pin names a note id but holds nothing from the note, so no note
 // permission is involved (the app ignores items about notes it does not have).
@@ -31,7 +31,12 @@ const (
 	KindTask     = "task"
 	KindPage     = "page"
 	KindStyle    = "style"
+	KindDone     = "done"
 )
+
+var kinds = map[string]bool{
+	KindReminder: true, KindPin: true, KindTemplate: true, KindTask: true, KindPage: true, KindStyle: true, KindDone: true,
+}
 
 // Limits.
 const (
@@ -92,6 +97,19 @@ var styleColors = map[string]bool{
 // pageData nests a note (the item id) under another note.
 type pageData struct {
 	Parent string `json:"parent"`
+}
+
+// doneData says a repeating task was completed on a day.
+type doneData struct {
+	Task string `json:"task"`
+	Day  string `json:"day"`
+}
+
+// doneID is the id of the item for a task and a day: the task's id with its last eight digits
+// replaced by the day (YYYYMMDD). Every device makes the same id, so a day ticked on two of them is
+// one item, and unticking it anywhere removes it everywhere.
+func doneID(task, day string) string {
+	return task[:len(task)-8] + strings.ReplaceAll(day, "-", "")
 }
 
 type pinData struct {
@@ -232,6 +250,16 @@ func check(kind, id string, raw json.RawMessage) (string, []byte, error) {
 			return "", nil, ErrInvalid
 		}
 		v = d
+	case KindDone:
+		var d doneData
+		if !strict(raw, &d) {
+			return "", nil, ErrInvalid
+		}
+		d.Task = strings.ToLower(d.Task)
+		if !uuidShape.MatchString(d.Task) || d.Day == "" || !validDay(&d.Day) || id != doneID(d.Task, d.Day) {
+			return "", nil, ErrInvalid
+		}
+		v = d
 	case KindTemplate:
 		var d templateData
 		if !strict(raw, &d) {
@@ -289,7 +317,7 @@ func (s *Service) Delete(ctx context.Context, scope permission.Scope, kind, id s
 		return permission.ErrForbiddenOrMissing
 	}
 	id = strings.ToLower(id)
-	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate && kind != KindTask && kind != KindPage && kind != KindStyle) {
+	if !uuidShape.MatchString(id) || !kinds[kind] {
 		return ErrInvalid
 	}
 	return db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
@@ -311,7 +339,7 @@ func (s *Service) Get(ctx context.Context, scope permission.Scope, kind, id stri
 		return Item{}, permission.ErrForbiddenOrMissing
 	}
 	id = strings.ToLower(id)
-	if !uuidShape.MatchString(id) || (kind != KindReminder && kind != KindPin && kind != KindTemplate && kind != KindTask && kind != KindPage && kind != KindStyle) {
+	if !uuidShape.MatchString(id) || !kinds[kind] {
 		return Item{}, ErrInvalid
 	}
 	var it Item

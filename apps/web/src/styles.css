@@ -127,6 +127,10 @@ p {
 .splash {
   min-height: 100vh;
 }
+.sheet:focus,
+.palette:focus {
+  outline: none;
+}
 .label {
   font-size: 12px;
   font-weight: 600;
@@ -622,6 +626,10 @@ select.field {
   gap: 14px;
   flex-wrap: wrap;
 }
+/* the buttons go under the date and the title when there is no room beside them */
+.hero.day-hero > .grow {
+  flex: 1 1 180px;
+}
 .title {
   font-size: 34px;
   line-height: 1.1;
@@ -808,6 +816,7 @@ select.field {
 }
 .empty-hint .starters {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   flex-basis: 100%;
   margin-top: 6px;
@@ -1632,9 +1641,16 @@ iframe.editor {
     transform: translate(-50%, 0);
   }
 }
+/* over a note the message sits above the editor's toolbar */
+body:has(.page.editor) .toast {
+  bottom: 88px;
+}
 @media (max-width: 720px) {
   .toast {
     bottom: 84px;
+  }
+  body:has(.page.editor) .toast {
+    bottom: 152px;
   }
 }
 
@@ -1853,8 +1869,8 @@ kbd {
 }
 /* the Search tab is for the phone: on a wide screen the box and Ctrl K do the same */
 @media (min-width: 721px) {
-  .nav a.phone-only {
-    display: none;
+  .phone-only {
+    display: none !important;
   }
 }
 
@@ -2868,4 +2884,105 @@ html {
 
 .menu-row.danger-text {
   color: var(--danger);
+}
+
+/* Links under the sign-in form (forgotten password, new account). */
+.login-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+}
+.login-links a {
+  color: var(--accent-text);
+  font-weight: 600;
+  padding: 6px 0;
+}
+
+/* The heading of the notes with their order beside it. */
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sort {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  padding: 6px 4px;
+  min-height: 32px;
+}
+.sort option {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.picker-search {
+  margin-bottom: 8px;
+}
+.picker-none {
+  padding: 12px;
+}
+
+/* The last weeks of a repeating task. */
+.hist {
+  display: grid;
+  grid-template-columns: repeat(7, 32px);
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.hist-wd {
+  font-size: 11px;
+  color: var(--faint);
+  text-align: center;
+}
+.hist-day {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--faint);
+}
+.hist-day.done {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.hist-day.missed {
+  background: var(--fill);
+  color: var(--muted);
+}
+.hist-day.today {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  /* a tab with its count stays on one line; a longer one gets more of the width */
+  .seg[role="tablist"] button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 8px 6px;
+    font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 360px) {
+  /* the three filters of the checklist fit a 320px phone in a wide system font too */
+  .seg[role="tablist"] {
+    padding: 4px 2px;
+    gap: 0;
+  }
+  .seg[role="tablist"] button {
+    font-size: 12px;
+    padding: 8px 4px;
+  }
 }

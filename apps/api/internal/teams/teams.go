@@ -53,8 +53,8 @@ var (
 	ErrInvalid           = errors.New("teams: invalid request")
 	ErrConflict          = errors.New("teams: the id is already used")
 	ErrTeamLimit         = errors.New("teams: team limit reached")
-	ErrAccountLimit      = errors.New("teams: account limit reached")
-	ErrAccountExists     = errors.New("teams: an account with that email exists")
+	ErrAccountLimit      = auth.ErrAccountLimit
+	ErrAccountExists     = auth.ErrAccountExists
 	ErrInvitationInvalid = errors.New("teams: the invitation is not valid")
 	ErrInvitationLimit   = errors.New("teams: too many pending invitations")
 	ErrAlreadyMember     = errors.New("teams: already a member")
@@ -666,13 +666,11 @@ func (s *Service) PreviewInvitation(ctx context.Context, code string) (Preview, 
 	return p, err
 }
 
-var emailShape = regexp.MustCompile(`^[^@\s[:cntrl:]]+@[^@\s[:cntrl:]]+\.[^@\s[:cntrl:]]+$`)
-
 // Accept creates an account from an invitation and adds it to the team (BR1, BR15). It returns
 // the new user's id. Refusals change nothing, so the invitation stays valid.
 func (s *Service) Accept(ctx context.Context, code, email, password string) (string, error) {
 	email = strings.TrimSpace(email)
-	if len(email) > 320 || !emailShape.MatchString(email) {
+	if !auth.ValidEmail(email) {
 		return "", invalid{"The email address is not valid."}
 	}
 	if err := auth.ValidateNewPassword(password); err != nil {
@@ -692,29 +690,7 @@ func (s *Service) Accept(ctx context.Context, code, email, password string) (str
 		if inv, _, err = lockInvitation(ctx, tx, s.authz, code); err != nil {
 			return err
 		}
-		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE email = $1)`, email).Scan(&exists); err != nil {
-			return err
-		}
-		if exists {
-			return ErrAccountExists
-		}
-		// The limit check and the account creation are one step: concurrent accepts wait here.
-		var limit, used int
-		if err := tx.QueryRow(ctx, `SELECT account_limit FROM server_settings WHERE id = 1 FOR UPDATE`).Scan(&limit); err != nil {
-			return err
-		}
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM users WHERE disabled_at IS NULL`).Scan(&used); err != nil {
-			return err
-		}
-		if used >= limit {
-			return ErrAccountLimit
-		}
-		if err := tx.QueryRow(ctx,
-			`INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id::text`, email, hash).Scan(&userID); err != nil {
-			if isUniqueViolation(err) {
-				return ErrAccountExists
-			}
+		if userID, err = auth.CreateUserTx(ctx, tx, email, hash); err != nil {
 			return err
 		}
 		return join(ctx, tx, inv, userID)

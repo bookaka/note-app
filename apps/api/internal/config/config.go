@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/mail"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -50,7 +51,31 @@ type Config struct {
 	VAPIDPublicKey  string
 	VAPIDPrivateKey string
 	VAPIDSubject    string
+	// Mail is the SMTP service the server sends sign-up and password links through; an empty Host
+	// turns both off. SignUpOpen lets anyone create an account (within the account limit).
+	Mail       MailServer
+	SignUpOpen bool
+	// PhonePush turns on push notifications for the phone app through Expo's push service;
+	// ExpoAccessToken is only needed when the Expo project asks for one.
+	PhonePush       bool
+	ExpoAccessToken string // secret
 }
+
+// MailServer is an SMTP service. The password is a secret.
+type MailServer struct {
+	Host     string
+	Port     int
+	Username string
+	Password string
+	From     string // "Name <address>" or an address
+}
+
+// LogValue and String keep the password out of logs and of fmt output.
+func (m MailServer) LogValue() slog.Value {
+	return slog.GroupValue(slog.Bool("configured", m.Host != ""), slog.Int("port", m.Port))
+}
+func (m MailServer) String() string   { return m.LogValue().String() }
+func (m MailServer) GoString() string { return m.LogValue().String() }
 
 // AttachmentStore says where the bytes of attachments are kept: files in AttachmentsDir ("fs", the
 // default) or an S3-compatible bucket ("r2", Cloudflare R2). The keys are secrets.
@@ -237,6 +262,46 @@ func Load(getenv func(string) string) (Config, error) {
 			cfg.WebURL = strings.TrimRight(v, "/")
 		}
 	}
+	if v := getenv("SIGN_UP_OPEN"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			bad("SIGN_UP_OPEN", "must be true or false")
+		}
+		cfg.SignUpOpen = b
+	}
+	cfg.Mail = MailServer{
+		Host: strings.TrimSpace(getenv("SMTP_HOST")), Port: 587, Username: strings.TrimSpace(getenv("SMTP_USERNAME")),
+		Password: getenv("SMTP_PASSWORD"), From: strings.TrimSpace(getenv("MAIL_FROM")),
+	}
+	if v := strings.TrimSpace(getenv("SMTP_PORT")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 65535 {
+			bad("SMTP_PORT", "must be a port number, such as 587 or 465")
+		} else {
+			cfg.Mail.Port = n
+		}
+	}
+	if cfg.Mail.Host != "" {
+		if _, err := mail.ParseAddress(cfg.Mail.From); err != nil {
+			bad("MAIL_FROM", "is required with SMTP_HOST: an address such as calmnote <no-reply@example.com>")
+		}
+		if cfg.WebURL == "" {
+			bad("WEB_URL", "is required with SMTP_HOST: the links in the emails open the web version")
+		}
+		if (cfg.Mail.Username == "") != (cfg.Mail.Password == "") {
+			bad("SMTP_PASSWORD", "set both SMTP_USERNAME and SMTP_PASSWORD, or neither")
+		}
+	} else if cfg.SignUpOpen {
+		bad("SIGN_UP_OPEN", "needs SMTP_HOST: a new address is confirmed by email")
+	}
+	if v := getenv("PHONE_PUSH"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			bad("PHONE_PUSH", "must be true or false")
+		}
+		cfg.PhonePush = b
+	}
+	cfg.ExpoAccessToken = strings.TrimSpace(getenv("EXPO_ACCESS_TOKEN"))
 	if v := getenv("GOOGLE_ISSUER"); v != "" {
 		if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			bad("GOOGLE_ISSUER", "must be an http or https URL")
@@ -363,6 +428,9 @@ func (c Config) LogValue() slog.Value {
 		slog.Any("attachment_store", c.Attachments),
 		slog.String("ai_provider", c.AIProvider),
 		slog.Bool("recall", c.EmbedURL != ""),
+		slog.Any("mail", c.Mail),
+		slog.Bool("sign_up_open", c.SignUpOpen),
+		slog.Bool("phone_push", c.PhonePush),
 	)
 }
 

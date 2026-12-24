@@ -102,6 +102,8 @@ var erase = []string{
 	`DELETE FROM user_items WHERE user_id = $1::uuid`,
 	`DELETE FROM push_subscriptions WHERE user_id = $1::uuid`,
 	`DELETE FROM push_sent WHERE user_id = $1::uuid`,
+	`DELETE FROM push_devices WHERE user_id = $1::uuid`,
+	`DELETE FROM email_tokens WHERE user_id = $1::uuid OR email = (SELECT email FROM users WHERE id = $1::uuid)`,
 	`DELETE FROM oauth_grants WHERE user_id = $1::uuid`,
 	`DELETE FROM oauth_codes WHERE user_id = $1::uuid`,
 	`DELETE FROM oauth_requests WHERE user_id = $1::uuid`,

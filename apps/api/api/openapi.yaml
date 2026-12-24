@@ -218,6 +218,185 @@ paths:
           $ref: "#/components/responses/UpgradeRequired"
         "500":
           $ref: "#/components/responses/Internal"
+  /v1/auth/options:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    get:
+      operationId: authOptions
+      summary: Which ways to get into an account this server offers
+      description: |
+        `sign_up`: anyone may create an account with an email address. `password_reset`: a link to
+        choose a new password can be sent. The four routes below answer 404 when theirs is off.
+      tags:
+        - auth
+      security: []
+      responses:
+        "200":
+          description: The options
+          headers: *a1
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - sign_up
+                  - password_reset
+                properties:
+                  sign_up:
+                    type: boolean
+                  password_reset:
+                    type: boolean
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/sign-up:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: requestSignUp
+      summary: Email a link that creates an account
+      description: |
+        The answer is the same whether or not the address has an account (the owner of the address is
+        told by email). The link opens the web version, works once and for 24 hours. A server with no
+        room for another account answers `409 account_limit_reached` at once. Limited per address on
+        the network and per email address.
+      tags:
+        - auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailLinkRequest"
+      responses:
+        "202":
+          description: An email is on its way (when the address can get one)
+          headers: *a1
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "409":
+          $ref: "#/components/responses/TeamConflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/sign-up/confirm:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: confirmSignUp
+      summary: Create the account of a sign-up link and sign in
+      description: |
+        A refusal other than `404 email_link_invalid` (a weak password, no room on the server) leaves
+        the link usable.
+      tags:
+        - auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailLinkConfirm"
+      responses:
+        "201":
+          description: The account exists and is signed in
+          headers: *a1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/EmailLinkInvalid"
+        "409":
+          $ref: "#/components/responses/TeamConflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/reset:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: requestPasswordReset
+      summary: Email a link to choose a new password
+      description: |
+        The answer is the same whether or not the address has an account. The link opens the web
+        version, works once and for one hour. Limited per address on the network and per email address.
+      tags:
+        - auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailLinkRequest"
+      responses:
+        "202":
+          description: An email is on its way (when the address has an account)
+          headers: *a1
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/reset/confirm:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: confirmPasswordReset
+      summary: Set a new password with a reset link
+      description: Ends every session of the account; every device signs in again with the new password.
+      tags:
+        - auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailLinkConfirm"
+      responses:
+        "204":
+          description: The password is changed
+          headers: *a1
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/EmailLinkInvalid"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
   /v1/auth/password:
     parameters:
       - $ref: "#/components/parameters/ClientVersion"
@@ -2338,7 +2517,7 @@ paths:
         required: true
         schema:
           type: string
-          enum: [reminder, pin, template, task, page, style]
+          enum: [reminder, pin, template, task, page, style, done]
       - name: item_id
         in: path
         required: true
@@ -2358,6 +2537,8 @@ paths:
         is later), `remind` (minutes before the start, or null), `repeat` (`none`, `daily`, `weekdays`,
         `weekly`, `monthly`), `list`, `priority`,
         `done_day`, `note_id` and `item_key` (a note, and optionally one of its checklist items), `created_at`, and `parent` (the task this is a step of: a step has no day, time, repeat or note of its own), `order` (0..1000000, the place the person gave the task among those without a time, or null).
+        done (a day a repeating task was completed): `task` (its uuid) and `day` (YYYY-MM-DD); the item id
+        is the task's id with its last eight digits replaced by the day (YYYYMMDD).
         Unknown fields are refused.
       tags:
         - items
@@ -2681,6 +2862,88 @@ paths:
           $ref: "#/components/responses/UpgradeRequired"
         "500":
           $ref: "#/components/responses/Internal"
+  /v1/push/phone:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    put:
+      operationId: phoneRegister
+      summary: Register this phone for push notifications
+      description: |
+        `token` is the phone's Expo push token. The phone belongs to the session that registers it and
+        gets nothing once that session has ended. It is woken silently when a task or a reminder
+        changed on another device, and told (without any text of the note) about new notices. Only
+        present when the server has phone push turned on; otherwise both routes answer 404.
+      tags:
+        - push
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+                - platform
+              properties:
+                token:
+                  type: string
+                  maxLength: 200
+                platform:
+                  type: string
+                  enum: [android, ios]
+                language:
+                  type: string
+                  enum: [en, vi]
+              additionalProperties: false
+      responses:
+        "204":
+          description: Registered
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/push/phone/remove:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+      - $ref: "#/components/parameters/ClientPlatform"
+    post:
+      operationId: phoneUnregister
+      summary: Stop sending push notifications to a phone
+      description: Removing a phone that is not registered is not an error.
+      tags:
+        - push
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+              additionalProperties: false
+      responses:
+        "204":
+          description: Removed
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "500":
+          $ref: "#/components/responses/Internal"
   /v1/push/unsubscribe:
     parameters:
       - $ref: "#/components/parameters/ClientVersion"
@@ -2897,6 +3160,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorBody"
+    EmailLinkInvalid:
+      description: "`email_link_invalid`: an unknown, used or expired link (not told apart); or the server does not offer this"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
     TeamConflict:
       description: |
         `team_limit_reached`, `account_limit_reached`, `account_exists`, `invitation_limit_reached`,
@@ -3021,6 +3290,7 @@ components:
         - team_limit_reached
         - account_limit_reached
         - account_exists
+        - email_link_invalid
         - invitation_invalid
         - invitation_limit_reached
         - already_member
@@ -3846,6 +4116,34 @@ components:
           type: string
           format: date-time
       additionalProperties: false
+    EmailLinkRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          maxLength: 320
+        language:
+          type: string
+          enum: [en, vi]
+          description: The language of the email (en when left out)
+      additionalProperties: false
+    EmailLinkConfirm:
+      type: object
+      required:
+        - token
+        - password
+      properties:
+        token:
+          type: string
+          maxLength: 100
+          description: The last part of the link in the email
+        password:
+          type: string
+          minLength: 12
+          maxLength: 1024
+      additionalProperties: false
     InvitationAccept:
       type: object
       required:
@@ -4342,7 +4640,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [reminder, pin, template, task, page, style]
+          enum: [reminder, pin, template, task, page, style, done]
         id:
           type: string
           format: uuid

@@ -31,6 +31,13 @@ async function device(browser: Browser): Promise<Page> {
   return page;
 }
 
+/** Opens the app again and waits for its list: counting before that would always find nothing. */
+async function reload(page: Page): Promise<void> {
+  await page.reload();
+  await expect(page.locator("nav.nav")).toBeVisible();
+  await page.waitForTimeout(1500); // what changed elsewhere comes with the first sync
+}
+
 test.describe.configure({ mode: "serial" });
 
 test.describe("Signing in", () => {
@@ -104,7 +111,7 @@ test.describe("Two devices of one person", () => {
     await expect
       .poll(
         async () => {
-          await b.reload();
+          await reload(b);
           return b.getByRole("button", { name: "Sync task from A" }).count();
         },
         { timeout: 45_000, intervals: [2000] },
@@ -116,7 +123,7 @@ test.describe("Two devices of one person", () => {
     await expect
       .poll(
         async () => {
-          await a.reload();
+          await reload(a);
           return a
             .locator('button.tick[aria-label="Sync task from A"][aria-pressed="true"]')
             .count();
@@ -148,7 +155,7 @@ test.describe("Two devices of one person", () => {
       .poll(
         async () => {
           await b.goto("/#/notes");
-          await b.reload();
+          await reload(b);
           return b.locator("a.link-row", { hasText: "Shared across devices" }).count();
         },
         { timeout: 60_000, intervals: [2500] },
@@ -176,7 +183,7 @@ test.describe("Two devices of one person", () => {
       .poll(
         async () => {
           await b.goto("/#/notes");
-          await b.reload();
+          await reload(b);
           return b.locator("a.link-row", { hasText: "Live note" }).count();
         },
         { timeout: 60_000, intervals: [2500] },
@@ -204,7 +211,7 @@ test.describe("Without a connection", () => {
     const b = await device(browser);
     // let the service worker keep the app's files before the connection goes
     await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
-    await a.reload();
+    await reload(a);
     await a.context().setOffline(true);
 
     await quickAdd(a, "Made while offline");
@@ -217,7 +224,7 @@ test.describe("Without a connection", () => {
 
     // the data is on this device: it is still there after the page is opened again, offline
     await a.waitForTimeout(2500); // the browser's copy of the database is saved shortly after a change
-    await a.reload();
+    await reload(a);
     await expect(a.locator('button.tick[aria-label="Made while offline"]')).toBeVisible();
 
     // the connection returns: the banner goes and the other device gets the task
@@ -226,7 +233,7 @@ test.describe("Without a connection", () => {
     await expect
       .poll(
         async () => {
-          await b.reload();
+          await reload(b);
           return b.locator('button.tick[aria-label="Made while offline"]').count();
         },
         { timeout: 60_000, intervals: [2000] },
@@ -258,9 +265,16 @@ test.describe("Note links", () => {
 
     // a visitor with no account opens it
     const visitor = await (await browser.newContext({ locale: "en-US" })).newPage();
-    await visitor.goto(address);
-    await expect(visitor.getByRole("heading", { name: "Shared by link" })).toBeVisible();
-    await expect(visitor.getByText("Readable by anyone with the address")).toBeVisible();
+    // (the page shows what the server had when it opened, and on a slow machine the text can still be on
+    // its way: open it again until it is there)
+    await expect(async () => {
+      await visitor.goto(address);
+      await visitor.reload();
+      await expect(visitor.getByRole("heading", { name: "Shared by link" })).toBeVisible();
+      await expect(visitor.getByText("Readable by anyone with the address")).toBeVisible({
+        timeout: 3000,
+      });
+    }).toPass({ timeout: 45_000 });
     await expect(visitor.getByText("Read only")).toBeVisible();
     await expect(visitor.locator("nav.nav")).toHaveCount(0); // nothing of the app around it
     await expect(visitor.locator("iframe")).toHaveCount(0);

@@ -13,6 +13,8 @@ import { SyncWarningsSection } from "../src/components/sync-warnings";
 import { createLargeTestNote } from "../src/dev-tools";
 import { sendReport } from "../src/sync/diagnostics-send";
 import { readLog, reportFor } from "../src/diagnostics";
+import { ensureNotificationPermission } from "../src/expo-reminders";
+import { phonePushAvailable, unregisterPhone } from "../src/phone-push";
 import type { LanguageSetting, ThemeSetting } from "../src/store";
 import { useStore, useStoreQuery, useT } from "../src/store/provider";
 import { useNotices, useSession, useSyncStatus } from "../src/sync/provider";
@@ -42,6 +44,16 @@ export default function SettingsSheet() {
     router.push(href);
   };
   const summaryOn = useStoreQuery((s) => s.getSetting("morningSummary")) !== "off";
+  const pushOn = useStoreQuery((s) => s.getSetting("phonePush")) !== "off";
+  const togglePush = () => {
+    store.setSetting("phonePush", pushOn ? "off" : "on"); // turned on: usePhonePush registers
+    if (pushOn) void unregisterPhone(api);
+    else {
+      void ensureNotificationPermission(t("remindersChannel")).then((ok) => {
+        if (!ok) Alert.alert(t("notificationsOffPush"));
+      });
+    }
+  };
   const nextRemind = () => {
     const next = REMIND_CYCLE[(REMIND_CYCLE.indexOf(remind) + 1) % REMIND_CYCLE.length] ?? null;
     store.setSetting("defaultRemind", next === null ? "none" : String(next));
@@ -146,6 +158,16 @@ export default function SettingsSheet() {
           t("morningSummary"),
           () => store.setSetting("morningSummary", summaryOn ? "off" : "on"),
           summaryOn ? t("on") : t("off"),
+        )}
+        {phonePushAvailable() && state === "signed_in" && (
+          <>
+            <Divider inset={14} />
+            {link("smartphone", t("phonePush"), togglePush, pushOn ? t("on") : t("off"))}
+            <Text style={{ fontSize: 13, color: p.textMuted, paddingHorizontal: 14 }}>
+              {t("phonePushHint")}
+            </Text>
+            <View style={{ height: 12 }} />
+          </>
         )}
       </Card>
 

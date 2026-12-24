@@ -4,97 +4,33 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useStore, useT } from "../../mobile/src/store/provider";
-import { isDoneOn, rangeLabel, toDay } from "../../mobile/src/tasks/dates";
+import { isDoneOn, rangeLabel } from "../../mobile/src/tasks/dates";
 import { todayGroups } from "../../mobile/src/tasks/groups";
 import { completeTask } from "../../mobile/src/tasks/link";
+import type { Task } from "../../mobile/src/tasks/model";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
+import {
+  afterEnd,
+  announce,
+  loadPlan,
+  loadTimer,
+  minutesFrom,
+  savePlan,
+  saveTimer,
+  type Plan,
+  type Timer,
+} from "./focus-timer";
 import { Icon } from "./ui";
 
-const KEY = "note.focus";
-const PLAN_KEY = "note.focus.plan";
 const FOCUS_TASK_KEY = "note.focus.task";
-
-/** How long a work session and a rest last, in minutes. */
-interface Plan {
-  work: number;
-  rest: number;
-}
-const DEFAULT_PLAN: Plan = { work: 25, rest: 5 };
-const LIMITS = { work: { min: 1, max: 180 }, rest: { min: 1, max: 60 } } as const;
 const PRESETS = { work: [15, 25, 45, 60], rest: [5, 10, 15] } as const;
-
-/** A whole number of minutes inside the limits, or null when the text is not one. */
-export function minutesFrom(text: string, kind: keyof Plan): number | null {
-  if (!/^\d{1,3}$/.test(text.trim())) return null;
-  const n = Number(text);
-  return n >= LIMITS[kind].min && n <= LIMITS[kind].max ? n : null;
-}
-
-function loadPlan(): Plan {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PLAN_KEY) ?? "null") as Partial<Plan> | null;
-    return {
-      work: minutesFrom(String(raw?.work), "work") ?? DEFAULT_PLAN.work,
-      rest: minutesFrom(String(raw?.rest), "rest") ?? DEFAULT_PLAN.rest,
-    };
-  } catch {
-    return DEFAULT_PLAN;
-  }
-}
-
-interface Timer {
-  mode: "work" | "rest";
-  /** When it ends (ms), or null while paused. */
-  endsAt: number | null;
-  /** Seconds left while paused. */
-  left: number;
-  /** Work sessions finished today. */
-  sessions: number;
-  day: string;
-}
-
-const today = () => toDay(new Date());
-
-function load(plan: Plan): Timer {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Timer | null;
-    if (raw && raw.day === today()) {
-      // a saved idle timer never holds more than the current length (the lengths may have changed)
-      const full = (raw.mode === "work" ? plan.work : plan.rest) * 60;
-      return raw.endsAt === null ? { ...raw, left: Math.min(raw.left, full) } : raw;
-    }
-  } catch {
-    // an unreadable saved timer starts afresh
-  }
-  return { mode: "work", endsAt: null, left: plan.work * 60, sessions: 0, day: today() };
-}
-
-/** A short chime when a session ends (no sound file needed). */
-function chime(): void {
-  try {
-    const ctx = new AudioContext();
-    for (const [i, freq] of [660, 880].entries()) {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.frequency.value = freq;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.25);
-      g.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + i * 0.25 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.25 + 0.4);
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + i * 0.25);
-      o.stop(ctx.currentTime + i * 0.25 + 0.45);
-    }
-  } catch {
-    // no audio in this browser: the notification and the title still tell
-  }
-}
 
 export function FocusPage() {
   const { t, lang } = useT();
   const store = useStore();
   const { tasks, today: day } = useTasks();
   const [plan, setPlan] = useState<Plan>(loadPlan);
-  const [timer, setTimer] = useState<Timer>(() => load(plan));
+  const [timer, setTimer] = useState<Timer>(() => loadTimer(plan));
   const [now, setNow] = useState(Date.now());
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   // a task sent here with the F key goes first (once)
@@ -108,23 +44,23 @@ export function FocusPage() {
     }
   });
 
-  const queue = useMemo(
-    () =>
-      todayGroups(tasks, day)
-        .filter((g) => g.key !== "done")
-        .flatMap((g) => g.tasks)
-        .filter((x) => !isDoneOn(x, day) && !skipped.has(x.id))
-        .sort((a, b) => Number(b.id === chosen) - Number(a.id === chosen)),
-    [tasks, day, skipped, chosen],
-  );
+  const queue = useMemo(() => {
+    const open = (x: Task) => !isDoneOn(x, day) && !skipped.has(x.id);
+    const first = tasks.filter((x) => x.id === chosen && open(x)); // it may be on another day, or none
+    const rest = todayGroups(tasks, day)
+      .filter((g) => g.key !== "done")
+      .flatMap((g) => g.tasks)
+      .filter((x) => x.id !== chosen && open(x));
+    return [...first, ...rest];
+  }, [tasks, day, skipped, chosen]);
   const current = queue[0];
 
   const total = (timer.mode === "work" ? plan.work : plan.rest) * 60;
   const left =
     timer.endsAt === null ? timer.left : Math.max(0, Math.ceil((timer.endsAt - now) / 1000));
 
-  useEffect(() => localStorage.setItem(KEY, JSON.stringify(timer)), [timer]);
-  useEffect(() => localStorage.setItem(PLAN_KEY, JSON.stringify(plan)), [plan]);
+  useEffect(() => saveTimer(timer), [timer]);
+  useEffect(() => savePlan(plan), [plan]);
   useEffect(() => {
     if (timer.endsAt === null) return;
     const id = setInterval(() => setNow(Date.now()), 250);
@@ -134,18 +70,8 @@ export function FocusPage() {
   // The session ends: a chime and a notification, then the other kind of session waits to start.
   useEffect(() => {
     if (timer.endsAt === null || left > 0) return;
-    chime();
-    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-      new Notification(timer.mode === "work" ? t("webFocusRest") : t("webFocusBack"));
-    }
-    const nextMode = timer.mode === "work" ? "rest" : "work";
-    setTimer({
-      mode: nextMode,
-      endsAt: null,
-      left: (nextMode === "work" ? plan.work : plan.rest) * 60,
-      sessions: timer.sessions + (timer.mode === "work" ? 1 : 0),
-      day: timer.day,
-    });
+    announce(timer.mode === "work" ? t("webFocusRest") : t("webFocusBack"));
+    setTimer(afterEnd(timer, plan));
   }, [left, timer, plan, t]);
 
   useEffect(() => {

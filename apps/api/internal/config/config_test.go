@@ -366,3 +366,40 @@ func TestAttachmentStoreKeysNeverShowInLogsOrFormatting(t *testing.T) {
 		}
 	}
 }
+
+func TestMailAndSignUpSettings(t *testing.T) {
+	base := map[string]string{"DATABASE_URL": "postgres://u:p@h/db", "WEB_URL": "https://notes.example.com/"}
+	with := func(extra map[string]string) map[string]string {
+		m := map[string]string{}
+		for _, src := range []map[string]string{base, extra} {
+			for k, v := range src {
+				m[k] = v
+			}
+		}
+		return m
+	}
+	full := with(map[string]string{"SMTP_HOST": "smtp.example.com", "SMTP_USERNAME": "u", "SMTP_PASSWORD": "MAILSECRET",
+		"MAIL_FROM": "calmnote <no-reply@example.com>", "SIGN_UP_OPEN": "true", "PHONE_PUSH": "true", "EXPO_ACCESS_TOKEN": "EXPOSECRET"})
+	cfg, err := Load(env(full))
+	if err != nil || cfg.Mail.Port != 587 || !cfg.SignUpOpen || !cfg.PhonePush {
+		t.Fatalf("%+v %v", cfg, err)
+	}
+	for _, out := range []string{fmt.Sprintf("%v", cfg), fmt.Sprintf("%+v", cfg), fmt.Sprintf("%#v", cfg), fmt.Sprintf("%#v", cfg.Mail), cfg.LogValue().String()} {
+		if strings.Contains(out, "SECRET") {
+			t.Errorf("a secret leaked into %q", out)
+		}
+	}
+	if cfg, err := Load(env(base)); err != nil || cfg.Mail.Host != "" || cfg.SignUpOpen {
+		t.Errorf("everything is off by default: %v", err)
+	}
+	for name, c := range map[string][2]string{
+		"MAIL_FROM": {"MAIL_FROM", ""}, "WEB_URL": {"WEB_URL", ""}, "SMTP_PASSWORD": {"SMTP_PASSWORD", ""},
+		"SMTP_PORT": {"SMTP_PORT", "mail"}, "SIGN_UP_OPEN": {"SMTP_HOST", ""},
+	} {
+		m := with(full)
+		m[c[0]] = c[1]
+		if _, err := Load(env(m)); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s=%q: %v", c[0], c[1], err)
+		}
+	}
+}

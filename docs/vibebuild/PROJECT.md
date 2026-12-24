@@ -7,7 +7,7 @@ Mode when created: empty
 - What: Note app for personal and team notes, easy-to-use UI, sync across many devices, real-time co-editing [user]
 - Users: Small teams, about 10 users in total; a user can belong to several teams (creates at most 3); invite-only accounts [decided: project-plan]
 - Goals: Easy to use; sync across many devices; offline use that syncs when network returns; voice assistant; iOS and Android; Vietnamese and English UI and voice; AI answers over notes the user can read [decided: project-plan]
-- Out of scope: end-to-end encryption; web and desktop apps in the first release (the Go API is built client-agnostic so a web app can use it later) [user]; billing and paid plans; open public sign-up; scale beyond about 10 users; push notifications [decided: project-plan]
+- Out of scope: end-to-end encryption; web and desktop apps in the first release (the Go API is built client-agnostic so a web app can use it later) [user]; billing and paid plans; scale beyond about 10 users [decided: project-plan]. Open sign-up and phone push were out of scope until the user asked for them [user, 2026-12-23]; both exist and are off until the server is set up for them (docs/runbook.md)
 
 ## Stack and structure
 - Languages: TypeScript (strict) for the app and shared types; Go for the server (from P3a; the P1 dev server stays Node and is deleted) [user]

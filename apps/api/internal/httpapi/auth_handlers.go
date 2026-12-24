@@ -88,6 +88,7 @@ func (r *Router) registerAuth() {
 	r.Register(Spec{Method: http.MethodPost, Path: "/v1/auth/password", Permission: Authenticated, Handler: r.changePassword, BodyLimit: passwordBodyLimit})
 	r.Register(Spec{Method: http.MethodGet, Path: "/v1/me", Permission: Authenticated, Handler: r.me})
 	r.registerGoogle()
+	r.registerSignup()
 }
 
 // statusWriter records the status Authboss wrote, so the throttle can count failures and successes.

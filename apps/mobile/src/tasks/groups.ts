@@ -1,5 +1,5 @@
 /** Sorting and grouping tasks for the Checklist screen. */
-import { addDays, isDoneOn, isOnDay } from "./dates";
+import { isDoneOn, isOnDay } from "./dates";
 import type { Task } from "./model";
 
 export type Filter = "today" | "upcoming" | "nodate";
@@ -55,12 +55,11 @@ export function todayGroups(tasks: Task[], today: string): Group[] {
   return out.filter((g) => g.tasks.length > 0);
 }
 
-/** Tasks after today, one group per day (the next 30 days). */
+/** Tasks after today, one group per day, however far away. */
 export function upcomingGroups(tasks: Task[], today: string): Group[] {
   const byDay = new Map<string, Task[]>();
   for (const t of tasks) {
     if (t.day === null || t.day <= today || isDoneOn(t, t.day)) continue;
-    if (t.day > addDays(today, 30)) continue;
     (byDay.get(t.day) ?? byDay.set(t.day, []).get(t.day)!).push(t);
   }
   return [...byDay.keys()]

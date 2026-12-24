@@ -6,7 +6,8 @@
 import { useEffect } from "react";
 import { useStore } from "../../mobile/src/store/provider";
 import { resolveLanguage, translate } from "../../mobile/src/i18n";
-import { isDoneOn, isOnDay, toDay } from "../../mobile/src/tasks/dates";
+import { addDays, isDoneOn, isOnDay, rangeLabel, toDay } from "../../mobile/src/tasks/dates";
+import { relativeDay } from "../../mobile/src/tasks/format";
 import { dueReminders } from "./reminders-due";
 
 const FIRED = "note.fired";
@@ -19,13 +20,15 @@ export function askNotifications(): Promise<unknown> {
   return typeof Notification === "undefined" ? Promise.resolve() : Notification.requestPermission();
 }
 
-function firedToday(): Set<string> {
+function firedKeys(): Set<string> {
   try {
     const raw = JSON.parse(localStorage.getItem(FIRED) ?? "{}") as {
-      day?: string;
       keys?: string[];
     };
-    return raw.day === toDay(new Date()) ? new Set(raw.keys ?? []) : new Set();
+    // each key ends with its task's day: those of past days are not needed any more (yesterday's
+    // are kept, for a reminder that came just before midnight)
+    const since = addDays(toDay(new Date()), -1);
+    return new Set((raw.keys ?? []).filter((k) => k.slice(-10) >= since));
   } catch {
     return new Set();
   }
@@ -33,7 +36,7 @@ function firedToday(): Set<string> {
 
 function remember(keys: Set<string>): void {
   try {
-    localStorage.setItem(FIRED, JSON.stringify({ day: toDay(new Date()), keys: [...keys] }));
+    localStorage.setItem(FIRED, JSON.stringify({ keys: [...keys] }));
   } catch {
     // storage is full or blocked: a reminder may then show twice, which is acceptable
   }
@@ -66,11 +69,20 @@ export function useReminders(): void {
             { tag: "morning" },
           );
       }
-      const fired = firedToday();
+      const fired = firedKeys();
       const due = dueReminders(store.listTasks(), new Date(), fired);
       for (const d of due) {
         fired.add(d.key);
-        new Notification(d.task.title, { tag: d.key });
+        const lang = resolveLang(store.getSetting("language"));
+        new Notification(d.task.title, {
+          tag: d.key,
+          body: [
+            d.day === toDay(now) ? "" : relativeDay(lang, d.day, toDay(now)),
+            rangeLabel(d.task, lang),
+          ]
+            .filter(Boolean)
+            .join(", "),
+        });
       }
       if (due.length > 0) remember(fired);
     };

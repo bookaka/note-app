@@ -1,11 +1,12 @@
 /**
  * Sign-in with email and password, or "I have an invitation": a team invitation code, an email and
- * a new password create the account and sign in. Development builds also show the server address.
+ * a new password create the account and sign in. When the server can send email, a new account or a
+ * forgotten password goes through a link that opens on the web; then the person signs in here. Development builds also show the server address.
  * After either, if this device has notes made before signing in, the upload dialog asks about them.
  */
 import { type Palette, usePalette } from "../src/ui/theme";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../src/ui/text";
 import { GuestUploadDialog, hasGuestRows } from "../src/components/guest-upload-dialog";
@@ -15,16 +16,42 @@ import { newPasswordProblem } from "../src/password-rule";
 import { useStore, useT } from "../src/store/provider";
 import { ApiError } from "../src/sync/api";
 import { GOOGLE_REDIRECT } from "../src/sync/google";
+import type { AuthOptions } from "../src/sync/session";
 import { serverUrl, useSession } from "../src/sync/provider";
 import { newPkce, runGoogle } from "../src/sync/use-google";
 import { TeamsClient, extractCode } from "../src/sync/teams";
 
+type Mode = "sign-in" | "invited" | "sign-up" | "reset";
+const TITLE: Record<Mode, MessageKey> = {
+  "sign-in": "signIn",
+  invited: "createAccount",
+  "sign-up": "createAccount",
+  reset: "forgotTitle",
+};
+
 export default function SignInScreen() {
   const styles = useStyles();
-  const { t } = useT();
+  const { t, lang } = useT();
   const store = useStore();
   const { session, api, email: knownEmail, setServerUrl } = useSession();
-  const [invited, setInvited] = useState(false);
+  // sign in; an account with an invitation code; or an email with a link (new account, new password)
+  const [mode, setMode] = useState<Mode>("sign-in");
+  const invited = mode === "invited";
+  const byEmail = mode === "sign-up" || mode === "reset";
+  const [sent, setSent] = useState(false);
+  const [options, setOptions] = useState<AuthOptions | null>(null);
+  useEffect(() => {
+    let here = true;
+    void session.authOptions().then((o) => here && setOptions(o));
+    return () => {
+      here = false;
+    };
+  }, [session]);
+  const go = (to: Mode) => {
+    setMode(to);
+    setSent(false);
+    setError(null);
+  };
   const [code, setCode] = useState("");
   const [again, setAgain] = useState("");
   const [teamName, setTeamName] = useState<string | null>(null);
@@ -40,6 +67,11 @@ export default function SignInScreen() {
     setError(null);
     try {
       if (__DEV__) setServerUrl(server);
+      if (byEmail) {
+        await session.requestEmailLink(mode, email, lang);
+        setSent(true);
+        return;
+      }
       if (invited) {
         const c = extractCode(code);
         if (!c) {
@@ -105,9 +137,33 @@ export default function SignInScreen() {
     );
   };
 
+  const link = (label: MessageKey, to: Mode) => (
+    <Pressable style={styles.switch} onPress={() => go(to)} accessibilityRole="button">
+      <Text style={styles.link}>{t(label)}</Text>
+    </Pressable>
+  );
+
+  if (byEmail && sent) {
+    return (
+      <View style={styles.screen}>
+        <Text style={styles.title}>{t("checkEmailTitle")}</Text>
+        <Text accessibilityLiveRegion="polite">
+          {t(mode === "sign-up" ? "checkEmailSignUp" : "checkEmailReset", { email: email.trim() })}
+        </Text>
+        <Text style={styles.hint}>{t("checkEmailThenApp")}</Text>
+        <Pressable style={styles.button} onPress={() => go("sign-in")} accessibilityRole="button">
+          <Text style={styles.buttonText}>{t("backToSignIn")}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>{t(invited ? "createAccount" : "signIn")}</Text>
+      <Text style={styles.title}>{t(TITLE[mode])}</Text>
+      {byEmail && (
+        <Text style={styles.hint}>{t(mode === "sign-up" ? "signUpHint" : "forgotHint")}</Text>
+      )}
       {__DEV__ && (
         <TextInput
           style={styles.input}
@@ -146,15 +202,17 @@ export default function SignInScreen() {
         keyboardType="email-address"
         autoComplete="email"
       />
-      <TextInput
-        style={styles.input}
-        value={password}
-        onChangeText={setPassword}
-        placeholder={t(invited ? "newPassword" : "password")}
-        secureTextEntry
-        autoComplete={invited ? "new-password" : "password"}
-        onSubmitEditing={() => void submit()}
-      />
+      {!byEmail && (
+        <TextInput
+          style={styles.input}
+          value={password}
+          onChangeText={setPassword}
+          placeholder={t(invited ? "newPassword" : "password")}
+          secureTextEntry
+          autoComplete={invited ? "new-password" : "password"}
+          onSubmitEditing={() => void submit()}
+        />
+      )}
       {invited && (
         <TextInput
           style={styles.input}
@@ -174,9 +232,11 @@ export default function SignInScreen() {
         disabled={busy}
         accessibilityRole="button"
       >
-        <Text style={styles.buttonText}>{t(invited ? "createAccount" : "signIn")}</Text>
+        <Text style={styles.buttonText}>
+          {t(byEmail ? "sendLink" : invited ? "createAccount" : "signIn")}
+        </Text>
       </Pressable>
-      {!invited && (
+      {mode === "sign-in" && (
         <Pressable
           style={[styles.google, busy && styles.busy]}
           onPress={() => void google()}
@@ -186,16 +246,15 @@ export default function SignInScreen() {
           <Text style={styles.googleText}>{t("signInWithGoogle")}</Text>
         </Pressable>
       )}
-      <Pressable
-        style={styles.switch}
-        onPress={() => {
-          setInvited(!invited);
-          setError(null);
-        }}
-        accessibilityRole="button"
-      >
-        <Text style={styles.link}>{t(invited ? "haveAccount" : "haveInvitation")}</Text>
-      </Pressable>
+      {mode === "sign-in" ? (
+        <>
+          {options?.passwordReset && link("forgotPassword", "reset")}
+          {options?.signUp && link("createAccount", "sign-up")}
+          {link("haveInvitation", "invited")}
+        </>
+      ) : (
+        link(byEmail ? "backToSignIn" : "haveAccount", "sign-in")
+      )}
       <GuestUploadDialog
         visible={askUpload}
         onClose={() => {

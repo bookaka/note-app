@@ -241,18 +241,21 @@ export function parseQuickAdd(input: string, today: string): Parsed {
     return hour <= 23 && minute <= 59 ? { hour, minute } : null;
   };
   const rangeRe = new RegExp(
-    `${L}(\\d{1,2})${part}?\\s*[-–—]\\s*(\\d{1,2})${part}?(?:\\s?(${PERIOD}))?${R}`,
+    `${L}(\\d{1,2})${part}?(?:\\s?(${PERIOD}))?(?:\\s*[-–—]\\s*|\\s+(?:to|đ[eế]n|t[oớ]i)\\s+)(\\d{1,2})${part}?(?:\\s?(${PERIOD}))?${R}`,
     "iu",
   );
   take(rangeRe, "time", (m) => {
     if (!marker.test(m[0].replace(/\d+/g, ""))) return false;
     const a = hm(m[1]!, m[2], m[3]);
-    const b = hm(m[4]!, m[5], m[6]);
+    const b = hm(m[5]!, m[6], m[7]);
     if (!a || !b) return false;
-    const period = m[7];
-    const end = to24(b.hour, period) * 60 + b.minute;
-    let start = to24(a.hour, period) * 60 + a.minute;
-    if (start >= end && start >= 12 * 60) start -= 12 * 60;
+    // "3pm-4pm" says both halves; "9-10am" and "3pm-4" say one, which then goes for both
+    const own = m[4];
+    const last = m[8];
+    let end = to24(b.hour, last ?? own) * 60 + b.minute;
+    let start = to24(a.hour, own ?? last) * 60 + a.minute;
+    if (!own && start >= end && start >= 12 * 60) start -= 12 * 60;
+    if (!last && own && end <= start) end += 12 * 60; // "11am-1"
     if (start >= end || end > 1439) return false;
     out.startMin = start;
     out.endMin = end;

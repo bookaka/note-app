@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { CalendarPage } from "./calendar";
 import { ChecklistPage, openNewTask } from "./checklist";
+import { ChoosePasswordPage, RequestLinkPage } from "./email-link";
 import { Landing, Login } from "./landing";
 import { NotePage } from "./note";
 import { NotesPage } from "./notes";
@@ -25,13 +26,25 @@ import { showToast } from "./toast";
 import { bannerOf, PENDING_SHOWN_AFTER_MS } from "../../mobile/src/sync/banner";
 import { statusKey } from "../../mobile/src/sync/status-text";
 import { Toasts } from "./toast";
-import { Icon, go } from "./ui";
+import { useFocusAlarm } from "./focus-timer";
+import { openNewNote } from "./new-note";
+import { TaskSheet } from "./task-sheet";
+import type { Task } from "../../mobile/src/tasks/model";
+import { Icon, dialogOpen, go } from "./ui";
 
 declare const __PREVIEW__: boolean;
 
+/** A part of the address, decoded; one that was cut or typed wrong ("%") is taken as it is. */
+function decodePart(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
 function useRoute(): string[] {
-  const read = () =>
-    location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  const read = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodePart);
   const [route, setRoute] = useState(read);
   useEffect(() => {
     const on = () => setRoute(read());
@@ -67,6 +80,8 @@ function useShortcuts(openPalette: () => void, openHelp: () => void): void {
     let goPending = 0;
     const on = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
+      // a dialog is open: its own keys work, the app's behind it wait
+      if (dialogOpen()) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         openPalette();
@@ -107,7 +122,7 @@ function useShortcuts(openPalette: () => void, openHelp: () => void): void {
         setTimeout(openNewTask, 80);
       } else if (k === "n") {
         e.preventDefault();
-        location.hash = `#/note/${store.createNote({}).id}`;
+        openNewNote(store);
       }
     };
     window.addEventListener("keydown", on);
@@ -163,6 +178,8 @@ function Shell({ route }: { route: string[] }) {
     () => setHelpOpen(true),
   );
   useReminders();
+  useFocusAlarm(route[0] !== "focus");
+  const [task, setTask] = useState<Task | null>(null);
   const store = useStore();
   useEffect(() => watchOcr(store), [store]);
   const { email, syncNow } = useSession();
@@ -252,7 +269,8 @@ function Shell({ route }: { route: string[] }) {
         {page === "teams" && <TeamsPage />}
         {page === "team" && route[1] && <TeamPage key={route[1]} id={route[1]} />}
       </main>
-      {paletteOpen && <Palette onClose={() => setPaletteOpen(false)} />}
+      {paletteOpen && <Palette onClose={() => setPaletteOpen(false)} onOpenTask={setTask} />}
+      {task && <TaskSheet key={task.id} task={task} onClose={() => setTask(null)} />}
       {helpOpen && <ShortcutsSheet onClose={() => setHelpOpen(false)} />}
     </div>
   );
@@ -297,17 +315,34 @@ export function App() {
       </>
     );
   }
+  // the links of the emails: they work whether or not this browser is signed in
+  if ((route[0] === "confirm" || route[0] === "reset") && route[1]) {
+    return (
+      <>
+        <ChoosePasswordPage
+          key={route[1]}
+          kind={route[0] === "confirm" ? "sign-up" : "reset"}
+          token={route[1]}
+        />
+        <Toasts />
+      </>
+    );
+  }
   const visitor = state !== "signed_in" && !__PREVIEW__;
   return (
     <>
       {visitor ? (
         route[0] === "login" ? (
           <Login />
+        ) : route[0] === "forgot" ? (
+          <RequestLinkPage kind="reset" />
+        ) : route[0] === "sign-up" ? (
+          <RequestLinkPage kind="sign-up" />
         ) : (
           <Landing />
         )
       ) : (
-        <Shell route={route[0] === "login" ? [] : route} />
+        <Shell route={["login", "forgot", "sign-up"].includes(route[0] ?? "") ? [] : route} />
       )}
       <Toasts />
       <ConfirmHost />

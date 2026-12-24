@@ -26,7 +26,7 @@ import {
   type NoteVersion,
 } from "../../mobile/src/versions";
 import { useSession } from "./sync";
-import { Icon, Sheet } from "./ui";
+import { Icon, Sheet, isEnter } from "./ui";
 import { ask } from "./confirm";
 import { showToast } from "./toast";
 
@@ -332,7 +332,7 @@ export function CommentsPanel({ noteId, onClose }: { noteId: string; onClose: ()
             value={text}
             placeholder={t("writeComment")}
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && send()}
+            onKeyDown={(e) => isEnter(e) && send()}
           />
           <button className="btn" onClick={send} disabled={text.trim() === ""}>
             {t("send")}

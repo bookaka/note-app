@@ -78,6 +78,9 @@ type Deps struct {
 	Diagnostics        *diagnostics.Service // nil = the error report route is not mounted
 	Account            *account.Service     // nil = erasing one's own account is not mounted
 	TeamLimits         TeamLimiters         // rate limiters of the team routes; zero = the defaults
+	Signup             SignupService        // nil = no email links: sign-up and password reset are not mounted
+	SignupLimits       SignupLimiters       // rate limiters of those routes; zero = the defaults
+	Phones             PhoneService         // nil = the phone push routes are not mounted
 }
 
 // Router wraps the Gin engine. Routes are added only through Register.
@@ -92,6 +95,7 @@ type Router struct {
 	// reportLimiter limits how many error reports one person sends.
 	reportLimiter *auth.Limiter
 	teamLimits    TeamLimiters
+	signupLimits  SignupLimiters
 }
 
 // NewRouter builds the engine with the global middleware chain and the meta routes.
@@ -104,7 +108,7 @@ func NewRouter(deps Deps) *Router {
 		panic("httpapi: invalid trusted proxies: " + err.Error())
 	}
 
-	r := &Router{deps: deps, engine: engine, teamLimits: deps.TeamLimits}
+	r := &Router{deps: deps, engine: engine, teamLimits: deps.TeamLimits, signupLimits: deps.SignupLimits}
 	// Order matters: the logger wraps the recover step so a panicking request is still logged.
 	engine.Use(requestID(), r.logRequests(), r.recoverPanics(), r.cors(), r.VersionGate())
 	engine.NoRoute(func(c *gin.Context) { Fail(c, ErrNotFound()) })
@@ -165,6 +169,9 @@ func NewRouter(deps Deps) *Router {
 	}
 	if deps.Push != nil {
 		r.registerPush()
+	}
+	if deps.Phones != nil {
+		r.registerPhones()
 	}
 	if deps.Links != nil && deps.Notes != nil {
 		r.registerLinks()

@@ -18,6 +18,7 @@ import { Button, Card, Chip } from "../../src/ui/kit";
 import { PlaceField, type PlaceChoice } from "../../src/components/place-field";
 import { Sheet } from "../../src/ui/sheet";
 import { Subtasks } from "../../src/ui/subtasks";
+import { TaskHistory } from "../../src/ui/task-history";
 import { TimeFields } from "../../src/ui/time-fields";
 import { usePalette } from "../../src/ui/theme";
 import { useToast } from "../../src/ui/toast";
@@ -247,6 +248,10 @@ export default function TaskSheet() {
       })()}
 
       {!isNew && existing && <Subtasks parentId={existing.id} today={today} />}
+
+      {!isNew && existing && existing.repeat !== "none" && (
+        <TaskHistory task={existing} today={today} />
+      )}
 
       {linkedNote !== null && noteTitle !== undefined && (
         <Card>

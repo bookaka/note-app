@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { planChoices, shouldAutoPlan } from "../../mobile/src/tasks/plan";
-import { addDays, isDoneOn, rangeLabel } from "../../mobile/src/tasks/dates";
-import { longDate, relativeDay } from "../../mobile/src/tasks/format";
+import { addDays, isDoneOn, rangeLabel, timeLabel } from "../../mobile/src/tasks/dates";
+import { longDate, relativeDay, startsIn } from "../../mobile/src/tasks/format";
 import {
   counts as countTasks,
   nextToday,
@@ -18,8 +18,9 @@ import { completeTask } from "../../mobile/src/tasks/link";
 import type { Task } from "../../mobile/src/tasks/model";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
 import { GettingStarted } from "./getting-started";
-import { go } from "./ui";
+import { dialogOpen, go } from "./ui";
 import { useSession } from "./sync";
+import { openNewNote } from "./new-note";
 import { TaskSheet } from "./task-sheet";
 import { TriageSheet } from "./triage";
 import { showToast } from "./toast";
@@ -92,6 +93,8 @@ export interface LineExtras {
   select?: { active: boolean; picked: boolean; toggle: () => void };
   /** Dragging to a new place among the tasks without a time. */
   drag?: { onDrop: (draggedId: string) => void };
+  /** The real today, when the row is shown for another day (`today`, in the calendar). */
+  now?: string;
   /** The row can be picked up and dropped somewhere else (a day in the calendar). */
   source?: boolean;
 }
@@ -99,6 +102,7 @@ export interface LineExtras {
 export function TaskLine({
   task,
   today,
+  now = today,
   onOpen,
   select,
   drag,
@@ -147,7 +151,11 @@ export function TaskLine({
         className={`tick${shown ? " done" : ""}${overdue && !picking ? " late" : ""}`}
         aria-label={task.title}
         aria-pressed={shown}
-        onClick={() => (picking ? select.toggle() : completeTask(store, task, !done, today))}
+        onClick={() =>
+          picking
+            ? select.toggle()
+            : completeTask(store, task, !done, task.repeat === "none" ? now : today)
+        }
       >
         {shown ? <Icon name="check" size={14} /> : null}
       </button>
@@ -183,11 +191,6 @@ export function TaskLine({
           {task.list && <span>{task.list}</span>}
         </div>
       </button>
-      {task.priority && !done && (
-        <span style={{ color: "var(--warn)" }}>
-          <Icon name="flag" size={16} />
-        </span>
-      )}
       {!picking && !done && (
         <span className="row-acts">
           <button
@@ -198,16 +201,21 @@ export function TaskLine({
           >
             <Icon name="clock" size={16} />
           </button>
-          {task.repeat === "none" && (
+          {task.repeat === "none" && task.day !== addDays(now, 1) && (
             <button
               className="icon-btn"
               aria-label={t("rowTomorrow", { title: task.title })}
               title={t("rowTomorrow", { title: task.title })}
-              onClick={() => toTomorrow(store, task, today, t)}
+              onClick={() => toTomorrow(store, task, now, t)}
             >
               <Icon name="calendar" size={16} />
             </button>
           )}
+        </span>
+      )}
+      {task.priority && !done && (
+        <span style={{ color: "var(--warn)" }}>
+          <Icon name="flag" size={16} />
         </span>
       )}
     </div>
@@ -287,6 +295,14 @@ export function ChecklistPage() {
       if (!next.delete(id)) next.add(id);
       return next;
     });
+  // another view is another list: what was picked in the last one is not on screen now
+  useEffect(() => clearSelection(), [filter, list]);
+  useEffect(() => {
+    if (!selecting) return;
+    const on = (e: KeyboardEvent) => e.key === "Escape" && !dialogOpen() && clearSelection();
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [selecting]);
   const lists = useMemo(() => [...new Set(all.map((x) => x.list).filter(Boolean))].sort(), [all]);
   const activeList = list !== null && lists.includes(list) ? list : null;
   const tasks = useMemo(
@@ -334,6 +350,7 @@ export function ChecklistPage() {
     // when the Checklist is first seen on a day; not when tasks are added later
   }, [today, autoPlan, lastPlanned]);
   const next = nextToday(tasks, today, nowMin);
+  const wait = startsIn((next?.startMin ?? nowMin) - nowMin);
   const unfinished = useMemo(
     () =>
       todayGroups(tasks, today)
@@ -345,7 +362,8 @@ export function ChecklistPage() {
   // Selecting several (right-click or the tick while selecting): done, tomorrow, delete, order.
   const pickedTasks = () => all.filter((x) => picked.has(x.id));
   const doneAll = () => {
-    const list = pickedTasks();
+    // one that was done already stays out of it, so Undo does not open it again
+    const list = pickedTasks().filter((x) => !isDoneOn(x, today));
     for (const x of list) completeTask(store, x, true, today);
     clearSelection();
     showToast(t("markedDone", { n: list.length }), {
@@ -507,7 +525,7 @@ export function ChecklistPage() {
   };
   return (
     <div className="page" onKeyDown={listKeys}>
-      <div className="hero">
+      <div className="hero day-hero">
         {prog.total > 0 && <Ring done={prog.done} total={prog.total} />}
         <div className="grow">
           <div className="sub">
@@ -577,14 +595,12 @@ export function ChecklistPage() {
           </span>
           <span className="grow">
             <span className="meta" style={{ color: "var(--accent)", fontWeight: 600 }}>
-              {t("nextUp", { time: rangeLabel(next, lang).split(" ")[0] ?? "" })}
+              {t("nextUp", { time: timeLabel(next.startMin, lang) })}
             </span>
             <span className="name" style={{ display: "block" }}>
               {next.title}
             </span>
-            <span className="meta">
-              {t("startsIn", { n: Math.max(0, next.startMin - nowMin) })}
-            </span>
+            <span className="meta">{t(wait.key, wait.vars)}</span>
           </span>
           <Icon name="chevron" size={18} />
         </button>
@@ -644,8 +660,7 @@ export function ChecklistPage() {
         signedIn={email !== null}
         onAddTask={openNewTask}
         onNewNote={() => {
-          const n = store.createNote({});
-          go(`#/note/${n.id}`);
+          openNewNote(store);
         }}
       />
 

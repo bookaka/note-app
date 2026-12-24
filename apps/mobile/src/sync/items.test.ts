@@ -132,3 +132,27 @@ describe("personal items between one person's devices (P12)", () => {
     expect(store.listNotes({ kind: "all" })[0]!.pinned).toBe(true);
   });
 });
+
+describe("the days a repeating task was done, on two devices", () => {
+  it("merges days ticked apart and removes one that is unticked anywhere", async () => {
+    const server = fakeServer();
+    const a = device();
+    const b = device();
+    const sync = async () => {
+      for (const s of [a, b, a]) await new ItemSync(s, server.api).run();
+    };
+    const t = a.createTask({ title: "Tập thể dục", day: "2026-11-01", repeat: "daily" });
+    await sync();
+    a.setTaskDone(t.id, true, "2026-11-23");
+    b.setTaskDone(t.id, true, "2026-11-24");
+    b.setTaskDone(t.id, true, "2026-11-23"); // the same day on both is one item
+    await sync();
+    for (const s of [a, b]) {
+      expect(s.getTask(t.id)!.doneDays).toEqual(["2026-11-23", "2026-11-24"]);
+    }
+    b.setTaskDone(t.id, false, "2026-11-23");
+    await sync();
+    for (const s of [a, b]) expect(s.getTask(t.id)!.doneDays).toEqual(["2026-11-24"]);
+    expect([...server.rows.values()].filter((r) => r.kind === "done")).toHaveLength(2);
+  });
+});

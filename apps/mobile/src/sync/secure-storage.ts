@@ -33,7 +33,10 @@ export function expoSecureStorage(): SecureStorage {
   const store = require("expo-secure-store") as typeof import("expo-secure-store");
   return {
     get: (key) => store.getItemAsync(key),
-    set: (key, value) => store.setItemAsync(key, value),
+    // readable while the phone is locked (after its first unlock): iOS may start the app then, for a
+    // push or a place, and a session it could not read would look signed out
+    set: (key, value) =>
+      store.setItemAsync(key, value, { keychainAccessible: store.AFTER_FIRST_UNLOCK }),
     remove: (key) => store.deleteItemAsync(key),
   };
 }

@@ -307,13 +307,18 @@ func (r *Router) acceptInvitation(c *gin.Context) {
 		r.teamError(c, err)
 		return
 	}
+	r.firstSession(c, userID)
+}
+
+// firstSession signs a just created account in and answers with its tokens (201, LoginResponse).
+func (r *Router) firstSession(c *gin.Context, userID string) {
 	if r.deps.Auth == nil {
 		Fail(c, ErrInternal())
 		return
 	}
 	pair, err := r.deps.Auth.Store.Create(c.Request.Context(), userID, c.GetHeader("X-Client-Platform"))
 	if err != nil {
-		r.deps.Logger.Error("first session after an accepted invitation failed", "request_id", c.GetString(ctxRequestID), "error_type", fmt.Sprintf("%T", err))
+		r.deps.Logger.Error("first session of a new account failed", "request_id", c.GetString(ctxRequestID), "error_type", fmt.Sprintf("%T", err))
 		Fail(c, ErrInternal())
 		return
 	}

@@ -35,9 +35,11 @@ import (
 	"note/api/internal/notices"
 	"note/api/internal/oauth"
 	"note/api/internal/permission"
+	"note/api/internal/push"
 	"note/api/internal/recall"
 	"note/api/internal/recall/recalltest"
 	"note/api/internal/shares"
+	"note/api/internal/signup"
 	"note/api/internal/teams"
 	"note/api/internal/useritems"
 	"note/api/internal/yjs"
@@ -148,6 +150,8 @@ func newEnv(t *testing.T, mutate func(*Deps)) testEnv {
 	deps.UserItems = useritems.New(nil)
 	deps.Agents = noGrants{}
 	deps.Push = &fakePush{}
+	deps.Phones = push.NewPhones(nil, nil, nil)
+	deps.Signup = signup.New(nil, nil, "", true, nil, nil)
 	deps.Links = links.New(links.NewPGStore(nil), deps.Notes, deps.Body)
 	deps.Diagnostics = diagnostics.New(nil)
 	deps.Account = account.New(nil, nil, nil, nil)

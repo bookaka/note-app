@@ -4,6 +4,7 @@
  */
 import type { StoreContext } from "./context";
 import { recordItem } from "./items";
+import { addDoneDay, allDoneDays, doneDaysOf, removeDoneDay } from "./task-done";
 import { type Repeat, type Task, type TaskInput, validTask } from "../tasks/model";
 
 export class InvalidTaskError extends Error {
@@ -52,12 +53,15 @@ const toTask = (r: Row): Task => ({
 });
 
 export function listTasks(ctx: StoreContext): Task[] {
+  const days = allDoneDays(ctx);
   return ctx.db
     .all<Row>(
       "SELECT * FROM tasks WHERE space = ? AND parent_id IS NULL ORDER BY created_at, id",
       ctx.space,
     )
-    .map(toTask);
+    .map((r) =>
+      r.repeat === "none" ? toTask(r) : { ...toTask(r), doneDays: days.get(r.id) ?? [] },
+    );
 }
 
 /** The steps of a task, oldest first. */
@@ -73,7 +77,8 @@ export function subtasksOf(ctx: StoreContext, parentId: string): Task[] {
 
 export function getTask(ctx: StoreContext, id: string): Task | undefined {
   const r = ctx.db.get<Row>("SELECT * FROM tasks WHERE id = ? AND space = ?", id, ctx.space);
-  return r ? toTask(r) : undefined;
+  if (!r) return undefined;
+  return r.repeat === "none" ? toTask(r) : { ...toTask(r), doneDays: doneDaysOf(ctx, id) };
 }
 
 /** The task made from a checklist item of a note, if there is one. */
@@ -98,6 +103,8 @@ export function tasksOfNote(ctx: StoreContext, noteId: string): Task[] {
 }
 
 function write(ctx: StoreContext, t: Task): void {
+  // before the task, so other devices hear of the day first
+  if (t.repeat !== "none" && t.doneDay !== null) addDoneDay(ctx, t.id, t.doneDay);
   ctx.db.run(
     `INSERT INTO tasks (id, space, title, day, start_min, end_min, remind_min, repeat, list, priority,
                         done_day, note_id, item_key, parent_id, sort_order, created_at, updated_at)
@@ -181,19 +188,33 @@ export function updateTask(
       updatedAt: ctx.now(),
     } as Task;
     if (!validTask(t)) throw new InvalidTaskError();
+    if (old.repeat !== "none" && old.doneDay !== null && patch.doneDay === null) {
+      removeDoneDay(ctx, id, old.doneDay);
+    }
     write(ctx, t);
-    return t;
+    return getTask(ctx, id);
   });
 }
 
-/** Marks a task done (on `today`) or open again. */
+/**
+ * Marks a task done (on `today`) or open again. A repeating task gains or loses that day only: the
+ * others stay in its history, and its `doneDay` is the last of them.
+ */
 export function setTaskDone(
   ctx: StoreContext,
   id: string,
   done: boolean,
   today: string,
 ): Task | undefined {
-  return updateTask(ctx, id, { doneDay: done ? today : null });
+  return ctx.db.tx(() => {
+    const old = getTask(ctx, id);
+    if (!old || old.repeat === "none") {
+      return updateTask(ctx, id, { doneDay: done ? today : null });
+    }
+    if (done) addDoneDay(ctx, id, today);
+    else removeDoneDay(ctx, id, today);
+    return updateTask(ctx, id, { doneDay: doneDaysOf(ctx, id).at(-1) ?? null });
+  });
 }
 
 /** Gives the tasks the places 0, 1, 2… in the order of the ids (they were moved by hand). */
