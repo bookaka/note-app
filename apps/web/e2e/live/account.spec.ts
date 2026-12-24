@@ -4,7 +4,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const MAIL_DIR = process.env.E2E_MAIL_DIR ?? "";
-const EMAIL = "new.person@example.test";
+// a new address each time the file is loaded: a retry starts from the first test again, and the address of
+// the run before already has an account
+const EMAIL = `new.person.${Date.now()}@example.test`;
 const FIRST = "the first password";
 const SECOND = "the second password";
 
@@ -55,6 +57,8 @@ test.describe("Accounts by email", () => {
   test("a new person signs up with the link in the email, which works once", async ({ page }) => {
     await page.goto("/#/login");
     await page.getByRole("link", { name: "Create account" }).click();
+    // the sign-in page has a field named Email too: wait for the new page before typing
+    await expect(page.getByRole("heading", { name: "Create account" })).toBeVisible();
     await page.getByLabel("Email").fill(EMAIL);
     await hasNoViolations(page);
     await page.getByRole("button", { name: "Send link" }).click();
@@ -85,9 +89,10 @@ test.describe("Accounts by email", () => {
   test("a forgotten password is replaced with the link in the email", async ({ page }) => {
     await page.goto("/#/login");
     await page.getByRole("link", { name: "Forgot password?" }).click();
+    await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
     await page.getByLabel("Email").fill(EMAIL);
     await page.getByRole("button", { name: "Send link" }).click();
-    await expect(page.getByRole("status")).toContainText("If new.person@example.test");
+    await expect(page.getByRole("status")).toContainText(`If ${EMAIL}`);
 
     await page.goto(await linkFor(EMAIL, "reset"));
     await choosePassword(page, "New password", SECOND, "Save password");
