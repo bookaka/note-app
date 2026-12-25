@@ -61,6 +61,7 @@ export function TaskSheet({
   task,
   day,
   initialTitle,
+  from,
   onSaved,
   onClose,
 }: {
@@ -69,6 +70,8 @@ export function TaskSheet({
   day?: string | null;
   /** The words a new task starts with. */
   initialTitle?: string;
+  /** The checklist item of a note that a new task is made from. */
+  from?: { noteId: string; itemKey: string };
   /** Called with the task that was just made (not when an existing one is edited). */
   onSaved?: (task: Task) => void;
   onClose: () => void;
@@ -134,7 +137,7 @@ export function TaskSheet({
       if (task) store.updateTask(task.id, patch);
       else {
         // (the call is not folded into onSaved?.(...): without onSaved it would never run)
-        const made = store.createTask(patch);
+        const made = store.createTask({ ...patch, ...from });
         onSaved?.(made);
       }
       onClose();
@@ -337,7 +340,7 @@ export function TaskSheet({
         {task?.noteId && noteTitle !== undefined && (
           <a
             className="chip"
-            href={`#/note/${task.noteId}`}
+            href={`#/note/${task.noteId}${task.itemKey ? `/${task.itemKey}` : ""}`}
             onClick={onClose}
             style={{ alignSelf: "flex-start", color: "inherit", textDecoration: "none" }}
           >

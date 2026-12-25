@@ -258,7 +258,11 @@ export default function TaskSheet() {
           <Pressable
             onPress={() => {
               router.back();
-              router.push(`/note/${linkedNote}`);
+              const item = existing?.itemKey ?? key;
+              router.push({
+                pathname: "/note/[id]",
+                params: { id: linkedNote, ...(item ? { item } : {}) },
+              });
             }}
             accessibilityRole="button"
             style={styles.noteRow}

@@ -1,7 +1,45 @@
-/** The quick-add widget (2 x 2): a big + that opens quick add, and a button for a new note. */
-import { FlexWidget, TextWidget } from "react-native-android-widget";
+/**
+ * The quick-add widget (2 x 2): a tap anywhere opens quick add; its two buttons open quick add
+ * already listening, and a new note.
+ */
+import { FlexWidget, SvgWidget, TextWidget } from "react-native-android-widget";
 
 export const QUICK_WIDGET_NAME = "QuickAdd";
+
+const ICON =
+  'width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const MIC = `<svg xmlns="http://www.w3.org/2000/svg" ${ICON} stroke="#121016"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v4"/><path d="M8 23h8"/></svg>`;
+const PEN = `<svg xmlns="http://www.w3.org/2000/svg" ${ICON} stroke="#ffffff"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>`;
+
+function Shortcut({
+  svg,
+  color,
+  uri,
+  label,
+}: {
+  svg: string;
+  color: `#${string}`;
+  uri: string;
+  label: string;
+}) {
+  return (
+    <FlexWidget
+      style={{
+        flex: 1,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: color,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+      clickAction="OPEN_URI"
+      clickActionData={{ uri }}
+      accessibilityLabel={label}
+    >
+      <SvgWidget svg={svg} style={{ width: 20, height: 20 }} />
+    </FlexWidget>
+  );
+}
 
 export function QuickWidget({ label }: { label: string }) {
   return (
@@ -17,38 +55,22 @@ export function QuickWidget({ label }: { label: string }) {
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: "calmnote://quick-add" }}
+      accessibilityLabel={label}
     >
-      <TextWidget text={label} style={{ fontSize: 15, fontWeight: "700", color: "#ffffff" }} />
-      <FlexWidget style={{ flexDirection: "row" }}>
-        <FlexWidget
-          style={{
-            width: 48,
-            height: 40,
-            borderRadius: 14,
-            backgroundColor: "#ff5c93",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-          clickAction="OPEN_URI"
-          clickActionData={{ uri: "calmnote://quick-add" }}
-        >
-          <TextWidget text="+" style={{ fontSize: 22, fontWeight: "700", color: "#121016" }} />
-        </FlexWidget>
-        <FlexWidget
-          style={{
-            width: 48,
-            height: 40,
-            borderRadius: 14,
-            backgroundColor: "#2e2a37",
-            alignItems: "center",
-            justifyContent: "center",
-            marginLeft: 8,
-          }}
-          clickAction="OPEN_URI"
-          clickActionData={{ uri: "calmnote://new-note" }}
-        >
-          <TextWidget text="✎" style={{ fontSize: 18, color: "#ffffff" }} />
-        </FlexWidget>
+      <TextWidget
+        text={`+ ${label}`}
+        maxLines={1}
+        truncate="END"
+        style={{ fontSize: 15, fontWeight: "700", color: "#ffffff" }}
+      />
+      <FlexWidget style={{ flexDirection: "row", width: "match_parent", flexGap: 8 }}>
+        <Shortcut
+          svg={MIC}
+          color="#ff5c93"
+          uri="calmnote://quick-add?voice=1"
+          label={`${label}: mic`}
+        />
+        <Shortcut svg={PEN} color="#2e2a37" uri="calmnote://new-note" label="Note" />
       </FlexWidget>
     </FlexWidget>
   );

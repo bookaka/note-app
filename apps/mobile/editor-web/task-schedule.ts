@@ -43,6 +43,17 @@ function itemKeys(state: EditorState): Map<PMNode, string> {
   return out;
 }
 
+/** Where a checklist item is in the document, or null when the page does not have it (yet). */
+export function itemPosition(state: EditorState, itemKey: string): number | null {
+  const keys = itemKeys(state);
+  let found: number | null = null;
+  state.doc.descendants((node, pos) => {
+    if (found === null && keys.get(node) === itemKey) found = pos;
+    return found === null;
+  });
+  return found;
+}
+
 function button(
   itemKey: string,
   text: string,

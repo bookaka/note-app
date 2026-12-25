@@ -1,13 +1,15 @@
 /** Review: how the day went, what is still open, one line for the Daily log, and the week. */
 import { useMemo, useState } from "react";
+import { router } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore, useT } from "../src/store/provider";
 import { addDays } from "../src/tasks/dates";
-import { weekdayName, weekdayShort } from "../src/tasks/format";
+import { relativeDay, weekdayName, weekdayShort } from "../src/tasks/format";
 import { addToDailyLog, dayReview, weekReview } from "../src/tasks/review";
 import { useTasks } from "../src/tasks/use-tasks";
 import { Button, Chip, Divider, Screen, SectionLabel } from "../src/ui/kit";
+import { usePickWhen } from "../src/ui/pick-when";
 import { Text, TextInput } from "../src/ui/text";
 import { usePalette } from "../src/ui/theme";
 import { useToast } from "../src/ui/toast";
@@ -22,6 +24,7 @@ export default function ReviewScreen() {
   const day = useMemo(() => dayReview(tasks, today), [tasks, today]);
   const week = useMemo(() => weekReview(tasks, today), [tasks, today]);
   const [line, setLine] = useState("");
+  const when = usePickWhen();
   const total = day.done.length + day.open.length;
   const peak = Math.max(1, ...week.days.map((d) => d.done));
   const card = { backgroundColor: p.surface, borderColor: p.hairline };
@@ -77,7 +80,7 @@ export default function ReviewScreen() {
                     <Text style={{ fontSize: 15, fontWeight: "600" }}>{x.title}</Text>
                     {/* moving or letting go of a repeating task would change all its days */}
                     {x.repeat === "none" && (
-                      <View style={{ flexDirection: "row", gap: 8 }}>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                         <Button
                           compact
                           label={t("moveToTomorrow")}
@@ -90,6 +93,29 @@ export default function ReviewScreen() {
                               onAction: () => store.updateTask(x.id, { day: before }),
                             });
                           }}
+                        />
+                        <Button
+                          compact
+                          variant="secondary"
+                          label={t("pickDay")}
+                          onPress={() =>
+                            when.askDay(
+                              addDays(today, 1),
+                              (to) => {
+                                const before = x.day;
+                                store.updateTask(x.id, { day: to });
+                                toast({
+                                  message: t("movedToDay", {
+                                    n: 1,
+                                    day: relativeDay(lang, to, today),
+                                  }),
+                                  actionLabel: t("undo"),
+                                  onAction: () => store.updateTask(x.id, { day: before }),
+                                });
+                              },
+                              today,
+                            )
+                          }
                         />
                         <Button
                           compact
@@ -185,8 +211,15 @@ export default function ReviewScreen() {
               </View>
             </View>
           )}
+          <Button
+            variant="secondary"
+            icon="calendar"
+            label={t("planWeek")}
+            onPress={() => router.push("/plan-week")}
+          />
         </View>
       </ScrollView>
+      {when.element}
     </Screen>
   );
 }

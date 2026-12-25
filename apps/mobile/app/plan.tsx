@@ -10,8 +10,9 @@ import { useStore, useT } from "../src/store/provider";
 import { rangeLabel } from "../src/tasks/dates";
 import { relativeDay } from "../src/tasks/format";
 import type { Task } from "../src/tasks/model";
-import { moveItem, planChoices, startDay, startingOrder } from "../src/tasks/plan";
+import { moveItem, moveTo, planChoices, startDay, startingOrder } from "../src/tasks/plan";
 import { useTasks } from "../src/tasks/use-tasks";
+import { DragRow } from "../src/ui/drag-row";
 import { Button, Divider, GlassButton, Screen, SectionLabel } from "../src/ui/kit";
 import { Icon } from "../src/ui/icon";
 import { Text } from "../src/ui/text";
@@ -125,7 +126,12 @@ export default function PlanScreen() {
         ) : (
           <View style={[styles.card, { backgroundColor: p.surface, borderColor: p.hairline }]}>
             {order.map((x, i) => (
-              <View key={x.id}>
+              <DragRow
+                key={x.id}
+                index={i}
+                count={order.length}
+                onMove={(from, to) => setOrder((cur) => moveTo(cur, from, to))}
+              >
                 {i > 0 && <Divider />}
                 <View style={styles.row}>
                   <View style={[styles.n, { backgroundColor: p.accentSoft }]}>
@@ -146,7 +152,7 @@ export default function PlanScreen() {
                     onPress={() => setOrder(moveItem(order, i, 1))}
                   />
                 </View>
-              </View>
+              </DragRow>
             ))}
           </View>
         )}

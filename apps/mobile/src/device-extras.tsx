@@ -14,6 +14,7 @@ import {
   noteOfResponse,
   dismissNotification,
   registerTaskActions,
+  reminderOfResponse,
   SNOOZE_MINUTES,
   snoozeTask,
   taskOfResponse,
@@ -25,6 +26,7 @@ import { isNoticePush, usePhonePush } from "./phone-push";
 import { systemRecognizer } from "./expo-ocr";
 import { runOcr } from "./ocr";
 import { rangeLabel, toDay } from "./tasks/dates";
+import { focusTaskOf } from "./tasks/focus-timer";
 import { completeTask } from "./tasks/link";
 import { useStore, useT } from "./store/provider";
 
@@ -140,6 +142,17 @@ export function DeviceExtras() {
         store.setSetting("lastNotifAction", seen);
         router.push("/notices");
       }
+      return;
+    }
+    // The end of a focus session, or the evening review: a tap opens that screen (once).
+    const reminder = reminderOfResponse(last);
+    const focused = focusTaskOf(reminder);
+    if (reminder && (focused || reminder.startsWith("review:"))) {
+      if (store.getSetting("lastNotifAction") === reminder) return;
+      store.setSetting("lastNotifAction", reminder);
+      if (!focused) router.navigate("/review");
+      else if (store.getTask(focused))
+        router.navigate({ pathname: "/focus", params: { id: focused } });
       return;
     }
     // A notification button runs once: the last response stays around until the next one.

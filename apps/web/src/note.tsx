@@ -12,6 +12,8 @@ import { CursorBoard } from "../../mobile/src/cursors";
 import type { PresentUser } from "../../mobile/src/sync/live";
 import { saveStateKey } from "../../mobile/src/sync/banner";
 import { transcriptToMessage } from "../../mobile/src/dictation";
+import { taskBadges } from "../../mobile/src/tasks/badges";
+import type { Task } from "../../mobile/src/tasks/model";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
 import { useDocEmpty } from "../../mobile/src/doc-empty";
 import { STARTERS, starterMarkdown, type StarterId } from "../../mobile/src/note-starters";
@@ -30,6 +32,7 @@ import { leaveNote, openNewNote } from "./new-note";
 import { StylePicker } from "./style-picker";
 import { download, Icon, NameSheet, Sheet, go } from "./ui";
 import { PickerSheet } from "./picker";
+import { TaskSheet } from "./task-sheet";
 import { showToast } from "./toast";
 
 const STARTER_LABEL = {
@@ -38,7 +41,7 @@ const STARTER_LABEL = {
   journal: "starterJournal",
 } as const satisfies Record<StarterId, string>;
 
-export function NotePage({ id }: { id: string }) {
+export function NotePage({ id, item }: { id: string; item?: string }) {
   const { t, lang } = useT();
   const store = useStore();
   const { state, followNote, sendBodies, sendCursor, attachments, syncNow, session } = useSession();
@@ -113,6 +116,8 @@ export function NotePage({ id }: { id: string }) {
     () => undefined,
   );
   const [zoom, setZoom] = useState<string | null>(null);
+  /** The checklist item whose clock was pressed, and its task if it has one. */
+  const [timing, setTiming] = useState<{ key: string; text: string; task?: Task } | null>(null);
   const anyInput = useRef<HTMLInputElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const editorHtml = useEditorHtml();
@@ -133,7 +138,7 @@ export function NotePage({ id }: { id: string }) {
     [bridge, store, id, sendBodies],
   );
   const empty = useDocEmpty(host.doc);
-  const { tasks: allTasks } = useTasks();
+  const { tasks: allTasks, today } = useTasks();
   const fromHere = allTasks.filter((x) => x.noteId === id && x.doneDay === null).length;
   useEffect(() => {
     bridge.attach(frame.current);
@@ -173,6 +178,25 @@ export function NotePage({ id }: { id: string }) {
     send();
     return off;
   }, [bridge, lang, themeSetting]);
+  // The time of each checklist item that has a task.
+  useEffect(() => {
+    const badges = taskBadges(
+      t,
+      lang,
+      allTasks.filter((x) => x.noteId === id),
+      today,
+    );
+    const send = () => bridge.send({ type: "taskBadges", badges });
+    send();
+    return bridge.onMessage((m) => m.type === "ready" && send());
+  }, [bridge, allTasks, id, today, lang, t]);
+  // Opened from a task: show its checklist item.
+  useEffect(() => {
+    if (!item) return;
+    const send = () => bridge.send({ type: "showItem", key: item } as never);
+    send();
+    return bridge.onMessage((m) => m.type === "ready" && send());
+  }, [bridge, item]);
   // The [[ menu lists the other notes by title.
   const otherTitles = useStoreQuery((s) =>
     s
@@ -214,6 +238,8 @@ export function NotePage({ id }: { id: string }) {
             .then((a) => (a.localUri ? imageDataUri(a.localUri) : ""))
             .then((uri) => uri && setZoom(uri))
             .catch(() => showToast(t("attachmentUnavailable")));
+        } else if (m.type === "scheduleItem") {
+          setTiming({ key: m.key, text: m.text, task: store.taskForItem(id, m.key) });
         } else if (m.type === "openAsset") {
           void attachments
             .localFile(id, m.id, { kind: "file", name: "" })
@@ -221,7 +247,7 @@ export function NotePage({ id }: { id: string }) {
             .catch(() => showToast(t("attachmentUnavailable")));
         }
       }),
-    [bridge, attachments, id, t],
+    [bridge, attachments, id, t, store],
   );
   // While signed in the open note follows the live socket: other people's edits show at once, and
   // so do their cursors and who is here.
@@ -784,6 +810,15 @@ export function NotePage({ id }: { id: string }) {
             })
           }
           onClose={() => setPanel(null)}
+        />
+      )}
+      {timing && (
+        <TaskSheet
+          task={timing.task}
+          day={today}
+          initialTitle={timing.text}
+          from={{ noteId: id, itemKey: timing.key }}
+          onClose={() => setTiming(null)}
         />
       )}
       {panel === "nest" && (

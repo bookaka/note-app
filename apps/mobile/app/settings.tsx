@@ -18,11 +18,14 @@ import { phonePushAvailable, unregisterPhone } from "../src/phone-push";
 import type { LanguageSetting, ThemeSetting } from "../src/store";
 import { useStore, useStoreQuery, useT } from "../src/store/provider";
 import { useNotices, useSession, useSyncStatus } from "../src/sync/provider";
+import { timeLabel } from "../src/tasks/dates";
 import { defaultRemind } from "../src/tasks/edit";
+import { reviewTime } from "../src/tasks/reminders";
 import { Icon, type IconName } from "../src/ui/icon";
 import { Card, Divider, SectionLabel, Segmented } from "../src/ui/kit";
+import { usePickWhen } from "../src/ui/pick-when";
 import { Sheet } from "../src/ui/sheet";
-import { remindText } from "../src/ui/task-row";
+import { remindText } from "../src/tasks/badges";
 import { usePalette, useThemeSetting } from "../src/ui/theme";
 
 const REMIND_CYCLE: (number | null)[] = [15, 0, 5, 60, 1440, null];
@@ -37,6 +40,8 @@ export default function SettingsSheet() {
   const theme: ThemeSetting = useThemeSetting();
   const remind = defaultRemind(useStoreQuery((s) => s.getSetting("defaultRemind")));
   const reviewOn = useStoreQuery((s) => s.getSetting("reviewReminder")) !== "off";
+  const reviewAt = reviewTime(useStoreQuery((s) => s.getSetting("reviewAt")));
+  const when = usePickWhen();
   const planOn = useStoreQuery((s) => s.getSetting("planAuto")) !== "off";
 
   const go = (href: Href) => {
@@ -152,6 +157,17 @@ export default function SettingsSheet() {
           () => store.setSetting("reviewReminder", reviewOn ? "off" : "on"),
           reviewOn ? t("on") : t("off"),
         )}
+        {reviewOn && (
+          <>
+            <Divider inset={14} />
+            {link(
+              "clock",
+              t("reviewAt"),
+              () => when.askTime(reviewAt, (m) => store.setSetting("reviewAt", String(m))),
+              timeLabel(reviewAt, lang),
+            )}
+          </>
+        )}
         <Divider inset={14} />
         {link(
           "sun",
@@ -247,6 +263,7 @@ export default function SettingsSheet() {
           </Text>
         </Pressable>
       )}
+      {when.element}
     </Sheet>
   );
 }

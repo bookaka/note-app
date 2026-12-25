@@ -38,8 +38,18 @@ export function Screen({ children, style }: { children: ReactNode; style?: ViewS
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+export function Card({
+  children,
+  style,
+  hidden,
+}: {
+  children: ReactNode;
+  style?: ViewStyle;
+  /** Folded away: nothing is drawn. */
+  hidden?: boolean;
+}) {
   const p = usePalette();
+  if (hidden) return null;
   return (
     <View
       style={[
@@ -248,10 +258,13 @@ export function Check({
 
 export function Chip({
   label,
+  accessibilityLabel,
   selected,
   onPress,
 }: {
   label: string;
+  /** What a screen reader says when the label alone is not enough. */
+  accessibilityLabel?: string;
   selected?: boolean;
   onPress?: () => void;
 }) {
@@ -260,6 +273,7 @@ export function Chip({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected: !!selected }}
       style={{
         height: 32,

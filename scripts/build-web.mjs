@@ -89,6 +89,11 @@ for (const f of [
 ]) {
   copyFileSync(join(web, "public", f), join(dist, f));
 }
+// the typeface: the files the editor page carries inside it
+for (const w of [400, 600, 700]) {
+  const f = `jakarta-${w}.woff2`;
+  copyFileSync(join(root, "apps", "mobile", "editor-web", "fonts", f), join(dist, f));
+}
 writeFileSync(
   join(dist, "sw.js"),
   readFileSync(join(web, "public", "sw.js"), "utf8").replace("__VERSION__", String(Date.now())),

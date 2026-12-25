@@ -5,7 +5,8 @@
  */
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
-import type { Scheduler } from "./reminders";
+import type { ReminderEntry, Scheduler } from "./reminders";
+import { FOCUS_ID } from "./tasks/focus-timer";
 
 const CHANNEL = "reminders";
 
@@ -154,6 +155,32 @@ export const expoScheduler: Scheduler = {
       return typeof reminderId === "string" ? [{ notificationId: n.identifier, reminderId }] : [];
     }),
 };
+
+/**
+ * Sets the notification of the focus session now (or takes it off, with null). The pass over all
+ * reminders does the same a moment later; this one is for a phone put away right after Start.
+ */
+export async function setFocusAlarm(entry: ReminderEntry | null): Promise<void> {
+  for (const s of await expoScheduler.list())
+    if (s.reminderId.startsWith(FOCUS_ID)) await expoScheduler.cancel(s.notificationId);
+  if (entry)
+    await expoScheduler.schedule({
+      reminderId: entry.id,
+      noteId: "",
+      title: entry.title,
+      body: entry.body ?? "",
+      at: entry.at,
+      repeat: "none",
+    });
+}
+
+/** The reminder id a tapped notification carries, if any. */
+export function reminderOfResponse(
+  r: Notifications.NotificationResponse | null | undefined,
+): string | null {
+  const id = r?.notification.request.content.data?.reminderId;
+  return typeof id === "string" ? id : null;
+}
 
 /** The note a tapped notification is about, if any. */
 export function noteOfResponse(
