@@ -8,9 +8,10 @@ import { type Language, translate, type MessageKey } from "./i18n";
 import { syncGeofences } from "./places/geofence";
 import { reconcileReminders } from "./reminders";
 import type { LocalStore } from "./store";
-import { toDay } from "./tasks/dates";
+import { isDoneOn, toDay } from "./tasks/dates";
 import { effectiveTasks } from "./tasks/link";
-import { morningSummaries, eveningReviews, taskReminders } from "./tasks/reminders";
+import { focusReminder, readSession } from "./tasks/focus-timer";
+import { morningSummaries, eveningReviews, reviewTime, taskReminders } from "./tasks/reminders";
 import { buildSnapshot } from "./widget-data";
 import { widgetTasks } from "./widget-tasks";
 import { applyWidgetCheck } from "./widget-actions";
@@ -24,6 +25,10 @@ export async function refreshDevice(store: LocalStore, lang: Language): Promise<
   // Note reminders (P10) and the reminders of tasks (P14), in one pass.
   const now = Date.now();
   const tasks = effectiveTasks(store, store.listTasks(), toDay(new Date(now)));
+  // The end of a focus session, unless its task was finished or deleted meanwhile.
+  const kept = readSession(store.getSetting("focusSession"), now);
+  const focusTask = kept && tasks.find((x) => x.id === kept.taskId);
+  const focus = focusTask && !isDoneOn(focusTask, toDay(new Date(now))) ? kept : null;
   await reconcileReminders(
     [
       ...store.activeReminders(),
@@ -33,10 +38,18 @@ export async function refreshDevice(store: LocalStore, lang: Language): Promise<
         : morningSummaries(tasks, now, (n) => t("summaryTitle", { n }))),
       ...(store.getSetting("reviewReminder") === "off"
         ? []
-        : eveningReviews(tasks, now, {
-            title: t("reviewNudgeTitle"),
-            body: t("reviewNudgeBody"),
-          })),
+        : eveningReviews(
+            tasks,
+            now,
+            {
+              title: t("reviewNudgeTitle"),
+              body: t("reviewNudgeBody"),
+              weekTitle: t("reviewWeekNudgeTitle"),
+              weekBody: t("reviewWeekNudgeBody"),
+            },
+            reviewTime(store.getSetting("reviewAt")),
+          )),
+      ...focusReminder(focus, t("focusFinished"), focusTask?.title ?? "", now),
     ],
     expoScheduler,
     { untitled: t("untitled"), body: t("reminderBody") },

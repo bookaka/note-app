@@ -61,12 +61,10 @@ import { NameDialog } from "../../src/components/name-dialog";
 import { exportFileName, toHtml, toMarkdown } from "../../src/export";
 import { stateOf } from "../../src/templates";
 import { usePalette } from "../../src/ui/theme";
-import { remindText } from "../../src/ui/task-row";
 import { Icon } from "../../src/ui/icon";
 import { useClock } from "../../src/tasks/use-tasks";
 import { effectiveTasks } from "../../src/tasks/link";
-import { relativeDay } from "../../src/tasks/format";
-import { rangeLabel, isDoneOn } from "../../src/tasks/dates";
+import { taskBadges } from "../../src/tasks/badges";
 
 const TITLE_DEBOUNCE_MS = 400;
 
@@ -91,7 +89,8 @@ function NoteEditorScreen() {
     id,
     new: isNew,
     read,
-  } = useLocalSearchParams<{ id: string; new?: string; read?: string }>();
+    item,
+  } = useLocalSearchParams<{ id: string; new?: string; read?: string; item?: string }>();
   const store = useStore();
   const { t, lang } = useT();
   const showToast = useToast();
@@ -413,33 +412,19 @@ function NoteEditorScreen() {
   const { today, lang: taskLang } = useClock();
   const noteTasks = useStoreQuery((s) => effectiveTasks(s, s.tasksOfNote(id), today));
   useEffect(() => {
-    const badges = noteTasks.flatMap((task) => {
-      if (!task.itemKey) return [];
-      const done = isDoneOn(task, today);
-      const overdue = !done && task.repeat === "none" && task.day !== null && task.day < today;
-      const when = [
-        task.day !== null && task.day !== today ? relativeDay(taskLang, task.day, today) : "",
-        rangeLabel(task, taskLang),
-      ]
-        .filter(Boolean)
-        .join(", ");
-      return when === ""
-        ? []
-        : [
-            {
-              key: task.itemKey,
-              label: when,
-              ...(task.remindMin !== null && task.startMin !== null
-                ? { remind: remindText(t, task.remindMin) }
-                : {}),
-              tone: done ? ("done" as const) : overdue ? ("danger" as const) : ("accent" as const),
-            },
-          ];
-    });
+    const badges = taskBadges(t, taskLang, noteTasks, today);
     const send = () => bridge.send({ type: "taskBadges", badges });
     send();
     return bridge.onMessage((m) => m.type === "ready" && send());
   }, [bridge, noteTasks, today, taskLang, t]);
+
+  // Opened from a task: show its checklist item.
+  useEffect(() => {
+    if (!item) return;
+    const send = () => bridge.send({ type: "showItem", key: item });
+    send();
+    return bridge.onMessage((m) => m.type === "ready" && send());
+  }, [bridge, item]);
 
   useLayoutEffect(() => {
     navigation.setOptions({

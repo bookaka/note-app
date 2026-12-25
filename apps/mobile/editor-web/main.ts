@@ -16,7 +16,7 @@ import {
 } from "@note/shared";
 import { baseExtensions } from "./extensions";
 import { CURSOR_CSS, localCursor, RemoteCursors, setRemoteCursors } from "./cursors";
-import { setTaskBadges, TaskSchedule } from "./task-schedule";
+import { itemPosition, setTaskBadges, TaskSchedule } from "./task-schedule";
 import { insertTextTransaction } from "./insert-text";
 import { jsonToMarkdown, looksLikeMarkdown, markdownToJson } from "./markdown";
 import { BlockHandle, setHandleLocale, type BlockHandleStorage } from "./block-handle";
@@ -248,6 +248,29 @@ doc.on("update", (update: Uint8Array, origin: unknown) => {
   post({ type: "update", update: bytesToBase64(update) });
 });
 
+// ---- Opened from a task: scroll to its checklist item ---------------------------------------------
+let wanted: string | null = null;
+let shown: string | null = null;
+/** Shows the wanted item once it is in the page (the note may still be loading when it is asked for). */
+function showWanted(): void {
+  if (wanted === null) return;
+  const pos = itemPosition(editor.state, wanted);
+  const el = pos === null ? null : editor.view.nodeDOM(pos);
+  if (!(el instanceof HTMLElement)) return;
+  shown = wanted;
+  wanted = null;
+  el.scrollIntoView({ block: "center" });
+  // an animation, not a class: the editor would take a changed attribute for an edit
+  const tint = getComputedStyle(document.documentElement).getPropertyValue("--accent-soft").trim();
+  el.animate([{ backgroundColor: tint || "#ffe1ec" }, { backgroundColor: "transparent" }], {
+    duration: 1800,
+    easing: "ease-in",
+  });
+}
+editor.on("transaction", () => {
+  if (wanted !== null) requestAnimationFrame(showWanted);
+});
+
 function handle(message: BridgeMessage): void {
   switch (message.type) {
     case "init":
@@ -296,6 +319,12 @@ function handle(message: BridgeMessage): void {
       break;
     case "cursors":
       setRemoteCursors(editor.view, message.cursors);
+      break;
+    case "showItem":
+      // the app asks again each time the page says it is ready; once is enough
+      if (message.key === shown) break;
+      wanted = message.key;
+      requestAnimationFrame(showWanted);
       break;
     case "taskBadges":
       setTaskBadges(editor.view, message.badges);

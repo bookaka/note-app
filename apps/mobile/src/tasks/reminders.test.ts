@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reconcileReminders, type Scheduled, type Scheduler } from "../reminders";
 import type { Task } from "./model";
-import { eveningReviews, morningSummaries, taskReminders } from "./reminders";
+import { eveningReviews, morningSummaries, reviewTime, taskReminders } from "./reminders";
 
 const base: Task = {
   id: "t1",
@@ -146,7 +146,12 @@ describe("morning summary", () => {
 
 describe("evening review", () => {
   const now = new Date(2026, 10, 25, 9, 0).getTime();
-  const text = { title: "How did today go?", body: "A minute to look back." };
+  const text = {
+    title: "How did today go?",
+    body: "A minute to look back.",
+    weekTitle: "How was your week?",
+    weekBody: "Plan the next one.",
+  };
   const mk = (o: Partial<Task>): Task => ({
     ...base,
     startMin: null,
@@ -160,8 +165,32 @@ describe("evening review", () => {
       mk({ id: "b", day: "2026-11-27", doneDay: "2026-11-27" }),
     ];
     const out = eveningReviews(tasks, now, text);
-    expect(out.map((e) => e.id)).toEqual(["review:2026-11-25", "review:2026-11-27"]);
+    expect(out.map((e) => e.id)).toEqual([
+      "review:2026-11-25:1260",
+      "review:2026-11-27:1260",
+      "review:week:2026-11-29:1260",
+    ]);
     expect(new Date(out[0]!.at).getHours()).toBe(21);
+  });
+  it("comes at the chosen time, and a new time is a new notification", () => {
+    const out = eveningReviews([mk({ id: "a", day: "2026-11-25" })], now, text, 20 * 60 + 30);
+    expect(out[0]!.id).toBe("review:2026-11-25:1230");
+    expect([new Date(out[0]!.at).getHours(), new Date(out[0]!.at).getMinutes()]).toEqual([20, 30]);
+  });
+  it("is about the week on a Sunday, when the week had any task", () => {
+    const out = eveningReviews([mk({ id: "a", day: "2026-11-25" })], now, text);
+    expect(out.at(-1)).toMatchObject({
+      id: "review:week:2026-11-29:1260",
+      title: "How was your week?",
+      body: "Plan the next one.",
+    });
+    // nothing in the week of the Sunday: silent
+    expect(eveningReviews([mk({ id: "a", day: "2026-11-20" })], now, text)).toEqual([]);
+  });
+  it("reads the time from the setting, 21:00 when it is missing or damaged", () => {
+    expect(["1230", "0", null, "", "x", "1440", "-5"].map(reviewTime)).toEqual([
+      1230, 0, 1260, 1260, 1260, 1260, 1260,
+    ]);
   });
   it("is silent for an unused app and for steps", () => {
     expect(eveningReviews([], now, text)).toEqual([]);

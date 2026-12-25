@@ -1,6 +1,7 @@
 /**
  * Focus on one task: a dark screen with a countdown, the task's steps to tick, and Done (which
- * finishes the task). The timer is told when it ends, so it stays right in the background.
+ * finishes the task). The session is kept in the store and told when it ends: it goes on when the
+ * screen is left or the app is in the background, and a notification says when the time is up.
  */
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
@@ -9,7 +10,16 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { useStore, useStoreQuery, useT } from "../src/store/provider";
-import { clock, DEFAULT_SESSION, secondsLeft, SESSION_CHOICES } from "../src/tasks/focus-timer";
+import { ensureNotificationPermission, setFocusAlarm } from "../src/expo-reminders";
+import {
+  clock,
+  DEFAULT_SESSION,
+  focusReminder,
+  type FocusSession,
+  readSession,
+  secondsLeft,
+  SESSION_CHOICES,
+} from "../src/tasks/focus-timer";
 import { completeTask } from "../src/tasks/link";
 import { useClock } from "../src/tasks/use-tasks";
 import { Chip } from "../src/ui/kit";
@@ -30,10 +40,15 @@ export default function FocusScreen() {
   const [minutes, setMinutes] = useState<number>(
     startMinutes === "50" ? 50 : startMinutes === "15" ? 15 : DEFAULT_SESSION,
   );
-  const [endsAt, setEndsAt] = useState<number | null>(null);
-  const [paused, setPaused] = useState<number | null>(null); // seconds left while paused
   const [now, setNow] = useState(Date.now());
-  const total = minutes * 60;
+  const raw = useStoreQuery((s) => s.getSetting("focusSession"));
+  const kept = readSession(raw, now);
+  // a session of another task is left alone until Start is pressed here
+  const session = kept !== null && kept.taskId === id ? kept : null;
+  const endsAt = session?.endsAt ?? null;
+  const paused = session !== null && session.endsAt === null ? session.left : null;
+  const length = session?.minutes ?? minutes;
+  const total = length * 60;
   const left = endsAt !== null ? secondsLeft(endsAt, now) : (paused ?? total);
   const running = endsAt !== null && left > 0;
   const finished = endsAt !== null && left === 0;
@@ -48,19 +63,24 @@ export default function FocusScreen() {
     if (finished) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   }, [finished]);
 
+  /** Keeps the session (null = none) and sets the notification of its end right away. */
+  const keep = (next: FocusSession | null) => {
+    const at = Date.now();
+    setNow(at);
+    store.setSetting("focusSession", next ? JSON.stringify(next) : "");
+    const [entry] = focusReminder(next, t("focusFinished"), task?.title ?? "", at);
+    void setFocusAlarm(entry ?? null).catch((e: unknown) =>
+      console.warn(`focus: ${e instanceof Error ? e.name : ""}`),
+    );
+  };
   const start = () => {
-    setNow(Date.now());
-    setEndsAt(Date.now() + left * 1000);
-    setPaused(null);
+    if (!id) return;
+    keep({ taskId: id, minutes: length, endsAt: Date.now() + left * 1000, left });
+    // asked once; without it the timer still runs, only the notification is missing
+    void ensureNotificationPermission(t("remindersChannel")).catch(() => false);
   };
-  const pause = () => {
-    setPaused(left);
-    setEndsAt(null);
-  };
-  const reset = () => {
-    setEndsAt(null);
-    setPaused(null);
-  };
+  const pause = () => id && keep({ taskId: id, minutes: length, endsAt: null, left });
+  const reset = () => keep(null);
   const c = 2 * Math.PI * R;
   const fraction = total === 0 ? 0 : left / total;
 
@@ -73,12 +93,14 @@ export default function FocusScreen() {
         ]}
       >
         <Text style={{ color: p.textMuted, fontWeight: "700", letterSpacing: 1 }}>
-          {t("focusLabel", { n: minutes }).toUpperCase()}
+          {t("focusLabel", { n: length }).toUpperCase()}
         </Text>
         <Text style={{ color: p.text, fontSize: 24, fontWeight: "800", textAlign: "center" }}>
           {task?.title ?? ""}
         </Text>
-        <Text style={{ color: p.textMuted, fontSize: 13 }}>{t("focusQuiet")}</Text>
+        <Text style={{ color: p.textMuted, fontSize: 13, textAlign: "center" }}>
+          {running ? t("focusKeepsGoing") : t("focusQuiet")}
+        </Text>
 
         <View
           style={styles.ring}
@@ -173,12 +195,15 @@ export default function FocusScreen() {
             accessibilityRole="button"
             style={[styles.btn, { backgroundColor: p.fill }]}
           >
-            <Text style={{ color: p.text, fontWeight: "700" }}>{t("cancel")}</Text>
+            <Text style={{ color: p.text, fontWeight: "700" }}>
+              {running ? t("focusLeave") : t("close")}
+            </Text>
           </Pressable>
           {task && (
             <Pressable
               onPress={() => {
                 completeTask(store, task, true, today);
+                if (session) keep(null);
                 router.back();
               }}
               accessibilityRole="button"

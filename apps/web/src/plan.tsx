@@ -4,7 +4,13 @@ import { useStore, useT } from "../../mobile/src/store/provider";
 import { rangeLabel } from "../../mobile/src/tasks/dates";
 import { relativeDay } from "../../mobile/src/tasks/format";
 import type { Task } from "../../mobile/src/tasks/model";
-import { moveItem, planChoices, startDay, startingOrder } from "../../mobile/src/tasks/plan";
+import {
+  moveItem,
+  moveTo,
+  planChoices,
+  startDay,
+  startingOrder,
+} from "../../mobile/src/tasks/plan";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
 import { showToast } from "./toast";
 import { go, Icon } from "./ui";
@@ -20,6 +26,7 @@ export function PlanPage() {
   );
   const [step, setStep] = useState<1 | 2>(1);
   const [order, setOrder] = useState<Task[]>([]);
+  const [dragged, setDragged] = useState<string | null>(null);
   const all = [...choices.earlier, ...choices.today, ...choices.someday];
   const toggle = (id: string) =>
     setPicked((p) => {
@@ -99,7 +106,27 @@ export function PlanPage() {
         <>
           <ol className="card plan-order">
             {order.map((x, i) => (
-              <li className="row" key={x.id}>
+              <li
+                className={`row${dragged === x.id ? " dragged" : ""}`}
+                key={x.id}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", x.id);
+                  setDragged(x.id);
+                }}
+                onDragOver={(e) => {
+                  if (dragged === null) return;
+                  e.preventDefault();
+                  // the list takes its new order while dragging, once the pointer is past the middle
+                  const from = order.findIndex((o) => o.id === dragged);
+                  const box = e.currentTarget.getBoundingClientRect();
+                  const below = e.clientY > box.top + box.height / 2;
+                  if (from < i ? below : !below) setOrder(moveTo(order, from, i));
+                }}
+                onDrop={(e) => e.preventDefault()}
+                onDragEnd={() => setDragged(null)}
+              >
                 <span className="plan-n">{i + 1}</span>
                 <span className="grow">
                   <span className="name">{x.title}</span>

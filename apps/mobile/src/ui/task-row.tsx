@@ -8,6 +8,7 @@ import { Text } from "./text";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { addDays, isDoneOn, rangeLabel } from "../tasks/dates";
+import { remindText } from "../tasks/badges";
 import { relativeDay } from "../tasks/format";
 import { completeTask } from "../tasks/link";
 import type { Task } from "../tasks/model";
@@ -18,13 +19,6 @@ import { Icon } from "./icon";
 import { Check } from "./kit";
 import { usePalette } from "./theme";
 import { useToast } from "./toast";
-
-export function remindText(t: ReturnType<typeof useT>["t"], min: number): string {
-  if (min === 0) return t("remindAtStart");
-  if (min % 1440 === 0) return t("remindDays", { n: min / 1440 });
-  if (min % 60 === 0) return t("remindHours", { n: min / 60 });
-  return t("remindMinutes", { n: min });
-}
 
 export function TaskRow({
   task,

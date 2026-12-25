@@ -3,7 +3,7 @@
  * those in the order to do them, and start the day. The three places tasks come from, and what
  * "start" does to them, live here so the web and the phone plan the same way.
  */
-import { isDoneOn } from "./dates";
+import { addDays, isDoneOn, weekdayOf } from "./dates";
 import type { Task } from "./model";
 
 export interface PlanChoices {
@@ -86,4 +86,51 @@ export function shouldAutoPlan(input: {
   if (input.setting === "off" || input.lastPlanned === input.today) return false;
   if (input.nowMin < DAY_STARTS_MIN) return false;
   return input.choices.earlier.length + input.choices.someday.length > 0;
+}
+
+/** Moves one item of a list to another place (drag and drop); a place outside the list changes nothing. */
+export function moveTo<T>(list: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+  const next = [...list];
+  next.splice(to, 0, next.splice(from, 1)[0]!);
+  return next;
+}
+
+/** The seven days of next week, from Monday. On a Sunday that is the week starting tomorrow. */
+export function nextWeek(today: string): string[] {
+  const monday = addDays(today, (8 - weekdayOf(today)) % 7 || 7);
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}
+
+/**
+ * The one-off tasks to choose from for a week: what is left open from before it, what is on it
+ * already, and what has no day. Steps and repeating tasks are not planned (those come by themselves).
+ */
+export function weekChoices(tasks: Task[], today: string, week: string[]): PlanChoices {
+  const all = planChoices(
+    tasks.filter((t) => t.repeat === "none" && !isDoneOn(t, today)),
+    week[0]!,
+  );
+  const inWeek = tasks
+    .filter(
+      (t) =>
+        t.parentId === null &&
+        t.repeat === "none" &&
+        t.doneDay === null &&
+        t.day !== null &&
+        week.includes(t.day),
+    )
+    .sort((a, b) => a.day!.localeCompare(b.day!) || (a.startMin ?? 1440) - (b.startMin ?? 1440));
+  return { earlier: all.earlier, today: inWeek, someday: all.someday };
+}
+
+/** Puts tasks on the days chosen; returns the days they had, so the caller can offer Undo. */
+export function planWeek(
+  store: Pick<PlanStore, "updateTask">,
+  tasks: Task[],
+  days: ReadonlyMap<string, string>,
+): { id: string; day: string | null }[] {
+  const changed = tasks.filter((t) => days.has(t.id) && days.get(t.id) !== t.day);
+  for (const t of changed) store.updateTask(t.id, { day: days.get(t.id)! });
+  return changed.map((t) => ({ id: t.id, day: t.day }));
 }

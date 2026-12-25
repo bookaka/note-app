@@ -76,5 +76,5 @@ same Vietnamese lines in each: its stacked marks ("Việc", "Ước", "Nghiêng"
 it suits the soft, rounded look. React Native picks a file per family name, so `ui/text.tsx` turns a
 style's `fontWeight` into the matching family (`ui/fonts.ts`); use `Text` and `TextInput` from there, never
 the ones from `react-native`. The note editor's web view carries a Latin and Vietnamese subset of the 400,
-600 and 700 files inline (`editor-web/fonts`, built by `pnpm build:editor`). Plus Jakarta Sans is a little
+600 and 700 files inline (`editor-web/fonts`, built by `pnpm build:editor`); the web app serves the same files. Plus Jakarta Sans is a little
 wider than Roboto, so one-line labels set `numberOfLines={1}` and `adjustsFontSizeToFit`.

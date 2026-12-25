@@ -23,6 +23,7 @@ import { useSession } from "./sync";
 import { openNewNote } from "./new-note";
 import { TaskSheet } from "./task-sheet";
 import { TriageSheet } from "./triage";
+import { DaySheet } from "./day-sheet";
 import { showToast } from "./toast";
 import { Icon } from "./ui";
 
@@ -384,6 +385,19 @@ export function ChecklistPage() {
       },
     });
   };
+  // The card of tasks from earlier: all of them to a day, or folded away until tomorrow.
+  const earlierHidden = useStoreQuery((s) => s.getSetting("earlierHidden")) === today;
+  const [toDay, setToDay] = useState<Task[] | null>(null);
+  const moveAllTo = (list: Task[], day: string) => {
+    const before = list.map((x) => ({ id: x.id, day: x.day }));
+    for (const b of before) store.updateTask(b.id, { day });
+    showToast(t("movedToDay", { n: before.length, day: relativeDay(lang, day, today) }), {
+      label: t("undo"),
+      run: () => {
+        for (const b of before) store.updateTask(b.id, { day: b.day });
+      },
+    });
+  };
   /** Lets tasks go (they are deleted; Undo brings them and their steps back). */
   const letGo = (list: Task[]) => {
     const gone = list.map((x) => ({ task: x, steps: store.subtasksOf(x.id) }));
@@ -701,7 +715,14 @@ export function ChecklistPage() {
       )}
       {groups.map((g) => (
         <section key={g.key}>
-          {g.key === "overdue" ? (
+          {g.key === "overdue" && earlierHidden ? (
+            <button
+              className="label earlier-show"
+              onClick={() => store.setSetting("earlierHidden", "")}
+            >
+              {t("earlierTitle", { n: g.tasks.length })} <b>{t("earlierShow")}</b>
+            </button>
+          ) : g.key === "overdue" ? (
             <div className="earlier" role="group" aria-label={labels.overdue}>
               <div className="grow">
                 <b>{t("earlierTitle", { n: g.tasks.length })}</b>
@@ -713,8 +734,19 @@ export function ChecklistPage() {
               <button className="btn ghost small" onClick={() => setTriage(g.tasks)}>
                 {t("webTriageButton")}
               </button>
+              <button className="btn ghost small" onClick={() => setToDay(g.tasks)}>
+                {t("pickDay")}
+              </button>
               <button className="btn ghost small" onClick={() => letGo(g.tasks)}>
                 {t("letGo")}
+              </button>
+              <button
+                className="icon-btn"
+                aria-label={t("earlierHide")}
+                title={t("earlierHide")}
+                onClick={() => store.setSetting("earlierHidden", today)}
+              >
+                <Icon name="x" size={18} />
               </button>
             </div>
           ) : (
@@ -724,7 +756,7 @@ export function ChecklistPage() {
                 : (labels[g.key] ?? g.key)}
             </div>
           )}
-          <div className="card">
+          <div className="card" hidden={g.key === "overdue" && earlierHidden}>
             {(g.key === "done" && !showAllDone && g.tasks.length > DONE_SHOWN
               ? g.tasks.slice(0, DONE_SHOWN)
               : g.tasks
@@ -754,6 +786,14 @@ export function ChecklistPage() {
           </div>
         </section>
       ))}
+      {toDay && (
+        <DaySheet
+          today={today}
+          first={today}
+          onPick={(day) => moveAllTo(toDay, day)}
+          onClose={() => setToDay(null)}
+        />
+      )}
       {triage && <TriageSheet tasks={triage} today={today} onClose={() => setTriage(null)} />}
       {open && (
         <TaskSheet

@@ -5,7 +5,7 @@
  */
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../src/ui/text";
 import { errorKey } from "../src/errors";
@@ -21,7 +21,7 @@ import { useVoice } from "../src/voice/use-voice";
 import { Icon } from "../src/ui/icon";
 import { Sheet } from "../src/ui/sheet";
 import { TimeFields } from "../src/ui/time-fields";
-import { remindText } from "../src/ui/task-row";
+import { remindText } from "../src/tasks/badges";
 import { usePalette } from "../src/ui/theme";
 
 export default function QuickAddSheet() {
@@ -31,10 +31,11 @@ export default function QuickAddSheet() {
   const voice = useVoice();
   const { today } = useClock();
   const remind = defaultRemind(useStoreQuery((s) => s.getSetting("defaultRemind")));
-  const { day: presetDay, text: presetText } = useLocalSearchParams<{
-    day?: string;
-    text?: string;
-  }>();
+  const {
+    day: presetDay,
+    text: presetText,
+    voice: byVoice,
+  } = useLocalSearchParams<{ day?: string; text?: string; voice?: string }>();
   const [text, setText] = useState(presetText ?? "");
   const [manual, setManual] = useState<TimeValue | null>(null);
   const [priority, setPriority] = useState<boolean | null>(null);
@@ -42,6 +43,11 @@ export default function QuickAddSheet() {
   /** The day that came with the screen (from the calendar) was taken off by hand. */
   const [presetCleared, setPresetCleared] = useState(false);
   const parsed = useMemo(() => parseQuickAdd(text, today), [text, today]);
+  const listen = () => voice.listen((spoken) => setText((old) => `${old} ${spoken}`.trim()));
+  // The widget's microphone opens this sheet already listening.
+  useEffect(() => {
+    if (byVoice === "1") listen();
+  }, [byVoice]);
 
   const value: TimeValue = manual ?? {
     day: parsed.day ?? (presetCleared ? null : (presetDay ?? null)),
@@ -167,7 +173,7 @@ export default function QuickAddSheet() {
           ))}
         </TextInput>
         <Pressable
-          onPress={() => voice.listen((spoken) => setText((old) => `${old} ${spoken}`.trim()))}
+          onPress={listen}
           accessibilityRole="button"
           accessibilityLabel={t("dictate")}
           hitSlop={8}

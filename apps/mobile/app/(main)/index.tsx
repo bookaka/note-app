@@ -43,6 +43,8 @@ import { Icon } from "../../src/ui/icon";
 import { Appear, pressable } from "../../src/ui/motion";
 import { usePullRefresh } from "../../src/ui/pull-refresh";
 import { usePalette } from "../../src/ui/theme";
+import { usePickWhen } from "../../src/ui/pick-when";
+import { FocusPill } from "../../src/ui/focus-pill";
 import { useToast } from "../../src/ui/toast";
 import * as Haptics from "expo-haptics";
 import Animated, {
@@ -95,6 +97,9 @@ export default function ChecklistScreen() {
     [allTasks, activeList],
   );
   const { state, email } = useSession();
+  const when = usePickWhen();
+  // the card of tasks from earlier can be folded away until tomorrow
+  const earlierHidden = useStoreQuery((s) => s.getSetting("earlierHidden")) === today;
   const toast = useToast();
   const [filter, setFilter] = useState<Filter>("today");
 
@@ -211,6 +216,17 @@ export default function ChecklistScreen() {
     for (const b of before) store.updateTask(b.id, { day });
     toast({
       message: t(key, { n: before.length }),
+      actionLabel: t("undo"),
+      onAction: () => {
+        for (const b of before) store.updateTask(b.id, { day: b.day });
+      },
+    });
+  };
+  const moveAllTo = (list: Task[], day: string) => {
+    const before = list.map((x) => ({ id: x.id, day: x.day }));
+    for (const b of before) store.updateTask(b.id, { day });
+    toast({
+      message: t("movedToDay", { n: before.length, day: relativeDay(lang, day, today) }),
       actionLabel: t("undo"),
       onAction: () => {
         for (const b of before) store.updateTask(b.id, { day: b.day });
@@ -473,6 +489,8 @@ export default function ChecklistScreen() {
           </Card>
         )}
 
+        <FocusPill tasks={allTasks} />
+
         <GettingStartedCard tasks={allTasks} signedIn={state === "signed_in"} />
 
         {allDone && (
@@ -537,19 +555,44 @@ ${t("dayClearText")}`
 
         {groups.map((g) => (
           <View key={g.key} style={{ gap: 8, marginTop: 6 }}>
-            {g.key === "overdue" ? (
+            {g.key === "overdue" && earlierHidden ? (
+              <Pressable
+                onPress={() => store.setSetting("earlierHidden", "")}
+                accessibilityRole="button"
+                style={[styles.groupHeader, { minHeight: 44 }]}
+              >
+                <SectionLabel>{t("earlierTitle", { n: g.tasks.length })}</SectionLabel>
+                <Text style={{ fontSize: 13, fontWeight: "600", color: p.violetText }}>
+                  {t("earlierShow")}
+                </Text>
+              </Pressable>
+            ) : g.key === "overdue" ? (
               <View style={[styles.earlier, { backgroundColor: p.accentSoft }]}>
-                <View style={{ gap: 2 }}>
-                  <Text style={{ fontSize: 15, fontWeight: "700" }}>
-                    {t("earlierTitle", { n: g.tasks.length })}
-                  </Text>
-                  <Text style={{ fontSize: 13, color: p.textSoft }}>{t("earlierText")}</Text>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ fontSize: 15, fontWeight: "700" }}>
+                      {t("earlierTitle", { n: g.tasks.length })}
+                    </Text>
+                    <Text style={{ fontSize: 13, color: p.textSoft }}>{t("earlierText")}</Text>
+                  </View>
+                  <Pressable
+                    onPress={() => store.setSetting("earlierHidden", today)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("earlierHide")}
+                    hitSlop={12}
+                  >
+                    <Icon name="x" size={18} color={p.textSoft} />
+                  </Pressable>
                 </View>
                 <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
                   <Chip
                     label={t("moveToToday")}
                     selected
                     onPress={() => moveAll(g.tasks, today, "movedToToday")}
+                  />
+                  <Chip
+                    label={t("pickDay")}
+                    onPress={() => when.askDay(today, (d) => moveAllTo(g.tasks, d), today)}
                   />
                   <Chip label={t("letGo")} onPress={() => letGo(g.tasks)} />
                 </View>
@@ -559,7 +602,7 @@ ${t("dayClearText")}`
                 <SectionLabel>{groupLabel(g)}</SectionLabel>
               </View>
             )}
-            <Card>
+            <Card hidden={g.key === "overdue" && earlierHidden}>
               {(g.key === "done" && !showAllDone && g.tasks.length > DONE_SHOWN
                 ? g.tasks.slice(0, DONE_SHOWN)
                 : g.tasks
@@ -592,6 +635,7 @@ ${t("dayClearText")}`
           </View>
         ))}
       </ScrollView>
+      {when.element}
     </Screen>
   );
 }

@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "./model";
-import { moveItem, planChoices, shouldAutoPlan, startDay, startingOrder } from "./plan";
+import {
+  moveItem,
+  moveTo,
+  nextWeek,
+  planChoices,
+  planWeek,
+  shouldAutoPlan,
+  startDay,
+  startingOrder,
+  weekChoices,
+} from "./plan";
 
 const T = (id: string, over: Partial<Task> = {}): Task => ({
   id,
@@ -96,5 +106,83 @@ describe("opening the plan by itself", () => {
     expect(
       shouldAutoPlan({ ...base, choices: { earlier: [], today: [T("t")], someday: [] } }),
     ).toBe(false);
+  });
+});
+
+describe("moving a row to another place", () => {
+  it("takes it out and puts it in, and ignores places outside the list", () => {
+    expect(moveTo(["a", "b", "c", "d"], 0, 2)).toEqual(["b", "c", "a", "d"]);
+    expect(moveTo(["a", "b", "c", "d"], 3, 1)).toEqual(["a", "d", "b", "c"]);
+    const list = ["a", "b"];
+    for (const [from, to] of [
+      [0, 0],
+      [-1, 0],
+      [0, 2],
+      [2, 0],
+    ] as const)
+      expect(moveTo(list, from, to)).toBe(list);
+  });
+});
+
+describe("planning next week", () => {
+  // 2026-12-25 is a Friday
+  const today = "2026-12-25";
+  const week = nextWeek(today);
+
+  it("is Monday to Sunday of the coming week, also from a Sunday or a Monday, and over a new year", () => {
+    expect(week).toEqual([
+      "2026-12-28",
+      "2026-12-29",
+      "2026-12-30",
+      "2026-12-31",
+      "2027-01-01",
+      "2027-01-02",
+      "2027-01-03",
+    ]);
+    expect(nextWeek("2026-12-27")[0]).toBe("2026-12-28");
+    expect(nextWeek("2026-12-28")[0]).toBe("2027-01-04");
+  });
+
+  const tasks = [
+    T("late", { day: "2026-12-20" }),
+    T("today", { day: today }),
+    T("in", { day: "2026-12-30" }),
+    T("after", { day: "2027-01-04" }),
+    T("idea"),
+    T("daily", { day: "2026-12-20", repeat: "daily" }),
+    T("done", { day: "2026-12-29", doneDay: today }),
+    T("ideaDone", { doneDay: today }),
+    T("step", { parentId: "idea" }),
+  ];
+
+  it("offers what is open before it, on it, and without a day", () => {
+    const c = weekChoices(tasks, today, week);
+    expect(c.earlier.map((t) => t.id)).toEqual(["late", "today"]);
+    expect(c.today.map((t) => t.id)).toEqual(["in"]);
+    expect(c.someday.map((t) => t.id)).toEqual(["idea"]);
+  });
+
+  it("moves only what got another day, and tells the days before", () => {
+    const moved: [string, string][] = [];
+    const store = {
+      updateTask: (id: string, patch: { day: string }) => moved.push([id, patch.day]),
+    };
+    const before = planWeek(
+      store,
+      tasks,
+      new Map([
+        ["idea", "2026-12-28"],
+        ["late", "2026-12-29"],
+        ["in", "2026-12-30"],
+      ]),
+    );
+    expect(moved).toEqual([
+      ["late", "2026-12-29"],
+      ["idea", "2026-12-28"],
+    ]);
+    expect(before).toEqual([
+      { id: "late", day: "2026-12-20" },
+      { id: "idea", day: null },
+    ]);
   });
 });

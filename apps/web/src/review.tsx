@@ -2,10 +2,12 @@
 import { useMemo, useState } from "react";
 import { useStore, useT } from "../../mobile/src/store/provider";
 import { addDays } from "../../mobile/src/tasks/dates";
-import { weekdayName, weekdayShort } from "../../mobile/src/tasks/format";
+import { relativeDay, weekdayName, weekdayShort } from "../../mobile/src/tasks/format";
 import { addToDailyLog, dayReview, weekReview } from "../../mobile/src/tasks/review";
 import { useTasks } from "../../mobile/src/tasks/use-tasks";
+import { DaySheet } from "./day-sheet";
 import { showToast } from "./toast";
+import type { Task } from "../../mobile/src/tasks/model";
 
 export function ReviewPage() {
   const { t, lang } = useT();
@@ -18,13 +20,26 @@ export function ReviewPage() {
   const peak = Math.max(1, ...week.days.map((d) => d.done));
   const moveTo = (id: string, to: string, before: string | null) => {
     store.updateTask(id, { day: to });
-    showToast(t("movedToTomorrow", { n: 1 }), {
+    const message =
+      to === addDays(today, 1)
+        ? t("movedToTomorrow", { n: 1 })
+        : t("movedToDay", { n: 1, day: relativeDay(lang, to, today) });
+    showToast(message, {
       label: t("undo"),
       run: () => store.updateTask(id, { day: before }),
     });
   };
+  const [asking, setAsking] = useState<Task | null>(null);
   return (
     <div className="page">
+      {asking && (
+        <DaySheet
+          today={today}
+          first={addDays(today, 1)}
+          onPick={(to) => moveTo(asking.id, to, asking.day)}
+          onClose={() => setAsking(null)}
+        />
+      )}
       <div className="hero">
         <div className="grow">
           <h2 className="title">{t("reviewTitle")}</h2>
@@ -52,7 +67,7 @@ export function ReviewPage() {
         ) : (
           <div className="card">
             {day.open.map((x) => (
-              <div className="row" key={x.id}>
+              <div className="row review-open" key={x.id}>
                 <span className="grow name">{x.title}</span>
                 {/* moving or letting go of a repeating task would change all its days */}
                 {x.repeat === "none" && (
@@ -62,6 +77,9 @@ export function ReviewPage() {
                       onClick={() => moveTo(x.id, addDays(today, 1), x.day)}
                     >
                       {t("moveToTomorrow")}
+                    </button>
+                    <button className="btn ghost small" onClick={() => setAsking(x)}>
+                      {t("pickDay")}
                     </button>
                     <button
                       className="btn ghost small"
@@ -137,6 +155,11 @@ export function ReviewPage() {
             </div>
           </div>
         )}
+        <div className="plan-bar">
+          <a className="btn ghost" href="#/plan-week">
+            {t("planWeek")}
+          </a>
+        </div>
       </section>
     </div>
   );

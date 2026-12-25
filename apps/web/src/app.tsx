@@ -9,6 +9,7 @@ import { loadEditorHtml } from "./editor-html";
 import { NotePage } from "./note";
 import { NotesPage } from "./notes";
 import { PlanPage } from "./plan";
+import { PlanWeekPage } from "./plan-week";
 import { ReviewPage } from "./review";
 import { ChatPage } from "./chat";
 import { SearchPage } from "./search";
@@ -143,12 +144,14 @@ const TITLES: Record<
   | "teams"
   | "webFocusTitle"
   | "planTitle"
+  | "planWeek"
   | "reviewTitle"
 > = {
   "": "tabChecklist",
   calendar: "tabCalendar",
   focus: "webFocusTitle",
   plan: "planTitle",
+  "plan-week": "planWeek",
   review: "reviewTitle",
   notes: "tabNotes",
   note: "tabNotes",
@@ -255,10 +258,11 @@ function Shell({ route }: { route: string[] }) {
         {page === "calendar" && <CalendarPage />}
         {page === "focus" && <FocusPage />}
         {page === "plan" && <PlanPage />}
+        {page === "plan-week" && <PlanWeekPage />}
         {page === "review" && <ReviewPage />}
         {page === "notes" && <NotesPage folderId={route[1] ?? null} />}
         {page === "tag" && route[1] && <NotesPage folderId={null} tag={route[1]} />}
-        {page === "note" && route[1] && <NotePage key={route[1]} id={route[1]} />}
+        {page === "note" && route[1] && <NotePage key={route[1]} id={route[1]} item={route[2]} />}
         {page === "search" && <SearchPage />}
         {page === "ask" && (
           <ChatPage

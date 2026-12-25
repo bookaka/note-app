@@ -203,6 +203,12 @@ describe("P14 bridge messages", () => {
       parseBridgeMessage({ type: "scheduleItem", key: "3737771221:13", text: "Mua sữa" }).ok,
     ).toBe(true);
     expect(parseBridgeMessage({ type: "scheduleItem", key: "../x", text: "a" }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "showItem", key: "3737771221:13" })).toEqual({
+      ok: true,
+      message: { type: "showItem", key: "3737771221:13" },
+    });
+    expect(parseBridgeMessage({ type: "showItem", key: "../x" }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "showItem" }).ok).toBe(false);
   });
 
   it("takes Markdown commands and the locale, and refuses bad ones", () => {

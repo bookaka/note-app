@@ -53,6 +53,8 @@ export type BridgeMessage =
   | { type: "taskBadges"; badges: TaskBadge[] }
   // Web view -> app: the person tapped the clock of a checklist item (key = its stable Yjs id).
   | { type: "scheduleItem"; key: string; text: string }
+  // App -> web view: scroll to a checklist item and point it out (the note was opened from its task).
+  | { type: "showItem"; key: string }
   // App -> web view: the language of the slash menu ("vi" or "en").
   | { type: "locale"; lang: "vi" | "en" }
   // App -> web view: the titles of the other notes, for the [[ menu that links to a note.
@@ -333,6 +335,10 @@ export function parseBridgeMessage(raw: unknown): ParseResult<BridgeMessage> {
       }
       return { ok: true, message: { type: "taskBadges", badges } };
     }
+    case "showItem":
+      if (typeof raw.key !== "string" || !ITEM_KEY.test(raw.key))
+        return fail("showItem needs an item key");
+      return { ok: true, message: { type: "showItem", key: raw.key } };
     case "scheduleItem":
       if (typeof raw.key !== "string" || !ITEM_KEY.test(raw.key))
         return fail("scheduleItem needs an item key");

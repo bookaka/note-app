@@ -1,6 +1,15 @@
 /** Reminders for tasks (P14): a notification before a task starts. */
 import type { ReminderEntry } from "../reminders";
-import { addDays, atMinute, isDoneOn, isOnDay, timeLabel, toDay, wasDoneOn } from "./dates";
+import {
+  addDays,
+  atMinute,
+  isDoneOn,
+  isOnDay,
+  timeLabel,
+  toDay,
+  wasDoneOn,
+  weekdayOf,
+} from "./dates";
 import type { Task } from "./model";
 
 /** How many occurrences of a weekday or monthly task are scheduled ahead. */
@@ -94,32 +103,44 @@ export function morningSummaries(
   return out;
 }
 
-/** The hour the evening review nudge arrives. */
-export const REVIEW_HOUR = 21;
+/** When the evening review nudge arrives unless another time is chosen (minutes of the day). */
+export const REVIEW_AT = 21 * 60;
+
+/** The chosen time of the review nudge, from the setting. */
+export function reviewTime(setting: string | null): number {
+  const n = setting === null || setting === "" ? NaN : Number(setting);
+  return Number.isInteger(n) && n >= 0 && n < 24 * 60 ? n : REVIEW_AT;
+}
 
 /**
- * One quiet nudge at 21:00 on each of the next days: "How did today go?". It is only for a day
- * that has any task (open or done) so an unused app stays silent.
+ * One quiet nudge in the evening of each of the next days: "How did today go?". It is only for a day
+ * that has any task (open or done) so an unused app stays silent. On a Sunday it is about the week
+ * instead, when anything was done or planned in it.
  */
 export function eveningReviews(
   tasks: Task[],
   now: number,
-  text: { title: string; body: string },
+  text: { title: string; body: string; weekTitle: string; weekBody: string },
+  atMin = REVIEW_AT,
   days = 7,
 ): ReminderEntry[] {
   const out: ReminderEntry[] = [];
   for (let i = 0, day = toDay(new Date(now)); i < days; i++, day = addDays(day, 1)) {
-    const at = atMinute(day, REVIEW_HOUR * 60).getTime();
+    const at = atMinute(day, atMin).getTime();
     if (at <= now) continue;
-    const any = tasks.some((t) => t.parentId === null && (isOnDay(t, day) || wasDoneOn(t, day)));
+    const sunday = weekdayOf(day) === 0;
+    const span = sunday ? Array.from({ length: 7 }, (_, n) => addDays(day, -n)) : [day];
+    const any = tasks.some(
+      (t) => t.parentId === null && span.some((d) => isOnDay(t, d) || wasDoneOn(t, d)),
+    );
     if (!any) continue;
     out.push({
-      id: `review:${day}`,
+      id: `review:${sunday ? "week:" : ""}${day}:${atMin}`,
       noteId: "",
       at,
       repeat: "none",
-      title: text.title,
-      body: text.body,
+      title: sunday ? text.weekTitle : text.title,
+      body: sunday ? text.weekBody : text.body,
     });
   }
   return out;

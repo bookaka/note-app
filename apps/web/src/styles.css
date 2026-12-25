@@ -87,11 +87,31 @@ body,
   min-height: 100%;
   margin: 0;
 }
+/* the app's typeface (Latin and Vietnamese, the same files as the editor's) */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-weight: 400;
+  font-display: swap;
+  src: url("jakarta-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-weight: 600;
+  font-display: swap;
+  src: url("jakarta-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-weight: 700 800;
+  font-display: swap;
+  src: url("jakarta-700.woff2") format("woff2");
+}
 body {
   background: var(--bg);
   color: var(--text);
   font:
-    15px/1.5 system-ui,
+    15px/1.5 "Plus Jakarta Sans",
+    system-ui,
     -apple-system,
     "Segoe UI",
     Roboto,
@@ -669,6 +689,55 @@ select.field {
 .earlier b {
   display: block;
   font-size: 15px;
+}
+.earlier-show {
+  background: none;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 44px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.earlier-show b {
+  color: var(--accent-text);
+}
+.plan-order .row {
+  cursor: grab;
+}
+.plan-order .row.dragged {
+  opacity: 0.5;
+}
+.week-row {
+  flex-wrap: wrap;
+}
+.week-row .grow {
+  min-width: 180px;
+}
+.week-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* on a phone the title has a line of its own, above the buttons */
+@media (max-width: 640px) {
+  .review-open {
+    flex-wrap: wrap;
+  }
+  .review-open .name,
+  .week-row .grow {
+    flex: 1 0 100%;
+  }
+  .week-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    width: 100%;
+    gap: 4px;
+  }
+  .week-days .chip {
+    justify-content: center;
+    padding-inline: 0;
+  }
 }
 .schedule {
   padding: 8px 12px;

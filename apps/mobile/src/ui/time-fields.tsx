@@ -22,7 +22,7 @@ import { relativeDay, weekdayName } from "../tasks/format";
 import type { Repeat } from "../tasks/model";
 import { Icon } from "./icon";
 import { Card, Chip, Divider } from "./kit";
-import { remindText } from "./task-row";
+import { remindText } from "../tasks/badges";
 import { usePalette } from "./theme";
 
 const REMIND = [null, 0, 5, 15, 60, 1440] as const;
