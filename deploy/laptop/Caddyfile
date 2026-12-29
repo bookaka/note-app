@@ -38,7 +38,16 @@ http://www.{$WEB_HOST} {
 
 http://{$API_HOST} {
 	import security
-	reverse_proxy api:8080 {
-		flush_interval -1
+	# The app's icon on the API's address too: Claude (and Google's favicon service) show the icon of
+	# the MCP server's own site next to the connector.
+	@icon path /favicon.ico /icon.svg /favicon-32.png /icon-192.png /icon-512.png /apple-touch-icon.png
+	handle @icon {
+		root * /srv/web
+		file_server
+	}
+	handle {
+		reverse_proxy api:8080 {
+			flush_interval -1
+		}
 	}
 }
