@@ -26,6 +26,7 @@ const openShim = shim("store-open.ts");
 // hours (Cloudflare's Browser Cache TTL overrides the server's no-cache on .js) still loads the new one:
 // index.html is never kept, and it names the new addresses.
 const version = String(Date.now());
+/** @param {string} f */
 const versioned = (f) => `${f}?v=${version}`;
 
 /** @type {import("esbuild").Plugin} */
