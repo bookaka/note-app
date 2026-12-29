@@ -56,7 +56,7 @@ code; no tests or app were run for it.
 | 0 Colours, InkButton | Built | `accent` is the ink. A selected thing is ink, not pink tint (054a36f). |
 | 1 UI fixes | Built | Gear button: see above. |
 | 2.1 Quick-add tint | Built | - |
-| 2.2 Swipes | Built | Left shows Tomorrow and Delete as buttons to tap. |
+| 2.2 Swipes | Built | Left shows Tomorrow and Delete as buttons to tap; a long drag on to the left moves to tomorrow (2026-12-25), and both directions tick when they arm. Delete is never done by a drag alone. |
 | 2.3 Overdue card | Partly | No "Pick a date" on the card (web has a one-by-one triage) and no x to hide it for the day. Let go = delete with Undo. |
 | 3a Focus from a task | Partly | Phone: the timer lives in screen state, so leaving the screen loses it, and nothing notifies at the end when the app is in the background. No saved sessions (decided). |
 | 3b Plan my day | Built | Order is by up/down buttons, not drag. No load bar (decided). |

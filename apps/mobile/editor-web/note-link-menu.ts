@@ -64,6 +64,7 @@ export const NoteLinkMenu = Extension.create({
     let index = 0;
     let range: { from: number; to: number } | null = null;
     let dismissedAt = -1;
+    let byPointer = false; // the cursor was last moved by a click or a tap, not by the keys
 
     const close = () => {
       menu?.remove();
@@ -122,8 +123,11 @@ export const NoteLinkMenu = Extension.create({
       new Plugin({
         key,
         view: () => ({
-          update(view) {
+          update(view, prev) {
             const { selection } = view.state;
+            // The menu opens while typing "[[" (or moving into a link with the keys, to change it),
+            // never because a link was clicked or tapped: that opens the note.
+            if (!menu && view.state.doc.eq(prev.doc) && byPointer) return;
             if (!selection.empty || !selection.$from.parent.isTextblock) return close();
             if (selection.$from.parent.type.name === "codeBlock") return close();
             const before = selection.$from.parent.textBetween(
@@ -155,6 +159,20 @@ export const NoteLinkMenu = Extension.create({
           destroy: close,
         }),
         props: {
+          handleDOMEvents: {
+            mousedown() {
+              byPointer = true;
+              return false;
+            },
+            touchstart() {
+              byPointer = true;
+              return false;
+            },
+            keydown() {
+              byPointer = false;
+              return false;
+            },
+          },
           handleKeyDown(view, event) {
             if (!menu || !range) return false;
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {

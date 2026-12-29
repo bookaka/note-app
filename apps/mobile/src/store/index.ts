@@ -16,6 +16,7 @@ import * as taskStore from "./tasks";
 import * as templates from "./templates";
 import * as widget from "./widget";
 import { allTitles, noteLinks } from "./links";
+import { fold } from "./text";
 import { ReadCache } from "./read-cache";
 import * as notes from "./notes";
 import * as pages from "./pages";
@@ -202,14 +203,19 @@ export class LocalStore {
   setStyle = (id: string, style: styles.Style | null) =>
     this.write(() => styles.setStyle(this.ctx, id, style));
   listStyles = () => this.reads.get("styles", () => styles.listStyles(this.ctx), "rest");
-  noteLinks = (noteId: string) =>
-    this.reads.get(`links:${noteId}`, () =>
-      noteLinks(
-        this.ctx,
-        noteId,
-        this.reads.get("allTitles", () => allTitles(this.ctx), "rest"),
-      ),
+  /** Every live note with its title, sub-pages too: what a [[link]] can point to. */
+  allNoteTitles = () => this.reads.get("allTitles", () => allTitles(this.ctx), "rest");
+  /** The note a [[Title]] link opens (titles match without case or accents), null if none. */
+  noteIdByTitle = (title: string, exceptId?: string): string | null => {
+    const key = fold(title.trim());
+    if (key === "") return null;
+    return (
+      this.allNoteTitles().find((n) => n.id !== exceptId && fold(n.title.trim()) === key)?.id ??
+      null
     );
+  };
+  noteLinks = (noteId: string) =>
+    this.reads.get(`links:${noteId}`, () => noteLinks(this.ctx, noteId, this.allNoteTitles()));
   listAllNotes = () => notes.listAllNotes(this.ctx);
   listChildNotes = (parentId: string) => notes.listChildNotes(this.ctx, parentId);
   ancestorsOf = (noteId: string) => pages.ancestorsOf(this.ctx, noteId);
@@ -348,6 +354,8 @@ export class LocalStore {
   getPlace = (id: string) => placeStore.getPlace(this.ctx, id);
   addPlace = (input: Parameters<typeof placeStore.addPlace>[1]) =>
     this.write(() => placeStore.addPlace(this.ctx, input));
+  updatePlace = (id: string, patch: Parameters<typeof placeStore.updatePlace>[2]) =>
+    this.write(() => placeStore.updatePlace(this.ctx, id, patch));
   deletePlace = (id: string) => this.write(() => placeStore.deletePlace(this.ctx, id));
   setTaskPlace = (taskId: string, link: Parameters<typeof placeStore.setTaskPlace>[2]) =>
     this.write(() => placeStore.setTaskPlace(this.ctx, taskId, link));

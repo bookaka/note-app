@@ -30,4 +30,15 @@ describe("Google sign-in in the app (P11)", () => {
     expect(parseGoogleReturn(`${GOOGLE_REDIRECT}x?code=1`)).toEqual({ kind: "cancel" });
     expect(parseGoogleReturn("https://evil.test/auth/google?code=x")).toEqual({ kind: "cancel" });
   });
+
+  it("reads the web page's own redirect when it is given", () => {
+    const web = "https://calmnote.me/";
+    expect(parseGoogleReturn(`${web}?code=c1`, web)).toEqual({ kind: "code", code: "c1" });
+    expect(parseGoogleReturn(`${web}?error=sign_in_refused`, web)).toEqual({
+      kind: "error",
+      error: "sign_in_refused",
+    });
+    expect(parseGoogleReturn(`${web}?code=c1`)).toEqual({ kind: "cancel" });
+    expect(parseGoogleReturn("https://evil.test/?code=x", web)).toEqual({ kind: "cancel" });
+  });
 });

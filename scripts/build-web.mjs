@@ -22,6 +22,13 @@ const alias = new Map([
 ]);
 const openShim = shim("store-open.ts");
 
+// Each build's files get their own address (?v=), so a browser that was told to keep app.js for
+// hours (Cloudflare's Browser Cache TTL overrides the server's no-cache on .js) still loads the new one:
+// index.html is never kept, and it names the new addresses.
+const version = String(Date.now());
+/** @param {string} f */
+const versioned = (f) => `${f}?v=${version}`;
+
 /** @type {import("esbuild").Plugin} */
 const swap = {
   name: "swap-native-modules",
@@ -31,7 +38,7 @@ const swap = {
     }));
     // the editor page is a file of its own, built below
     b.onResolve({ filter: /editor-html\.generated$/ }, () => ({
-      path: "./editor.js",
+      path: `./${versioned("editor.js")}`,
       external: true,
     }));
     // apps/mobile/src/store/open.ts opens the phone's database; the browser has its own.
@@ -73,8 +80,14 @@ await build({
 });
 
 copyFileSync(join(web, "src", "styles.css"), join(dist, "styles.css"));
+writeFileSync(
+  join(dist, "index.html"),
+  readFileSync(join(web, "public", "index.html"), "utf8")
+    .replace('href="styles.css"', `href="${versioned("styles.css")}"`)
+    .replace('src="config.js"', `src="${versioned("config.js")}"`)
+    .replace('src="app.js"', `src="${versioned("app.js")}"`),
+);
 for (const f of [
-  "index.html",
   "manifest.webmanifest",
   "icon.svg",
   "icon-192.png",
@@ -96,7 +109,9 @@ for (const w of [400, 600, 700]) {
 }
 writeFileSync(
   join(dist, "sw.js"),
-  readFileSync(join(web, "public", "sw.js"), "utf8").replace("__VERSION__", String(Date.now())),
+  readFileSync(join(web, "public", "sw.js"), "utf8")
+    .replace("__VERSION__", version)
+    .replace(/"(app\.js|editor\.js|styles\.css|config\.js)"/g, (_m, f) => `"${versioned(f)}"`),
 );
 copyFileSync(
   join(root, "node_modules", "@sqlite.org", "sqlite-wasm", "dist", "sqlite3.wasm"),

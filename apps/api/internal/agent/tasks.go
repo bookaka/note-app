@@ -93,21 +93,39 @@ func match(t taskJSON, filter, today string) bool {
 	return !done
 }
 
+// stepRow is a step while the tasks load.
+type stepRow struct {
+	id string
+	t  taskJSON
+}
+
 func (s *Service) loadTasks(ctx context.Context, scope permission.Scope) (map[string]taskJSON, []string, error) {
+	tasks, order, _, err := s.loadTasksAndSteps(ctx, scope)
+	return tasks, order, err
+}
+
+// loadTasksAndSteps reads the top-level tasks in order, and the steps of each by their task's id.
+func (s *Service) loadTasksAndSteps(ctx context.Context, scope permission.Scope) (map[string]taskJSON, []string, map[string][]stepRow, error) {
 	out := map[string]taskJSON{}
+	steps := map[string][]stepRow{}
 	var order []string
 	after := int64(0)
 	for pages := 0; pages < 40; pages++ {
 		page, err := s.items.List(ctx, scope, after, useritems.MaxPage)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		for _, it := range page.Items {
 			if it.Kind != useritems.KindTask || it.Deleted || len(it.Data) == 0 {
 				continue
 			}
 			var t taskJSON
-			if json.Unmarshal(it.Data, &t) != nil || t.Parent != nil { // steps are shown inside their task
+			if json.Unmarshal(it.Data, &t) != nil {
+				continue
+			}
+			if t.Parent != nil { // steps are shown inside their task
+				p := strings.ToLower(*t.Parent)
+				steps[p] = append(steps[p], stepRow{id: it.ID, t: t})
 				continue
 			}
 			out[it.ID] = t
@@ -118,7 +136,26 @@ func (s *Service) loadTasks(ctx context.Context, scope permission.Scope) (map[st
 		}
 		after = page.Next
 	}
-	return out, order, nil
+	for p := range steps {
+		sort.SliceStable(steps[p], func(i, j int) bool {
+			a, b := steps[p][i].t, steps[p][j].t
+			if (a.Order == nil) != (b.Order == nil) {
+				return a.Order != nil
+			}
+			if a.Order != nil && *a.Order != *b.Order {
+				return *a.Order < *b.Order
+			}
+			return a.CreatedAt < b.CreatedAt
+		})
+	}
+	return out, order, steps, nil
+}
+
+func withSteps(task mcp.Task, rows []stepRow) mcp.Task {
+	for _, r := range rows {
+		task.Steps = append(task.Steps, mcp.Step{ID: r.id, Title: r.t.Title, Done: r.t.DoneDay != nil})
+	}
+	return task
 }
 
 func (s *Service) ListTasks(ctx context.Context, user, filter, today string, limit int) ([]mcp.Task, error) {
@@ -126,14 +163,14 @@ func (s *Service) ListTasks(ctx context.Context, user, filter, today string, lim
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	all, order, err := s.loadTasks(ctx, scope)
+	all, order, steps, err := s.loadTasksAndSteps(ctx, scope)
 	if err != nil {
 		return nil, mapErr(err)
 	}
 	var out []mcp.Task
 	for _, id := range order {
 		if t := all[id]; match(t, filter, today) {
-			out = append(out, toTask(id, t))
+			out = append(out, withSteps(toTask(id, t), steps[strings.ToLower(id)]))
 		}
 	}
 	sortTasks(out)
@@ -222,7 +259,51 @@ func (s *Service) CreateTask(ctx context.Context, user string, in mcp.TaskInput)
 	}
 	t := taskJSON{Repeat: "none", CreatedAt: time.Now().UnixMilli()}
 	apply(&t, in)
+	if in.ParentID != nil {
+		// a step: its task must be a top-level task, and a step has nothing of its own to schedule
+		parent, err := s.existing(ctx, scope, *in.ParentID)
+		if err != nil {
+			return mcp.Task{}, err
+		}
+		if parent.Parent != nil {
+			return mcp.Task{}, mcp.InvalidError{Message: "A step belongs to a task, not to another step."}
+		}
+		_, _, steps, err := s.loadTasksAndSteps(ctx, scope)
+		if err != nil {
+			return mcp.Task{}, mapErr(err)
+		}
+		pid := strings.ToLower(*in.ParentID)
+		next := len(steps[pid])
+		t.Parent, t.Order = &pid, &next
+		t.Day, t.Start, t.End, t.Remind = nil, nil, nil, nil
+		t.Repeat, t.NoteID, t.ItemKey = "none", nil, nil
+	}
 	return s.put(ctx, scope, newUUID(), t)
+}
+
+// DeleteTask removes a task with its steps, or one step.
+func (s *Service) DeleteTask(ctx context.Context, user, id string) error {
+	scope, err := scopeOf(user)
+	if err != nil {
+		return mapErr(err)
+	}
+	t, err := s.existing(ctx, scope, id)
+	if err != nil {
+		return err
+	}
+	id = strings.ToLower(id)
+	if t.Parent == nil {
+		_, _, steps, err := s.loadTasksAndSteps(ctx, scope)
+		if err != nil {
+			return mapErr(err)
+		}
+		for _, st := range steps[id] {
+			if err := s.items.Delete(ctx, scope, useritems.KindTask, st.id); err != nil {
+				return mapErr(err)
+			}
+		}
+	}
+	return mapErr(s.items.Delete(ctx, scope, useritems.KindTask, id))
 }
 
 func (s *Service) existing(ctx context.Context, scope permission.Scope, id string) (taskJSON, error) {
@@ -231,10 +312,10 @@ func (s *Service) existing(ctx context.Context, scope permission.Scope, id strin
 		return taskJSON{}, mapErr(err)
 	}
 	var t taskJSON
-	if json.Unmarshal(it.Data, &t) != nil || t.Parent != nil {
+	if json.Unmarshal(it.Data, &t) != nil {
 		return taskJSON{}, mcp.ErrNotFound
 	}
-	return t, nil
+	return t, nil // a step too: it can be renamed, ticked or deleted
 }
 
 func (s *Service) UpdateTask(ctx context.Context, user, id string, in mcp.TaskInput) (mcp.Task, error) {
@@ -245,6 +326,10 @@ func (s *Service) UpdateTask(ctx context.Context, user, id string, in mcp.TaskIn
 	t, err := s.existing(ctx, scope, id)
 	if err != nil {
 		return mcp.Task{}, err
+	}
+	if t.Parent != nil && (in.Day != nil || in.ClearDay || in.Start != nil || in.End != nil || in.Remind != nil ||
+		in.Repeat != nil || in.NoteID != nil) {
+		return mcp.Task{}, mcp.InvalidError{Message: "A step has only a title (and done); schedule its task instead."}
 	}
 	apply(&t, in)
 	return s.put(ctx, scope, strings.ToLower(id), t)

@@ -27,6 +27,7 @@ const PATHS: Record<string, string> = {
   chevron: "M9 5l7 7-7 7",
   chevronLeft: "M15 5l-7 7 7 7",
   chevronDown: "M5 9l7 7 7-7",
+  chevronUp: "M5 15l7-7 7 7",
   bookmark: "M7 4h10v17l-5-4-5 4z",
   clock: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8.5V13l3 2",
   flag: "M5 21V4h12l-2 5 2 5H5",
@@ -39,6 +40,7 @@ const PATHS: Record<string, string> = {
   moon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
   link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1",
   cloud: "M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5 4 4 0 0 1 17.5 18z",
+  cloudOff: "M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5 4 4 0 0 1 17.5 18zM4 4l16 16",
   users:
     "M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 20v-1a4 4 0 0 0-3-3.9M16 4.2a3.5 3.5 0 0 1 0 6.6",
   mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM6 11a6 6 0 0 0 12 0M12 17v4",

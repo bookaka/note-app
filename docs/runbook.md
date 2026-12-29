@@ -82,6 +82,11 @@ the app's redirect to `OAUTH_ALLOWED_REDIRECTS` (comma-separated): `calmnote://a
 it with the app's scheme when the final app name is chosen in P9). Without them the app's
 "Sign in with Google" button answers that the server does not offer it.
 
+Google signs in an account that is linked, or whose email Google has verified. When
+`SIGN_UP_OPEN=true`, a verified Google email with no account gets a new one, with no password and
+the Google identity linked (audit event `account_created`, actor `google`); the person can set a
+password later through "Forgot password". With sign-up closed, such a sign-in is refused.
+
 ## The web version (P13)
 
 The web app is static files in `apps/web/dist` (`node scripts/build-web.mjs`, with `WEB_API_URL`

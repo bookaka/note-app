@@ -1,0 +1,44 @@
+# The laptop's Caddy: the same sites as ../production/Caddyfile, but behind the Cloudflare Tunnel.
+# Cloudflare holds the certificates and serves HTTPS; cloudflared hands the requests to Caddy in
+# plain HTTP inside Docker, so Caddy asks for no certificate and redirects nothing to 443.
+{
+	auto_https off
+	admin off
+	servers {
+		# cloudflared's fixed address (docker-compose.laptop.yml): its X-Forwarded-For carries the
+		# real client address, which Caddy passes on to the API.
+		trusted_proxies static 172.30.88.11
+	}
+}
+
+(security) {
+	# Cloudflare also answers plain http:// and passes it on; send that to https (308 keeps the
+	# method and body of an API call). Cloudflare sets X-Forwarded-Proto to what the client used.
+	@plain header X-Forwarded-Proto http
+	redir @plain https://{host}{uri} 308
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+http://{$WEB_HOST} {
+	import security
+	root * /srv/web
+	encode zstd gzip
+	header Cache-Control "no-cache"
+	file_server
+}
+
+http://www.{$WEB_HOST} {
+	redir https://{$WEB_HOST}{uri} permanent
+}
+
+http://{$API_HOST} {
+	import security
+	reverse_proxy api:8080 {
+		flush_interval -1
+	}
+}

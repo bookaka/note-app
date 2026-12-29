@@ -97,6 +97,10 @@ describe("attachment messages (P6)", () => {
     expect(parseBridgeMessage({ type: "openAsset", id: ID }).ok).toBe(true);
     expect(parseBridgeMessage({ type: "viewImage", id: ID }).ok).toBe(true);
     expect(parseBridgeMessage({ type: "viewImage", id: "nope" }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "openNoteLink", title: "AWS | Tuần 1" }).ok).toBe(true);
+    expect(parseBridgeMessage({ type: "openNoteLink", title: "" }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "openNoteLink", title: "a]]b" }).ok).toBe(false);
+    expect(parseBridgeMessage({ type: "openNoteLink", title: "x".repeat(201) }).ok).toBe(false);
     expect(
       parseBridgeMessage({ type: "pasteFile", name: "a.png", mime: "image/png", data: "AAAA" }).ok,
     ).toBe(true);

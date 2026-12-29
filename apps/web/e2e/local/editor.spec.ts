@@ -355,8 +355,12 @@ test.describe("Editor: more in the / menu, and [[", () => {
     await expect(menu.locator(".slash-item").first()).toContainText("Quokka facts");
     await page.keyboard.press("Enter");
     await expect(editor(page).locator(".ProseMirror p")).toHaveText("see [[Quokka facts]]");
-    // and the note shows the link under its title
-    await expect(page.locator(".chip", { hasText: "Quokka facts" })).toBeVisible();
+    // with the cursor out of it, the link shows as the title alone
+    await page.keyboard.press("Enter");
+    await expect(editor(page).locator(".note-link-mark").first()).toBeHidden();
+    // and the list under the title (folded) has it
+    await page.locator(".strip-btn", { hasText: "Links 1" }).click();
+    await expect(page.locator(".links-box .chip", { hasText: "Quokka facts" })).toBeVisible();
   });
 
   test("[[ with words that match no note offers to write them as a new title", async ({ page }) => {

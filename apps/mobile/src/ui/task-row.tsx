@@ -54,19 +54,31 @@ export function TaskRow({
   const time = rangeLabel(task, lang);
   const day = task.day !== null && (showDay || overdue) ? relativeDay(lang, task.day, today) : "";
   const when = [day, time].filter(Boolean).join(", ");
-  // The row never moves: a drag to the left slides the delete button in from the right edge.
-  // To the right the "done" panel slides in from the left edge (let go past the middle to apply
-  // it); to the left, "tomorrow" (a task that does not repeat) and delete slide in from the right.
+  // The row never moves: the actions slide in over it from the edges.
+  // To the right the "done" panel slides in from the left edge (let go past the line to apply it).
+  // To the left, "tomorrow" (a task that does not repeat) and delete slide in from the right and
+  // stay open to be tapped; a long drag on past them moves the task to tomorrow when let go, the
+  // violet panel taking the whole width. A delete is never done by a drag alone.
+  // Crossing either line gives a tick of the phone, so the person feels what letting go will do.
   const canPostpone = task.repeat === "none" && task.day !== addDays(now, 1);
   const leftWidth = canPostpone ? ACTION_WIDTH * 2 : ACTION_WIDTH;
+  const maxLeft = canPostpone ? leftWidth + FULL_EXTRA : leftWidth;
   const open = useSharedValue(0);
   const start = useSharedValue(0);
+  // which line the drag is past: 1 = done, -1 = tomorrow, 0 = neither
+  const armed = useSharedValue(0);
   const slide = useAnimatedStyle(() => ({
-    transform: [{ translateX: leftWidth + Math.min(0, open.value) }],
+    width: Math.max(leftWidth, -open.value),
+    transform: [{ translateX: Math.max(0, leftWidth + open.value) }],
+  }));
+  const deleteSlot = useAnimatedStyle(() => ({
+    width: withTiming(armed.value === -1 ? 0 : ACTION_WIDTH, { duration: 120 }),
   }));
   const slideDone = useAnimatedStyle(() => ({
     transform: [{ translateX: -DONE_WIDTH + Math.max(0, open.value) }],
   }));
+  const tick = () =>
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
   const toggleDone = () => completeTask(store, task, !done, task.repeat === "none" ? now : today);
   const postpone = () => {
     const before = task.day;
@@ -104,10 +116,26 @@ export function TaskRow({
       start.value = open.value;
     })
     .onUpdate((e) => {
-      open.value = Math.min(DONE_WIDTH, Math.max(-leftWidth, start.value + e.translationX));
+      open.value = Math.min(DONE_WIDTH, Math.max(-maxLeft, start.value + e.translationX));
+      const line =
+        open.value > DONE_WIDTH * DONE_LINE
+          ? 1
+          : canPostpone && open.value < -(leftWidth + FULL_EXTRA * FULL_LINE)
+            ? -1
+            : 0;
+      if (line !== armed.value) {
+        if (line !== 0) scheduleOnRN(tick);
+        armed.value = line;
+      }
     })
     .onEnd(() => {
-      if (open.value > DONE_WIDTH * 0.6) scheduleOnRN(toggleDone);
+      const was = armed.value;
+      armed.value = 0;
+      if (was === 1) scheduleOnRN(toggleDone);
+      if (was === -1) {
+        scheduleOnRN(postpone);
+        return;
+      }
       open.value = withTiming(open.value < -leftWidth / 2 ? -leftWidth : 0, { duration: 160 });
     });
   // A long press starts multi-select (a gesture of its own: the Pan above would swallow it).
@@ -232,7 +260,7 @@ export function TaskRow({
           <Animated.View
             importantForAccessibility="no-hide-descendants"
             accessibilityElementsHidden
-            style={[styles.action, { width: leftWidth, flexDirection: "row" }, slide]}
+            style={[styles.action, { flexDirection: "row" }, slide]}
           >
             {canPostpone && (
               <Pressable
@@ -240,20 +268,23 @@ export function TaskRow({
                 focusable={false}
                 accessibilityRole="button"
                 accessibilityLabel={t("moveToTomorrow")}
-                style={[styles.actionPress, { backgroundColor: "#6D28D9" }]}
+                // the icon keeps to the right edge, so the panel can grow wider on a long drag
+                style={[styles.actionPress, styles.postpone, { backgroundColor: "#6D28D9" }]}
               >
                 <Icon name="sunrise" size={22} color="#FFFFFF" />
               </Pressable>
             )}
-            <Pressable
-              onPress={remove}
-              focusable={false}
-              accessibilityRole="button"
-              accessibilityLabel={t("deleteTask")}
-              style={[styles.actionPress, { backgroundColor: p.danger }]}
-            >
-              <Icon name="trash-2" size={22} color={p.onAccent} />
-            </Pressable>
+            <Animated.View style={[{ overflow: "hidden" }, deleteSlot]}>
+              <Pressable
+                onPress={remove}
+                focusable={false}
+                accessibilityRole="button"
+                accessibilityLabel={t("deleteTask")}
+                style={[styles.actionPress, { width: ACTION_WIDTH, backgroundColor: p.danger }]}
+              >
+                <Icon name="trash-2" size={22} color={p.onAccent} />
+              </Pressable>
+            </Animated.View>
           </Animated.View>
         </View>
       </GestureDetector>
@@ -294,6 +325,11 @@ export function TaskRow({
 
 const ACTION_WIDTH = 64;
 const DONE_WIDTH = 96;
+/** How much further than the two buttons a drag to the left can go. */
+const FULL_EXTRA = 120;
+/** Where on the way the done and tomorrow drags arm (a share of their room). */
+const DONE_LINE = 0.6;
+const FULL_LINE = 0.6;
 
 const styles = StyleSheet.create({
   row: {
@@ -320,4 +356,5 @@ const styles = StyleSheet.create({
     paddingLeft: 28,
   },
   actionPress: { flex: 1, alignItems: "center", justifyContent: "center" },
+  postpone: { alignItems: "flex-end", paddingRight: (ACTION_WIDTH - 22) / 2 },
 });

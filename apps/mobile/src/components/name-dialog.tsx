@@ -11,6 +11,8 @@ export function NameDialog(p: {
   visible: boolean;
   title: string;
   initial?: string;
+  /** Shown while the field is empty (default: the folder name hint). */
+  placeholder?: string;
   onSubmit: (name: string) => void;
   onClose: () => void;
 }) {
@@ -37,7 +39,7 @@ export function NameDialog(p: {
               style={styles.input}
               value={name}
               onChangeText={setName}
-              placeholder={t("folderName")}
+              placeholder={p.placeholder ?? t("folderName")}
               autoFocus
               onSubmitEditing={submit}
             />

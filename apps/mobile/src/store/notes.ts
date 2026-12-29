@@ -197,7 +197,8 @@ function toRow(r: NoteDbRow): NoteRow {
   const locked = r.locked === 1;
   return {
     ...toNote(r),
-    snippet: locked ? "" : (r.snippet ?? ""),
+    // a [[link]] reads as its title in the list, as it does in the note
+    snippet: locked ? "" : (r.snippet ?? "").replace(/\[\[([^[\]\n]{1,200})\]\]/g, "$1"),
     pinned: r.pinned_at != null,
     locked,
     childCount: r.child_count ?? 0,

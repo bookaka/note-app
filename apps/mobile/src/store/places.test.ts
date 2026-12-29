@@ -58,6 +58,30 @@ describe("places for reminders by location", () => {
     expect(s.getPlace(p.id)?.inside).toBe(false);
   });
 
+  it("renames, resizes and moves a place; a moved place forgets whether the phone was inside", () => {
+    const s = device();
+    const p = s.addPlace(home);
+    s.setPlaceInside(p.id, true);
+    expect(s.updatePlace(p.id, { name: "  Mum's " })).toMatchObject({
+      name: "Mum's",
+      inside: true,
+    });
+    expect(s.updatePlace(p.id, { radius: 500 })).toMatchObject({ radius: 500, inside: null });
+    s.setPlaceInside(p.id, false);
+    s.updatePlace(p.id, { lat: 21.0278, lng: 105.8342 });
+    expect(s.getPlace(p.id)).toMatchObject({
+      lat: 21.0278,
+      lng: 105.8342,
+      radius: 500,
+      inside: null,
+    });
+    expect(() => s.updatePlace(p.id, { name: " " })).toThrow(InvalidPlaceError);
+    expect(() => s.updatePlace(p.id, { radius: 10 })).toThrow(InvalidPlaceError);
+    expect(() => s.updatePlace("missing", { name: "X" })).toThrow(InvalidPlaceError);
+    expect(s.getPlace(p.id)?.name).toBe("Mum's");
+    expect(s.queuedItems(10)).toEqual([]);
+  });
+
   it("stops at a number of places", () => {
     const s = device();
     for (let i = 0; i < MAX_PLACES; i++) s.addPlace({ ...home, name: `P${i}` });

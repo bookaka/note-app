@@ -8,6 +8,7 @@ import { Icon } from "../ui/icon";
 import { pressable } from "../ui/motion";
 import { tintOf } from "../ui/style-colors";
 import { usePalette } from "../ui/theme";
+import { tagSummary } from "../tag-summary";
 
 export function noteTitle(note: Row, empty: string): string {
   const firstLine = note.snippet.split("\n").find((l) => l.trim() !== "") ?? "";
@@ -89,7 +90,7 @@ export function NoteRow({ note, pick, created }: { note: Row; pick?: Pick; creat
         )}
         {note.tags.length > 0 && (
           <Text style={{ fontSize: 12, fontWeight: "500", color: p.accent }} numberOfLines={1}>
-            {note.tags.map((tag) => `#${tag}`).join("  ")}
+            {tagSummary(note.tags)}
           </Text>
         )}
       </View>

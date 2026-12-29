@@ -11,7 +11,26 @@ const get = (): MarkdownManager =>
   (manager ??= new MarkdownManager({ extensions: baseExtensions }));
 
 export function markdownToJson(md: string): JSONContent {
-  return get().parse(md);
+  return get().parse(splitToggleHeads(md));
+}
+
+/**
+ * "<details><summary>Title</summary>" on one line (as chat assistants often write a toggle) becomes
+ * two lines, the form the toggle is read from; "<details open>" is a toggle too. Code is left alone.
+ */
+export function splitToggleHeads(md: string): string {
+  if (!/<details/i.test(md)) return md;
+  let inFence = false;
+  return md
+    .split(/\r?\n/)
+    .flatMap((line) => {
+      if (/^ {0,3}(```|~~~)/.test(line)) inFence = !inFence;
+      if (inFence) return [line];
+      const m = /^<details(?: open)?>[ \t]*(<summary>.*<\/summary>)?[ \t]*$/i.exec(line);
+      if (!m) return [line];
+      return m[1] ? ["<details>", m[1]] : ["<details>"];
+    })
+    .join("\n");
 }
 
 export function jsonToMarkdown(doc: JSONContent): string {
@@ -31,7 +50,8 @@ export function looksLikeMarkdown(text: string): boolean {
   ) {
     return false;
   }
-  const block = /^(#{1,6} \S|[-*+] \S|[-*+] \[[ xX]\] |\d+\. \S|> \S|```|---+\s*$|\|.+\|\s*$)/m;
+  const block =
+    /^(#{1,6} \S|[-*+] \S|[-*+] \[[ xX]\] |\d+\. \S|> \S|```|---+\s*$|\|.+\|\s*$|<details(?: open)?>)/im;
   const inline = /\*\*[^*\n]+\*\*|(?<!\w)`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\)|~~[^~\n]+~~/;
   return block.test(t) || inline.test(t);
 }

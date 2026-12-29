@@ -35,12 +35,18 @@ export type GoogleReturn =
   | { kind: "error"; error: string }
   | { kind: "cancel" };
 
-/** Reads the address the browser came back with (only the app's own redirect is accepted). */
-export function parseGoogleReturn(url: string | null): GoogleReturn {
-  if (!url || !(url === GOOGLE_REDIRECT || url.startsWith(`${GOOGLE_REDIRECT}?`))) {
+/**
+ * Reads the address the browser came back with. Only the expected redirect is accepted: the app's
+ * own by default, or the one given (the web page passes its own address).
+ */
+export function parseGoogleReturn(
+  url: string | null,
+  redirect: string = GOOGLE_REDIRECT,
+): GoogleReturn {
+  if (!url || !(url === redirect || url.startsWith(`${redirect}?`))) {
     return { kind: "cancel" };
   }
-  const query = url.slice(GOOGLE_REDIRECT.length).replace(/^\?/, "").split("#")[0] ?? "";
+  const query = url.slice(redirect.length).replace(/^\?/, "").split("#")[0] ?? "";
   const params = new Map<string, string>();
   for (const part of query.split("&")) {
     const [k, v = ""] = part.split("=");

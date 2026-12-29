@@ -28,10 +28,29 @@ function usePendingLong(waiting: number): boolean {
   return long && waiting > 0;
 }
 
+/**
+ * Being offline shows the banner only once it has lasted OFFLINE_SHOWN_AFTER_MS: the banner pushes
+ * every screen down, so a connection that drops for a moment (or the first connect after opening
+ * the app) must not make the whole screen jump. A sign-in that ended or an old app show at once.
+ */
+export const OFFLINE_SHOWN_AFTER_MS = 2_500;
+
+function useSettled(banner: Banner | null): Banner | null {
+  const wait = banner?.key === "syncBannerOffline" || banner?.key === "syncBannerOfflineCount";
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    setSettled(false);
+    if (!wait) return;
+    const id = setTimeout(() => setSettled(true), OFFLINE_SHOWN_AFTER_MS);
+    return () => clearTimeout(id);
+  }, [wait]);
+  return wait && !settled ? null : banner;
+}
+
 /** What the banner says now, or null (the layout needs to know whether it is there). */
 export function useSyncBanner(): Banner | null {
   const status = useSyncStatus();
-  return bannerOf(status, usePendingLong(status.waiting));
+  return useSettled(bannerOf(status, usePendingLong(status.waiting)));
 }
 
 export function SyncBanner({ banner }: { banner: Banner | null }) {

@@ -59,6 +59,8 @@ export type BridgeMessage =
   | { type: "locale"; lang: "vi" | "en" }
   // App -> web view: the titles of the other notes, for the [[ menu that links to a note.
   | { type: "noteTitles"; titles: string[] }
+  // Web view -> app: the person clicked a [[Title]] link in the text: open (or offer) that note.
+  | { type: "openNoteLink"; title: string }
   // Web view -> app: the person chose "Image" or "Camera" in the / menu (the app opens its own
   // picker or the camera; no source means the picker).
   | { type: "pickImage"; source?: "camera" | "library" }
@@ -216,6 +218,15 @@ export function parseBridgeMessage(raw: unknown): ParseResult<BridgeMessage> {
       if (typeof raw.id !== "string" || !ATTACHMENT_ID.test(raw.id))
         return fail(`${raw.type} needs an attachment id`);
       return { ok: true, message: { type: raw.type, id: raw.id } };
+    case "openNoteLink":
+      if (
+        typeof raw.title !== "string" ||
+        raw.title.trim() === "" ||
+        raw.title.length > 200 ||
+        /[\n[\]]/.test(raw.title)
+      )
+        return fail("openNoteLink needs a title of 1 to 200 characters without brackets");
+      return { ok: true, message: { type: "openNoteLink", title: raw.title } };
     case "viewImage":
       if (typeof raw.id !== "string" || !ATTACHMENT_ID.test(raw.id))
         return fail("viewImage needs an attachment id");

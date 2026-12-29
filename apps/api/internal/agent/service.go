@@ -7,6 +7,7 @@ package agent
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -15,11 +16,13 @@ import (
 	"unicode"
 
 	"note/api/internal/bodysync"
+	"note/api/internal/folders"
 	"note/api/internal/lifecycle"
 	"note/api/internal/mcp"
 	"note/api/internal/mdnote"
 	"note/api/internal/notes"
 	"note/api/internal/permission"
+	"note/api/internal/recall"
 	"note/api/internal/useritems"
 	"note/api/internal/yjs"
 )
@@ -27,17 +30,22 @@ import (
 // Service implements mcp.Backend.
 type Service struct {
 	notes     *notes.Service
+	folders   *folders.Service
 	body      *bodysync.Service
 	lifecycle *lifecycle.Service
 	items     *useritems.Service
 	engine    yjs.Engine
+	searcher  *recall.Searcher // nil when search by meaning is off
 }
+
+// SetSearcher turns on search by meaning (the server's recall index).
+func (s *Service) SetSearcher(r *recall.Searcher) { s.searcher = r }
 
 var _ mcp.Backend = (*Service)(nil)
 
 // New returns the service.
-func New(n *notes.Service, b *bodysync.Service, l *lifecycle.Service, items *useritems.Service, e yjs.Engine) *Service {
-	return &Service{notes: n, body: b, lifecycle: l, items: items, engine: e}
+func New(n *notes.Service, f *folders.Service, b *bodysync.Service, l *lifecycle.Service, items *useritems.Service, e yjs.Engine) *Service {
+	return &Service{notes: n, folders: f, body: b, lifecycle: l, items: items, engine: e}
 }
 
 // Limits of a search: how many notes are looked through, and how long a snippet is.
@@ -73,6 +81,10 @@ func mapErr(err error) error {
 		return mcp.ErrSectionNotFound
 	case errors.Is(err, notes.ErrInvalid):
 		return mcp.InvalidError{Message: notes.Message(err)}
+	case errors.Is(err, folders.ErrInvalid):
+		return mcp.InvalidError{Message: folders.Message(err)}
+	case errors.Is(err, folders.ErrCycle):
+		return mcp.InvalidError{Message: "A folder cannot go inside itself or one of its own folders."}
 	case errors.Is(err, bodysync.ErrInvalidUpdate), errors.Is(err, mdnote.ErrInvalidState):
 		return mcp.InvalidError{Message: "The note's text could not be read or written."}
 	case errors.Is(err, useritems.ErrInvalid):
@@ -112,13 +124,34 @@ func (s *Service) ReadNote(ctx context.Context, user, id string) (mcp.NoteConten
 		return mcp.NoteContent{}, mapErr(err)
 	}
 	heads, _ := mdnote.Headings(parts)
-	return mcp.NoteContent{NoteInfo: info(n), Markdown: md, Headings: heads, Version: n.Version}, nil
+	ui, err := s.loadItems(ctx, scope)
+	if err != nil {
+		return mcp.NoteContent{}, mapErr(err)
+	}
+	out := mcp.NoteContent{NoteInfo: ui.annotate(info(n)), Markdown: md, Headings: heads, Version: n.Version}
+	for _, child := range ui.children(n.ID) {
+		if len(out.SubPages) >= 100 {
+			break
+		}
+		if c, err := s.notes.Get(ctx, scope, child); err == nil {
+			out.SubPages = append(out.SubPages, info(c))
+		}
+	}
+	sort.SliceStable(out.SubPages, func(i, j int) bool { return out.SubPages[i].Title < out.SubPages[j].Title })
+	return out, nil
 }
 
-func (s *Service) ListNotes(ctx context.Context, user string, limit int, cursor string) ([]mcp.NoteInfo, string, error) {
+func (s *Service) ListNotes(ctx context.Context, user string, limit int, cursor string, f mcp.NoteFilter) ([]mcp.NoteInfo, string, error) {
 	scope, err := scopeOf(user)
 	if err != nil {
 		return nil, "", mapErr(err)
+	}
+	ui, err := s.loadItems(ctx, scope)
+	if err != nil {
+		return nil, "", mapErr(err)
+	}
+	if f != (mcp.NoteFilter{}) {
+		return s.listFiltered(ctx, scope, ui, limit, cursor, f)
 	}
 	page, err := s.notes.List(ctx, scope, limit, cursor)
 	if errors.Is(err, notes.ErrBadCursor) {
@@ -129,7 +162,7 @@ func (s *Service) ListNotes(ctx context.Context, user string, limit int, cursor 
 	}
 	out := make([]mcp.NoteInfo, len(page.Items))
 	for i, n := range page.Items {
-		out[i] = info(n)
+		out[i] = ui.annotate(info(n))
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].UpdatedAt.After(out[j].UpdatedAt) })
 	next := ""
@@ -279,7 +312,18 @@ func (s *Service) CreateNote(ctx context.Context, user string, in mcp.NewNote) (
 	if tags == nil {
 		tags = []string{}
 	}
-	reply, err := s.notes.Create(ctx, scope, newUUID(), notes.CreateInput{ID: id, Title: &title, FolderID: in.FolderID, Tags: &tags})
+	folder := in.FolderID
+	if in.ParentID != nil {
+		// a sub-page goes where its parent is, as in the app, unless a folder is named
+		parent, err := s.notes.Get(ctx, scope, *in.ParentID)
+		if err != nil {
+			return mcp.NoteInfo{}, mapErr(err)
+		}
+		if folder == nil {
+			folder = parent.FolderID
+		}
+	}
+	reply, err := s.notes.Create(ctx, scope, newUUID(), notes.CreateInput{ID: id, Title: &title, FolderID: folder, Tags: &tags})
 	if err != nil {
 		return mcp.NoteInfo{}, mapErr(err)
 	}
@@ -287,6 +331,12 @@ func (s *Service) CreateNote(ctx context.Context, user string, in mcp.NewNote) (
 		// leave no empty note behind
 		_, _ = s.lifecycle.Delete(ctx, scope, id, newUUID(), nil)
 		return mcp.NoteInfo{}, mapErr(err)
+	}
+	if in.ParentID != nil {
+		if _, err := s.items.Put(ctx, scope, useritems.KindPage, id, pageItem(*in.ParentID)); err != nil {
+			_, _ = s.lifecycle.Delete(ctx, scope, id, newUUID(), nil)
+			return mcp.NoteInfo{}, mapErr(err)
+		}
 	}
 	return info(reply.Result.Note), nil
 }
@@ -322,7 +372,7 @@ func (s *Service) ReplaceSection(ctx context.Context, user, id, heading, markdow
 	return s.edit(ctx, user, id, func(parts [][]byte) ([]byte, error) { return mdnote.ReplaceSection(parts, heading, markdown) })
 }
 
-func (s *Service) UpdateNote(ctx context.Context, user, id string, title *string, tags *[]string) error {
+func (s *Service) UpdateNote(ctx context.Context, user, id string, p mcp.NotePatch) error {
 	scope, err := scopeOf(user)
 	if err != nil {
 		return mapErr(err)
@@ -331,8 +381,21 @@ func (s *Service) UpdateNote(ctx context.Context, user, id string, title *string
 	if err != nil {
 		return mapErr(err)
 	}
-	_, err = s.notes.Patch(ctx, scope, n.ID, newUUID(), notes.PatchInput{BaseVersion: n.Version, Title: title, Tags: tags})
-	return mapErr(err)
+	if p.Title != nil || p.Tags != nil {
+		if _, err := s.notes.Patch(ctx, scope, n.ID, newUUID(), notes.PatchInput{BaseVersion: n.Version, Title: p.Title, Tags: p.Tags}); err != nil {
+			return mapErr(err)
+		}
+	}
+	if p.Pinned != nil {
+		if *p.Pinned {
+			raw, _ := json.Marshal(map[string]int64{"at": time.Now().UnixMilli()}) // the app's pin time, in ms
+			_, err = s.items.Put(ctx, scope, useritems.KindPin, n.ID, raw)
+		} else {
+			err = s.items.Delete(ctx, scope, useritems.KindPin, n.ID)
+		}
+		return mapErr(err)
+	}
+	return nil
 }
 
 func (s *Service) TrashNote(ctx context.Context, user, id string) error {
@@ -350,5 +413,3 @@ func (s *Service) TrashNote(ctx context.Context, user, id string) error {
 	_, err = s.lifecycle.Delete(ctx, scope, n.ID, newUUID(), nil)
 	return mapErr(err)
 }
-
-var _ = time.Now
