@@ -11,6 +11,9 @@ import { MAX_MARKDOWN_CHARS } from "@note/shared";
 import { CursorBoard } from "../../mobile/src/cursors";
 import type { PresentUser } from "../../mobile/src/sync/live";
 import { saveStateKey } from "../../mobile/src/sync/banner";
+import { useSteady } from "../../mobile/src/ui/use-steady";
+import { ask } from "./confirm";
+import { TAGS_SHOWN } from "../../mobile/src/tag-summary";
 import { transcriptToMessage } from "../../mobile/src/dictation";
 import { taskBadges } from "../../mobile/src/tasks/badges";
 import type { Task } from "../../mobile/src/tasks/model";
@@ -46,7 +49,9 @@ export function NotePage({ id, item }: { id: string; item?: string }) {
   const store = useStore();
   const { state, followNote, sendBodies, sendCursor, attachments, syncNow, session } = useSession();
   const [present, setPresent] = useState<PresentUser[]>([]);
-  const saveKey = saveStateKey(useSyncStatus());
+  const [allTags, setAllTags] = useState(false);
+  // a quick send does not blink: the spinner shows only when sending lasts a moment
+  const saveKey = useSteady(saveStateKey(useSyncStatus()), (k) => k === "noteSending", 700);
   const open = useRef(true);
   useEffect(() => () => void (open.current = false), []);
   const note = useStoreQuery((s) => s.getNote(id));
@@ -66,6 +71,9 @@ export function NotePage({ id, item }: { id: string; item?: string }) {
   const subPages = useStoreQuery((s) => s.listChildNotes(id));
   const folderTree = useStoreQuery((s) => s.folderTree());
   const links = useStoreQuery((s) => s.noteLinks(id));
+  const [showLinks, setShowLinks] = useState(false);
+  const noteRef = useRef(note);
+  noteRef.current = note;
   const noteStyle = useStoreQuery((s) => s.listStyles()[id]);
   const [title, setTitle] = useState(note?.title ?? "");
   /** What was typed and is not saved yet. */
@@ -197,10 +205,10 @@ export function NotePage({ id, item }: { id: string; item?: string }) {
     send();
     return bridge.onMessage((m) => m.type === "ready" && send());
   }, [bridge, item]);
-  // The [[ menu lists the other notes by title.
+  // The [[ menu lists the other notes by title (sub-pages too: a link can point to one).
   const otherTitles = useStoreQuery((s) =>
     s
-      .noteTitles()
+      .allNoteTitles()
       .filter((n) => n.id !== id)
       .map((n) => n.title.trim())
       .filter((x) => x !== "")
@@ -232,6 +240,19 @@ export function NotePage({ id, item }: { id: string; item?: string }) {
           const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
           const file = new File([bytes], m.name, { type: m.mime });
           attachRef.current(/^image\/(png|jpeg|gif|webp)$/.test(m.mime) ? "image" : "file", file);
+        } else if (m.type === "openNoteLink") {
+          // a [[Title]] in the text: open that note, or offer to make it
+          // looked up in all the notes, not in the saved links: a link typed a moment ago counts too
+          const target = store.noteIdByTitle(m.title, id);
+          if (target) go(`#/note/${target}`);
+          else if (!noteRef.current?.shared) {
+            void ask(t("createLinked", { title: m.title.trim() })).then((ok) => {
+              if (ok)
+                go(
+                  `#/note/${store.createNote({ title: m.title.trim(), folderId: noteRef.current?.folderId ?? null }).id}`,
+                );
+            });
+          }
         } else if (m.type === "viewImage") {
           void attachments
             .localFile(id, m.id, { kind: "image", name: "" })
@@ -488,6 +509,22 @@ export function NotePage({ id, item }: { id: string; item?: string }) {
             if (e.key === "Enter") e.preventDefault(); // one title, however many lines it wraps to
           }}
         />
+        {/* saved and synced, as one icon of a fixed size: the page never moves for it */}
+        {saveKey !== null && (
+          <span
+            className={`save-state ${saveKey === "noteSynced" ? "ok" : ""}`}
+            role="status"
+            aria-live="polite"
+            aria-label={t(saveKey)}
+            title={t(saveKey)}
+          >
+            {saveKey === "noteSending" ? (
+              <span className="save-spin" aria-hidden="true" />
+            ) : (
+              <Icon name={saveKey === "noteSavedOffline" ? "cloudOff" : "check"} size={18} />
+            )}
+          </span>
+        )}
         <button
           className="icon-btn round"
           aria-label={prefs.pinned ? t("unpinNote") : t("pinNote")}
@@ -500,11 +537,6 @@ export function NotePage({ id, item }: { id: string; item?: string }) {
           <Icon name="more" />
         </button>
       </div>
-      {saveKey !== null && (
-        <div className="sub save-state" role="status" aria-live="polite">
-          {t(saveKey)}
-        </div>
-      )}
       {present.filter((u) => u.userId !== session.userId).length > 0 && (
         <div className="sub" role="status" aria-live="polite">
           {t("alsoHere", {
@@ -517,14 +549,29 @@ export function NotePage({ id, item }: { id: string; item?: string }) {
       )}
       {note.tags.length > 0 && (
         <div className="chips">
-          {note.tags.map((x) => (
+          {(allTags ? note.tags : note.tags.slice(0, TAGS_SHOWN)).map((x) => (
             <a key={x} className="chip" href={`#/tag/${encodeURIComponent(x)}`}>
               #{x}
             </a>
           ))}
+          {note.tags.length > TAGS_SHOWN && (
+            <button
+              className="chip"
+              aria-expanded={allTags}
+              aria-label={allTags ? t("tagsShowFewer") : t("tagsShowAll")}
+              title={allTags ? t("tagsShowFewer") : t("tagsShowAll")}
+              onClick={() => setAllTags((v) => !v)}
+            >
+              {allTags ? (
+                <Icon name="chevronLeft" size={13} />
+              ) : (
+                `+${note.tags.length - TAGS_SHOWN}`
+              )}
+            </button>
+          )}
         </div>
       )}
-      <div className="chips">
+      <div className="chips note-strip">
         {subPages.map((c) => (
           <a key={c.id} className="chip" href={`#/note/${c.id}`}>
             <Icon name="note" size={14} /> {c.title.trim() || t("emptyNote")}
@@ -532,12 +579,23 @@ export function NotePage({ id, item }: { id: string; item?: string }) {
           </a>
         ))}
         {!note.shared && (
-          <button className="chip dashed" onClick={addSubPage}>
+          <button className="strip-btn" onClick={addSubPage}>
             <Icon name="plus" size={14} /> {t("addSubPage")}
           </button>
         )}
+        {(links.outgoing.length > 0 || links.backlinks.length > 0) && (
+          <button
+            className="strip-btn"
+            aria-expanded={showLinks}
+            onClick={() => setShowLinks((v) => !v)}
+          >
+            <Icon name="link" size={14} />{" "}
+            {t("linksSummary", { out: links.outgoing.length, back: links.backlinks.length })}
+            <Icon name={showLinks ? "chevronUp" : "chevronDown"} size={13} />
+          </button>
+        )}
       </div>
-      {(links.outgoing.length > 0 || links.backlinks.length > 0) && (
+      {showLinks && (links.outgoing.length > 0 || links.backlinks.length > 0) && (
         <div className="links-box">
           {links.outgoing.length > 0 && (
             <div className="chips">

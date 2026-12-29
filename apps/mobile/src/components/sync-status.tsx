@@ -4,14 +4,16 @@ import { Text } from "../ui/text";
 import { useT } from "../store/provider";
 import { useSyncStatus } from "../sync/provider";
 import { statusKey } from "../sync/status-text";
+import { useSteady } from "../ui/use-steady";
 
 export function SyncStatusLine() {
   const { t } = useT();
   const status = useSyncStatus();
-  const key = statusKey(status.kind);
+  // a quick sync does not blink the line: "syncing" shows only when it lasts a moment
+  const key = useSteady(statusKey(status.kind), (k) => k === "syncSyncing", 700);
   if (key === null) return null;
   const waiting = status.waiting > 0 ? ` · ${t("syncWaiting", { count: status.waiting })}` : "";
-  return <Text style={styles.line}>{`${t(key)}${waiting}`}</Text>;
+  return <Text style={styles.line} numberOfLines={1}>{`${t(key)}${waiting}`}</Text>;
 }
 
 const styles = StyleSheet.create({

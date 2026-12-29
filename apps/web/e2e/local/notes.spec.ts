@@ -87,14 +87,43 @@ test.describe("Notes", () => {
     await page.getByRole("button", { name: "New note", exact: true }).click();
     await titleIs(page, "Beta");
     await typeInNote(page, "See [[Alpha]] now");
+    await page.locator(".strip-btn", { hasText: "Links 1" }).click();
     await expect(page.locator(".links-box .chip", { hasText: "Alpha" })).toBeVisible();
     await settle(page);
     await open(page, "notes");
     await page
       .locator("a.link-row", { has: page.locator(".name", { hasText: /^Alpha$/ }) })
       .click();
+    await page.locator(".strip-btn", { hasText: "Mentions 1" }).click();
     await expect(page.locator(".links-box")).toContainText("Mentioned in");
     await expect(page.locator(".links-box")).toContainText("Beta");
+  });
+
+  test("a [[link]] shows as its title and a click opens that note, a sub-page too", async ({
+    page,
+  }) => {
+    await newNote(page, "Gamma");
+    await page.getByRole("button", { name: "Add a sub-page" }).click();
+    await titleIs(page, "Gamma child");
+    await settle(page);
+    await open(page, "notes");
+    await page.getByRole("button", { name: "New note", exact: true }).click();
+    await titleIs(page, "Delta");
+    await typeInNote(page, "Go to [[gamma CHILD]] or [[Nowhere yet]]");
+    const link = editor(page).locator(".note-link:not(.note-link-mark)", {
+      hasText: "gamma CHILD",
+    });
+    await expect(link).toBeVisible();
+    await expect(
+      editor(page).locator(".note-link.missing", { hasText: "Nowhere yet" }).first(),
+    ).toBeVisible();
+    await editor(page)
+      .locator("h1, h2, p")
+      .first()
+      .click({ position: { x: 2, y: 2 } });
+    await link.click();
+    await expect(page.locator(".titleinput")).toHaveValue("Gamma child");
+    await expect(page.locator(".slash-menu")).toHaveCount(0);
   });
 
   test("a note is pinned, tinted, deleted and brought back from the trash", async ({ page }) => {

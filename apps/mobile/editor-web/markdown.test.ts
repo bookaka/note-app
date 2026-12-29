@@ -79,4 +79,16 @@ describe("tables, callouts and toggles in Markdown", () => {
     expect(out).toContain("<summary>Chi tiết **nghiên cứu**</summary>");
     expect(markdownToJson(out)).toEqual(doc);
   });
+
+  it("reads toggles written with <details><summary> on one line", () => {
+    const md =
+      "<details><summary>1. Một policy allow s3:* nhưng SCP deny s3:DeleteBucket?</summary>\n\nKhông. SCP thắng.\n\n</details>\n" +
+      "<details open><summary>2. Cấp quyền tạm thời?</summary>\n\nDùng IAM role.\n\n</details>\n" +
+      "```\n<details><summary>code</summary>\n```\n";
+    const doc = markdownToJson(md);
+    expect(doc.content!.map((n) => n.type)).toEqual(["details", "details", "codeBlock"]);
+    expect(JSON.stringify(doc.content![0])).toContain("SCP deny s3:DeleteBucket?");
+    expect(JSON.stringify(doc.content![2])).toContain("<details><summary>code</summary>");
+    expect(looksLikeMarkdown(md)).toBe(true);
+  });
 });

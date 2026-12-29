@@ -183,44 +183,50 @@ export default function NotesScreen() {
               </View>
             </ScrollView>
           )}
-          {selecting && (
+          {/* selecting covers the header instead of pushing the page down */}
+          <View>
             <View
-              style={[styles.selectBar, { backgroundColor: p.surface, borderColor: p.hairline }]}
+              style={styles.header}
+              importantForAccessibility={selecting ? "no-hide-descendants" : "auto"}
             >
-              <Text style={{ flex: 1, fontWeight: "600" }} accessibilityLiveRegion="polite">
-                {t("selectedNotes", { count: picked.size })}
-              </Text>
-              <Pressable
-                onPress={deleteSelected}
-                accessibilityRole="button"
-                accessibilityLabel={t("deleteSelected")}
-                hitSlop={8}
-                style={styles.selectAction}
-              >
-                <Icon name="trash-2" size={18} color={p.danger} />
-                <Text style={{ color: p.danger, fontWeight: "700" }}>{t("delete")}</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setPicked(new Set())}
-                accessibilityRole="button"
-                hitSlop={8}
-                style={styles.selectAction}
-              >
-                <Text style={{ color: p.accent, fontWeight: "700" }}>{t("doneSelecting")}</Text>
-              </Pressable>
+              <Title style={{ flex: 1 }}>{title}</Title>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+                <GlassButton icon="camera" label={t("scanToNote")} onPress={askScan} />
+                <NewFolderButton parentId={current?.id ?? null} />
+                <GlassButton
+                  icon="folder"
+                  label={t("folders")}
+                  onPress={() => router.push("/folders")}
+                />
+              </View>
             </View>
-          )}
-          <View style={styles.header}>
-            <Title style={{ flex: 1 }}>{title}</Title>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-              <GlassButton icon="camera" label={t("scanToNote")} onPress={askScan} />
-              <NewFolderButton parentId={current?.id ?? null} />
-              <GlassButton
-                icon="folder"
-                label={t("folders")}
-                onPress={() => router.push("/folders")}
-              />
-            </View>
+            {selecting && (
+              <View
+                style={[styles.selectBar, { backgroundColor: p.surface, borderColor: p.hairline }]}
+              >
+                <Text style={{ flex: 1, fontWeight: "600" }} accessibilityLiveRegion="polite">
+                  {t("selectedNotes", { count: picked.size })}
+                </Text>
+                <Pressable
+                  onPress={deleteSelected}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("deleteSelected")}
+                  hitSlop={8}
+                  style={styles.selectAction}
+                >
+                  <Icon name="trash-2" size={18} color={p.danger} />
+                  <Text style={{ color: p.danger, fontWeight: "700" }}>{t("delete")}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setPicked(new Set())}
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  style={styles.selectAction}
+                >
+                  <Text style={{ color: p.accent, fontWeight: "700" }}>{t("doneSelecting")}</Text>
+                </Pressable>
+              </View>
+            )}
           </View>
 
           {folders.length > 0 && (
@@ -335,10 +341,14 @@ export default function NotesScreen() {
 
 const styles = StyleSheet.create({
   selectBar: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: 16,
-    paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,

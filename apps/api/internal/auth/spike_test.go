@@ -278,17 +278,24 @@ type googleEnv struct {
 	store *memFlows
 }
 
-func newGoogleEnv(t testing.TB) googleEnv {
+func newGoogleEnv(t testing.TB) googleEnv { return newGoogleEnvWith(t, nil) }
+
+// newGoogleEnvWith lets a test change the config (it sees the directory, to back a SignUp).
+func newGoogleEnvWith(t testing.TB, tweak func(*GoogleConfig, *memDirectory)) googleEnv {
 	t.Helper()
 	idp := fakeidp.New(t)
 	dir := newMemDirectory()
 	dir.add(User{ID: "u1", Email: "owner@example.test", Username: "owner", PasswordHash: "x"})
 	dir.add(User{ID: "u2", Email: "other@example.test", PasswordHash: "x"})
 	store := newMemFlows()
-	flow, err := NewGoogleFlow(context.Background(), GoogleConfig{
+	cfg := GoogleConfig{
 		Issuer: idp.Issuer(), ClientID: idp.ClientID, ClientSecret: idp.ClientSecret,
 		CallbackURL: "http://localhost/v1/auth/google/callback", AllowedRedirects: []string{appRedirect},
-	}, dir, store)
+	}
+	if tweak != nil {
+		tweak(&cfg, dir)
+	}
+	flow, err := NewGoogleFlow(context.Background(), cfg, dir, store)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,6 +391,80 @@ func TestS2_GoogleUnknownIdentityCreatesNothing(t *testing.T) {
 	if len(g.dir.users) != users || g.dir.writes != 0 || len(g.store.codes) != 0 {
 		t.Errorf("an unknown identity must create no user, link or login code (users %d->%d, writes %d, codes %d)",
 			users, len(g.dir.users), g.dir.writes, len(g.store.codes))
+	}
+}
+
+// memSignUp backs GoogleConfig.SignUp with the in-memory directory and counts its calls.
+func memSignUp(dir *memDirectory, calls *int) func(context.Context, string, string) (*User, error) {
+	return func(ctx context.Context, email, subject string) (*User, error) {
+		*calls++
+		if _, err := dir.FindByEmail(ctx, email); err == nil {
+			return nil, ErrAccountExists
+		}
+		u := dir.add(User{ID: "new-" + subject, Email: email})
+		if err := dir.LinkIdentity(ctx, u.ID, "google", subject, email); err != nil {
+			return nil, err
+		}
+		return u, nil
+	}
+}
+
+func TestS2_GoogleSignUpCreatesAnAccountForANewVerifiedEmail(t *testing.T) {
+	calls := 0
+	g := newGoogleEnvWith(t, func(c *GoogleConfig, d *memDirectory) { c.SignUp = memSignUp(d, &calls) })
+	verifier, challenge := appChallenge()
+	claims := fakeidp.Claims{Subject: "fresh", Email: "fresh@example.test", EmailVerified: true}
+	target, err := g.signIn(t, claims, challenge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uid, err := g.flow.Exchange(context.Background(), codeFrom(t, target), verifier); err != nil || uid != "new-fresh" {
+		t.Fatalf("exchange = %q %v", uid, err)
+	}
+	// the next sign-in finds the linked identity and creates nothing more
+	verifier, challenge = appChallenge()
+	target, err = g.signIn(t, claims, challenge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uid, err := g.flow.Exchange(context.Background(), codeFrom(t, target), verifier); err != nil || uid != "new-fresh" {
+		t.Fatalf("second exchange = %q %v", uid, err)
+	}
+	if calls != 1 {
+		t.Errorf("SignUp ran %d times, want 1", calls)
+	}
+}
+
+func TestS2_GoogleSignUpNeverForAnUnverifiedEmailOrAnExistingAccount(t *testing.T) {
+	calls := 0
+	g := newGoogleEnvWith(t, func(c *GoogleConfig, d *memDirectory) { c.SignUp = memSignUp(d, &calls) })
+	_, challenge := appChallenge()
+	_, err := g.signIn(t, fakeidp.Claims{Subject: "s1", Email: "fresh@example.test", EmailVerified: false}, challenge)
+	if !isErr(err, ErrUnknownIdentity) || calls != 0 {
+		t.Fatalf("unverified email: err %v, SignUp calls %d", err, calls)
+	}
+	// an existing account is linked, never created again
+	verifier, challenge := appChallenge()
+	target, err := g.signIn(t, fakeidp.Claims{Subject: "s2", Email: "owner@example.test", EmailVerified: true}, challenge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uid, err := g.flow.Exchange(context.Background(), codeFrom(t, target), verifier); err != nil || uid != "u1" || calls != 0 {
+		t.Fatalf("existing account: uid %q err %v calls %d", uid, err, calls)
+	}
+}
+
+func TestS2_GoogleSignUpLosingARaceIsARefusal(t *testing.T) {
+	g := newGoogleEnvWith(t, func(c *GoogleConfig, _ *memDirectory) {
+		c.SignUp = func(context.Context, string, string) (*User, error) { return nil, ErrAccountExists }
+	})
+	_, challenge := appChallenge()
+	target, err := g.signIn(t, fakeidp.Claims{Subject: "s3", Email: "race@example.test", EmailVerified: true}, challenge)
+	if !isErr(err, ErrUnknownIdentity) || !strings.Contains(target, "error="+ErrCodeSignInRefused) {
+		t.Fatalf("target %q err %v", target, err)
+	}
+	if len(g.store.codes) != 0 {
+		t.Error("a refused sign-up must leave no login code")
 	}
 }
 

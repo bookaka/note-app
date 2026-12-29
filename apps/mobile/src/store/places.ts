@@ -112,6 +112,38 @@ export function addPlace(
   return p;
 }
 
+/**
+ * Renames a place, changes its circle, or moves it. A moved place forgets whether the phone was
+ * inside: the system reports the new circle afresh once it is registered again.
+ */
+export function updatePlace(
+  ctx: StoreContext,
+  id: string,
+  patch: { name?: string; radius?: number; lat?: number; lng?: number },
+): GeoPlace {
+  const old = getPlace(ctx, id);
+  if (!old) throw new InvalidPlaceError();
+  const next: GeoPlace = {
+    ...old,
+    ...patch,
+    name: patch.name === undefined ? old.name : cleanTitle(patch.name).slice(0, 40).trim(),
+  };
+  if (!validPlace(next)) throw new InvalidPlaceError();
+  const moved = next.lat !== old.lat || next.lng !== old.lng || next.radius !== old.radius;
+  if (moved) next.inside = null;
+  ctx.db.run(
+    "UPDATE places SET name = ?, lat = ?, lng = ?, radius_m = ?, inside = ? WHERE id = ? AND space = ?",
+    next.name,
+    next.lat,
+    next.lng,
+    next.radius,
+    next.inside === null ? null : next.inside ? 1 : 0,
+    id,
+    ctx.space,
+  );
+  return next;
+}
+
 /** Records whether the phone is inside a place (from the system's enter and exit reports). */
 export function setPlaceInside(ctx: StoreContext, id: string, inside: boolean): void {
   ctx.db.run(

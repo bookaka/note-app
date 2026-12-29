@@ -35,9 +35,14 @@ type GoogleConfig struct {
 	ClientSecret     string // from the environment only
 	CallbackURL      string // the server's own /v1/auth/google/callback URL
 	AllowedRedirects []string
+	// SignUp, when set, creates an account for a verified Google email that has none yet (the
+	// server's sign-up is open) and links the Google identity to it. Nil keeps Google sign-in for
+	// existing accounts only. It returns ErrAccountExists when the email took an account meanwhile.
+	SignUp func(ctx context.Context, email, subject string) (*User, error)
 }
 
-// GoogleFlow signs in an EXISTING account with Google. It never creates an account.
+// GoogleFlow signs in an account with Google. It creates one only when SignUp is set, for a
+// verified email that has no account yet.
 //
 // The app starts the flow (sending its own PKCE challenge), opens the returned URL in the system
 // browser, and Google redirects to the server's callback. The callback checks state, nonce,
@@ -297,7 +302,15 @@ func (g *GoogleFlow) resolve(ctx context.Context, c idClaims) (*User, error) {
 	}
 	u, err := g.dir.FindByEmail(ctx, c.Email)
 	if errors.Is(err, ErrUserNotFound) {
-		return nil, ErrUnknownIdentity
+		// 2b. A verified email with no account: a new account, when the server takes sign-ups.
+		if g.cfg.SignUp == nil || !ValidEmail(c.Email) {
+			return nil, ErrUnknownIdentity
+		}
+		u, err := g.cfg.SignUp(ctx, c.Email, c.Subject)
+		if errors.Is(err, ErrAccountExists) || errors.Is(err, ErrIdentityTaken) {
+			return nil, ErrUnknownIdentity // a concurrent sign-up won; the next try links or signs in
+		}
+		return u, err
 	} else if err != nil {
 		return nil, err
 	}

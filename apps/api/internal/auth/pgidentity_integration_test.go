@@ -235,3 +235,41 @@ func TestPGCodesKeepTheirKindAndWhatGoogleProved(t *testing.T) {
 		t.Error("a link code without a subject must be refused by the database")
 	}
 }
+
+func TestPGCreateWithIdentity(t *testing.T) {
+	pool := testdb.New(t)
+	accounts := NewPGAccounts(pool)
+	ctx := context.Background()
+	insertUser(t, pool, "taken@example.test", "", false)
+
+	u, err := accounts.CreateWithIdentity(ctx, "google", "fresh@example.test", "sub-fresh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := accounts.FindByIdentity(ctx, "google", "sub-fresh"); err != nil || got.ID != u.ID {
+		t.Fatalf("the new account must be linked: %v %v", got, err)
+	}
+	var hasPassword bool
+	if err := pool.QueryRow(ctx, `SELECT password_hash IS NOT NULL FROM users WHERE id = $1::uuid`, u.ID).Scan(&hasPassword); err != nil || hasPassword {
+		t.Errorf("a Google account has no password (NULL): %v %v", hasPassword, err)
+	}
+	if err := accounts.UnlinkIdentity(ctx, u.ID, "google"); !errors.Is(err, ErrLastMethod) {
+		t.Errorf("its only way in cannot be unlinked: %v", err)
+	}
+	if _, err := accounts.CreateWithIdentity(ctx, "google", "Taken@example.test", "sub-x"); !errors.Is(err, ErrAccountExists) {
+		t.Errorf("an email with an account: %v", err)
+	}
+	if _, err := accounts.CreateWithIdentity(ctx, "google", "other@example.test", "sub-fresh"); !errors.Is(err, ErrIdentityTaken) {
+		t.Errorf("an identity that is linked already: %v", err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE email = 'other@example.test'`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("a refused creation leaves no account behind: %d %v", n, err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE server_settings SET account_limit = (SELECT count(*) FROM users WHERE disabled_at IS NULL) WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := accounts.CreateWithIdentity(ctx, "google", "late@example.test", "sub-late"); !errors.Is(err, ErrAccountLimit) {
+		t.Errorf("the account limit holds: %v", err)
+	}
+}

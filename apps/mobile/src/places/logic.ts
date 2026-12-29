@@ -85,3 +85,12 @@ export function dueTasks(
   }
   return out;
 }
+
+/** The phone's maps app at the point: Android's geo: link, Apple Maps on iOS. */
+export function mapLink(pl: { lat: number; lng: number; name: string }, os: string): string {
+  const at = `${pl.lat},${pl.lng}`;
+  const label = encodeURIComponent(pl.name);
+  return os === "ios"
+    ? `https://maps.apple.com/?ll=${at}&q=${label}`
+    : `geo:${at}?q=${at}(${label})`;
+}

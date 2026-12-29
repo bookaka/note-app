@@ -74,6 +74,38 @@ func (a *PGAccounts) LinkIdentity(ctx context.Context, userID, provider, subject
 	return nil
 }
 
+// CreateWithIdentity creates an account with no password for email, within the account limit, and
+// links the provider identity to it, in one transaction. It returns ErrAccountExists when the email
+// has an account, ErrIdentityTaken when the identity is linked already, and ErrAccountLimit.
+func (a *PGAccounts) CreateWithIdentity(ctx context.Context, provider, email, subject string) (*User, error) {
+	if provider == "" || subject == "" || len(subject) > 255 || !ValidEmail(email) {
+		return nil, ErrUserNotFound
+	}
+	tx, err := a.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	id, err := CreateUserTx(ctx, tx, email, "")
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.Exec(ctx,
+		`INSERT INTO oauth_identities (user_id, provider, subject, email_at_link) VALUES ($1::uuid, $2, $3, $4)`,
+		id, provider, subject, email)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return nil, ErrIdentityTaken
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return &User{ID: id, Email: email}, nil
+}
+
 // UnlinkIdentity removes the account's identity for the provider, but never the last way to sign
 // in: an account without a password keeps its identity. The account row is locked so a concurrent
 // password change or unlink cannot slip past the check.

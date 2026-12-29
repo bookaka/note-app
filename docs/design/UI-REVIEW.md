@@ -37,8 +37,11 @@ Teams, Quick add, New note, Sign in, task sheet, note editor), read against `DES
 
 ## Still open (not changed)
 
-- The task sheet's Repeat and Remind rows are still five chips each; a picker would be shorter.
+- The task sheet's Repeat and Remind rows: done in 1a9c043 (one scrolling line each).
 - Settings, Folders and Connected apps were checked in code only: they already use `Card`, `Divider`,
   `Segmented` and `SectionLabel`; the settings sheet was not captured on screen.
-- Places has no map; Import has no screen on the phone yet (web only).
+- Places: a tap on a place renames it, changes its circle, moves it to where you stand, or opens it
+  in the phone's maps app (2026-12-25). No map inside the app, on purpose: its tiles would come from a
+  map service that would then learn where the places are, and the places are promised to stay on the
+  phone. Import has a phone screen since 1a9c043.
 - The dev build's red error bar and "Tools" button are on every screenshot; they are not in release.

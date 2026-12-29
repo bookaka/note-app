@@ -38,8 +38,43 @@ func (f *fakeBackend) note(name string) NoteInfo {
 func (f *fakeBackend) SearchNotes(_ context.Context, _, q string, limit int) ([]NoteInfo, error) {
 	return []NoteInfo{f.note("search:" + q)}, f.err
 }
-func (f *fakeBackend) ListNotes(context.Context, string, int, string) ([]NoteInfo, string, error) {
-	return []NoteInfo{f.note("list")}, "next1", f.err
+func (f *fakeBackend) ListNotes(_ context.Context, _ string, _ int, _ string, filter NoteFilter) ([]NoteInfo, string, error) {
+	name := "list"
+	if filter.Tag != "" {
+		name += ":tag=" + filter.Tag
+	}
+	if filter.NoFolder {
+		name += ":nofolder"
+	}
+	if filter.FolderID != nil {
+		name += ":folder=" + *filter.FolderID
+	}
+	if filter.ParentID != nil {
+		name += ":parent=" + *filter.ParentID
+	}
+	return []NoteInfo{f.note(name)}, "next1", f.err
+}
+func (f *fakeBackend) SearchByMeaning(_ context.Context, _, q string, _ int) ([]NoteInfo, string, error) {
+	return []NoteInfo{f.note("meaning:" + q)}, "meaning", f.err
+}
+func (f *fakeBackend) SetStyle(_ context.Context, _, id, icon, color string) error {
+	f.calls = append(f.calls, "style:"+id+":"+icon+":"+color)
+	return f.err
+}
+func (f *fakeBackend) UpdateFolder(_ context.Context, _, id string, p FolderPatch) (Folder, error) {
+	name := "folder:" + id
+	if p.Name != nil {
+		name += ":name=" + *p.Name
+	}
+	if p.ToTop {
+		name += ":top"
+	}
+	f.calls = append(f.calls, name)
+	return Folder{ID: id, Name: "AWS"}, f.err
+}
+func (f *fakeBackend) DeleteTask(_ context.Context, _, id string) error {
+	f.calls = append(f.calls, "deletetask:"+id)
+	return f.err
 }
 func (f *fakeBackend) ReadNote(_ context.Context, _, id string) (NoteContent, error) {
 	return NoteContent{NoteInfo: f.note("read:" + id), Markdown: "# Plan\n\n- [ ] a\n", Version: 3}, f.err
@@ -56,13 +91,40 @@ func (f *fakeBackend) ReplaceSection(_ context.Context, _, id, h, md string) err
 	f.calls = append(f.calls, "replace:"+id+":"+h)
 	return f.err
 }
-func (f *fakeBackend) UpdateNote(_ context.Context, _, id string, title *string, tags *[]string) error {
-	f.calls = append(f.calls, "update:"+id)
+func (f *fakeBackend) UpdateNote(_ context.Context, _, id string, p NotePatch) error {
+	name := "update:" + id
+	if p.Pinned != nil && *p.Pinned {
+		name += ":pin"
+	}
+	f.calls = append(f.calls, name)
 	return f.err
 }
 func (f *fakeBackend) TrashNote(_ context.Context, _, id string) error {
 	f.calls = append(f.calls, "trash:"+id)
 	return f.err
+}
+func orNone(s *string) string {
+	if s == nil {
+		return "none"
+	}
+	return *s
+}
+func (f *fakeBackend) MoveNote(_ context.Context, _, id string, folder *string) error {
+	f.calls = append(f.calls, "move:"+id+":"+orNone(folder))
+	return f.err
+}
+func (f *fakeBackend) NestNote(_ context.Context, _, id string, parent *string) error {
+	f.calls = append(f.calls, "nest:"+id+":"+orNone(parent))
+	return f.err
+}
+func (f *fakeBackend) ListFolders(context.Context, string) ([]Folder, error) {
+	f.calls = append(f.calls, "folders")
+	parent := "f1"
+	return []Folder{{ID: "f1", Name: "AWS"}, {ID: "f2", Name: "Compute", ParentID: &parent}}, f.err
+}
+func (f *fakeBackend) CreateFolder(_ context.Context, _, name string, parent *string) (Folder, error) {
+	f.calls = append(f.calls, "mkfolder:"+name+":"+orNone(parent))
+	return Folder{ID: "f9", Name: name, ParentID: parent}, f.err
 }
 func (f *fakeBackend) ListTasks(_ context.Context, _, filter, today string, limit int) ([]Task, error) {
 	f.calls = append(f.calls, "tasks:"+filter+":"+today)
@@ -169,7 +231,7 @@ func TestHandshakeAndToolList(t *testing.T) {
 		} `json:"tools"`
 	}
 	_ = json.Unmarshal(list.Result, &l)
-	if len(l.Tools) != 12 {
+	if len(l.Tools) != 18 {
 		t.Fatalf("%d tools", len(l.Tools))
 	}
 	for _, tl := range l.Tools {
@@ -182,7 +244,21 @@ func TestHandshakeAndToolList(t *testing.T) {
 	list = rpc(t, ro, "tools/list", `{}`)
 	_ = json.Unmarshal(list.Result, &l)
 	for _, tl := range l.Tools {
-		if strings.HasPrefix(tl.Name, "create_") || strings.HasPrefix(tl.Name, "append") || tl.Name == "trash_note" || strings.Contains(tl.Name, "task") {
+		if strings.Contains(tl.Name, "task") {
+			t.Errorf("a notes-only grant was offered %s", tl.Name)
+		}
+	}
+	for _, tl := range tools() {
+		offered := false
+		for _, got := range l.Tools {
+			offered = offered || got.Name == tl.Name
+		}
+		// every tool that is not read-only needs a write scope, and a read-only grant never sees it
+		readOnlyTool := tl.Annotations["readOnlyHint"] == true
+		if !readOnlyTool && !strings.HasSuffix(tl.scope, ":write") {
+			t.Errorf("%s changes data but needs only %s", tl.Name, tl.scope)
+		}
+		if offered && !readOnlyTool {
 			t.Errorf("a read-only grant was offered %s", tl.Name)
 		}
 	}
@@ -197,16 +273,26 @@ func TestToolsReachTheBackend(t *testing.T) {
 	cases := []struct{ tool, args, contains string }{
 		{"search_notes", `{"query":"sữa"}`, "mua sữa"},
 		{"list_notes", `{}`, `cursor "next1"`},
+		{"list_notes", `{"tag":"#aws-saa","folder_id":""}`, "Plan"},
+		{"search_notes", `{"query":"lưu trữ","mode":"meaning"}`, "Plan"},
 		{"read_note", `{"id":"n1"}`, "- [ ] a"},
 		{"create_note", `{"title":"Nghiên cứu","markdown":"# A\n\ntext"}`, "id: n1"},
 		{"append_to_note", `{"id":"n1","markdown":"thêm"}`, "Added"},
 		{"replace_section", `{"id":"n1","heading":"Việc","markdown":"mới"}`, "Replaced"},
 		{"update_note", `{"id":"n1","title":"Mới"}`, "Updated"},
+		{"update_note", `{"id":"n1","pinned":true}`, "Updated"},
 		{"trash_note", `{"id":"n1"}`, "trash"},
+		{"list_folders", `{}`, "Compute  (id: f2, inside: f1)"},
+		{"update_folder", `{"id":"f2","name":" Máy chủ ","parent_id":""}`, "Updated folder"},
+		{"set_style", `{"id":"n1","icon":"📘","color":"blue"}`, "📘 blue"},
+		{"create_folder", `{"name":" Từ điển AWS ","parent_id":"f1"}`, "id: f9"},
+		{"move_note", `{"id":"n1","folder_id":"f9","parent_id":"n2"}`, "moved it to the folder and nested it"},
+		{"move_note", `{"id":"n1","folder_id":"","parent_id":""}`, "took it out of its folder and made it a top-level page"},
 		{"list_tasks", `{"today":"2026-11-25"}`, "Gọi khách"},
 		{"create_task", `{"title":"Họp","day":"2026-11-26","start":540}`, "Họp"},
 		{"update_task", `{"id":"t1","priority":true}`, "Updated task"},
 		{"complete_task", `{"id":"t1"}`, "Task now"},
+		{"delete_task", `{"id":"t1"}`, "Deleted"},
 	}
 	for _, c := range cases {
 		text, isErr := call(t, h, c.tool, c.args)
@@ -214,8 +300,9 @@ func TestToolsReachTheBackend(t *testing.T) {
 			t.Errorf("%s: %q (error %v)", c.tool, text, isErr)
 		}
 	}
-	want := []string{"search:sữa", "list", "read:n1", "create:Nghiên cứu", "append:n1", "replace:n1:Việc", "update:n1", "trash:n1",
-		"tasks:open:2026-11-25", "createtask:Họp", "updatetask:t1", "complete:t1"}
+	want := []string{"search:sữa", "list", "list:tag=aws-saa:nofolder", "meaning:lưu trữ", "read:n1", "create:Nghiên cứu", "append:n1", "replace:n1:Việc", "update:n1", "update:n1:pin", "trash:n1",
+		"folders", "folder:f2:name=Máy chủ:top", "style:n1:📘:blue", "mkfolder:Từ điển AWS:f1", "move:n1:f9", "nest:n1:n2", "move:n1:none", "nest:n1:none",
+		"tasks:open:2026-11-25", "createtask:Họp", "updatetask:t1", "complete:t1", "deletetask:t1"}
 	if strings.Join(b.calls, "|") != strings.Join(want, "|") {
 		t.Errorf("calls:\n%v\nwant\n%v", b.calls, want)
 	}
@@ -227,6 +314,7 @@ func TestToolsRefuseWhatTheGrantDoesNotCover(t *testing.T) {
 	for tool, args := range map[string]string{
 		"create_note": `{"title":"x","markdown":"y"}`, "append_to_note": `{"id":"n1","markdown":"y"}`,
 		"trash_note": `{"id":"n1"}`, "list_tasks": `{}`, "create_task": `{"title":"x"}`,
+		"create_folder": `{"name":"x"}`, "move_note": `{"id":"n1","folder_id":"f1"}`,
 	} {
 		text, isErr := call(t, h, tool, args)
 		if !isErr || !strings.Contains(text, "did not allow") {
@@ -245,7 +333,11 @@ func TestBadArgumentsAndBackendErrors(t *testing.T) {
 		{"read_note", `{"id":"n1","extra":1}`, "do not match"},
 		{"search_notes", `{"query":""}`, "query must be"},
 		{"create_note", `{"title":"x","markdown":"` + strings.Repeat("a", MaxMarkdown+1) + `"}`, "Too large"},
-		{"update_note", `{"id":"n1"}`, "Give a title or tags"},
+		{"update_note", `{"id":"n1"}`, "Give a title, tags or pinned"},
+		{"set_style", `{"id":"n1","color":"neon"}`, "color must be one of"},
+		{"update_folder", `{"id":"f1"}`, "Give a name or parent_id"},
+		{"search_notes", `{"query":"x","mode":"vibes"}`, "mode must be"},
+		{"update_task", `{"id":"t1","parent_id":"t2"}`, "only for create_task"},
 		{"create_task", `{}`, "title is required"},
 		{"create_task", `{"title":"x","id":"1"}`, "only for update_task"},
 		{"update_task", `{"title":"x"}`, "id is required"},

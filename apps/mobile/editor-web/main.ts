@@ -22,6 +22,7 @@ import { jsonToMarkdown, looksLikeMarkdown, markdownToJson } from "./markdown";
 import { BlockHandle, setHandleLocale, type BlockHandleStorage } from "./block-handle";
 import { BubbleMenu, setBubbleLocale, toHref } from "./bubble-menu";
 import { NoteLinkMenu, setNoteLinkLocale, setNoteTitles } from "./note-link-menu";
+import { NoteLinks, refreshNoteLinks, setLinkTargets } from "./note-links";
 import { SlashMenu, setSlashLocale } from "./slash-menu";
 
 declare global {
@@ -126,6 +127,7 @@ const editor = new Editor({
     }),
     SlashMenu,
     NoteLinkMenu,
+    NoteLinks.configure({ onOpen: (title) => post({ type: "openNoteLink", title }) }),
     BubbleMenu,
     BlockHandle,
   ],
@@ -307,6 +309,8 @@ function handle(message: BridgeMessage): void {
       break;
     case "noteTitles":
       setNoteTitles(message.titles);
+      setLinkTargets(message.titles);
+      refreshNoteLinks(editor.view);
       break;
     case "locale":
       setNoteLinkLocale(message.lang);

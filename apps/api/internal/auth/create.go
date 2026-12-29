@@ -37,7 +37,8 @@ func AccountRoomTx(ctx context.Context, tx pgx.Tx) error {
 }
 
 // CreateUserTx creates an account inside tx, within the server's account limit, and returns its id.
-// An invitation and an email sign-up both end here.
+// An invitation, an email sign-up and a Google sign-up all end here; an empty passwordHash makes an
+// account with no password (it signs in through its linked identity).
 func CreateUserTx(ctx context.Context, tx pgx.Tx, email, passwordHash string) (string, error) {
 	var exists bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE email = $1)`, email).Scan(&exists); err != nil {
@@ -51,7 +52,7 @@ func CreateUserTx(ctx context.Context, tx pgx.Tx, email, passwordHash string) (s
 	}
 	var id string
 	err := tx.QueryRow(ctx,
-		`INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id::text`, email, passwordHash).Scan(&id)
+		`INSERT INTO users (email, password_hash) VALUES ($1, NULLIF($2, '')) RETURNING id::text`, email, passwordHash).Scan(&id)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return "", ErrAccountExists

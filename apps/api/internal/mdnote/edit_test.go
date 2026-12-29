@@ -105,3 +105,56 @@ func TestReplaceSection(t *testing.T) {
 		t.Errorf("headings: %v", heads)
 	}
 }
+
+// A link to another note is the text [[Title]] (the app finds the note by its title), so it must
+// come through Markdown as it is: not escaped, not turned into a Markdown link.
+func TestNoteLinksStayAsWritten(t *testing.T) {
+	src := "Xem [[Từ điển AWS | 1. Compute]] và [[EC2]].\n\n- [[Tuần 2]]\n"
+	text, err := yjs.New().PlainText(mustUpdate(t, src), Fragment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	md := read(t, mustUpdate(t, src))
+	if again := read(t, mustUpdate(t, md)); again != md {
+		t.Errorf("not stable:\n%s\n---\n%s", md, again)
+	}
+	for _, want := range []string{"[[Từ điển AWS | 1. Compute]]", "[[EC2]]", "[[Tuần 2]]"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the note's text lacks %q:\n%s", want, text)
+		}
+		if !strings.Contains(md, want) {
+			t.Errorf("the Markdown read back lacks %q:\n%s", want, md)
+		}
+	}
+}
+
+// A link whose title has a | inside a table cell must not split the cell.
+func TestNoteLinkInATableCell(t *testing.T) {
+	// in a table a | in the text is written \| (GFM), and the cell's text gets a plain |
+	src := "| Nhóm | Note |\n| --- | --- |\n| Compute | [[Từ điển AWS \\| 1. Compute]] |\n"
+	md := read(t, mustUpdate(t, src))
+	if again := read(t, mustUpdate(t, md)); again != md {
+		t.Errorf("not stable:\n%s\n---\n%s", md, again)
+	}
+	text, err := yjs.New().PlainText(mustUpdate(t, md), Fragment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(text, "[[Từ điển AWS | 1. Compute]]") {
+		t.Errorf("the cell lost its link:\n%s\n---\n%s", md, text)
+	}
+}
+
+func TestTogglesWithSummaryOnTheSameLine(t *testing.T) {
+	md := "<details><summary>1. Một policy allow s3:* nhưng SCP deny s3:DeleteBucket?</summary>\n\nKhông. SCP thắng.\n\n</details>\n" +
+		"<details open><summary>2. Cấp quyền tạm thời?</summary>\n\nDùng IAM role.\n\n</details>\n" +
+		"```\n<details><summary>code</summary>\n```\n"
+	blocks := parse(md, 0)
+	var names []string
+	for _, b := range blocks {
+		names = append(names, b.name)
+	}
+	if strings.Join(names, ",") != "details,details,codeBlock" {
+		t.Fatalf("blocks: %v", names)
+	}
+}

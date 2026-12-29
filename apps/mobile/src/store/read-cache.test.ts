@@ -48,7 +48,7 @@ describe("the store's shared reads", () => {
     expect(store.subtasksOf(step.id).map((t) => t.title)).toEqual(["step"]);
 
     store.appendBody(a.id, new Uint8Array([0, 0]), "see [[B]]");
-    expect(store.listNotes({ kind: "all" })[0]!.snippet).toBe("see [[B]]");
+    expect(store.listNotes({ kind: "all" })[0]!.snippet).toBe("see B"); // the link reads as its title
     expect(store.noteLinks(a.id).outgoing).toEqual([{ title: "B", id: null }]);
     const b = store.createNote({ title: "B" });
     expect(store.noteLinks(a.id).outgoing).toEqual([{ title: "B", id: b.id }]);

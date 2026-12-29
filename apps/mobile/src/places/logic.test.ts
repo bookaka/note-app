@@ -6,6 +6,7 @@ import {
   distanceM,
   dueTasks,
   isTrip,
+  mapLink,
   parseRegionId,
   placesToWatch,
   regionId,
@@ -125,5 +126,17 @@ describe("dueTasks", () => {
     const l = [link("a", "home", "arrive")];
     expect(dueTasks("enter", "home", l, [mondays], TODAY, NOW)).toEqual([]);
     expect(dueTasks("enter", "home", l, [wednesdays], TODAY, NOW)).toHaveLength(1);
+  });
+});
+
+describe("mapLink", () => {
+  it("opens the phone's maps app at the point, with the name as its label", () => {
+    const pl = { lat: 10.7769, lng: 106.7009, name: "Nhà mẹ & bố" };
+    expect(mapLink(pl, "android")).toBe(
+      "geo:10.7769,106.7009?q=10.7769,106.7009(Nh%C3%A0%20m%E1%BA%B9%20%26%20b%E1%BB%91)",
+    );
+    expect(mapLink(pl, "ios")).toBe(
+      "https://maps.apple.com/?ll=10.7769,106.7009&q=Nh%C3%A0%20m%E1%BA%B9%20%26%20b%E1%BB%91",
+    );
   });
 });

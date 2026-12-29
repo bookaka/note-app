@@ -82,6 +82,17 @@ describe("notes", () => {
     expect(listNotes(ctx, { kind: "all" })[0]?.snippet).toHaveLength(120);
   });
 
+  it("a [[link]] in the snippet reads as its title", () => {
+    const ctx = makeTestStoreContext();
+    const n = createNote(ctx, {});
+    ctx.db.run(
+      "INSERT INTO note_text (note_id, text) VALUES (?, ?)",
+      n.id,
+      "Xem [[Khóa SAA | Mục lục]] nhé",
+    );
+    expect(listNotes(ctx, { kind: "all" })[0]?.snippet).toBe("Xem Khóa SAA | Mục lục nhé");
+  });
+
   it("moving into a binned folder is refused and changes nothing", () => {
     const ctx = makeTestStoreContext();
     const f = createFolder(ctx, "f", null);

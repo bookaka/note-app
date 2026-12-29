@@ -12,6 +12,7 @@ import {
 } from "../../mobile/src/store";
 import { useStore, useStoreQuery, useT } from "../../mobile/src/store/provider";
 import { tintOf } from "../../mobile/src/ui/style-colors";
+import { tagSummary } from "../../mobile/src/tag-summary";
 import { openNewNote } from "./new-note";
 import { StylePicker } from "./style-picker";
 import { TemplateSheet } from "./templates";
@@ -118,7 +119,7 @@ export function NoteLine({ n, pick, created }: { n: NoteRow; pick?: Pick; create
         )}
         {n.tags.length > 0 && (
           <span className="meta" style={{ color: "var(--accent)" }}>
-            {n.tags.map((x) => `#${x}`).join("  ")}
+            {tagSummary(n.tags)}
           </span>
         )}
       </span>
@@ -134,6 +135,9 @@ export function NoteLine({ n, pick, created }: { n: NoteRow; pick?: Pick; create
   );
 }
 
+/** How many tags the row at the top of the notes shows before "+N". */
+const TAG_CHIPS = 6;
+
 export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: string }) {
   const { t, lang } = useT();
   const store = useStore();
@@ -148,6 +152,8 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
   const notes = useMemo(() => sortNotes(listed, sort), [listed, sort]);
   const [sheet, setSheet] = useState<"folder" | "rename" | "template" | "style" | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // the tag row shows the most used few; the rest open on request
+  const [allTags, setAllTags] = useState(false);
   // Several notes are picked with a right-click (or Ctrl-click, or Space): no separate mode button.
   const selecting = picked.size > 0;
   const pickOf = (id: string): Pick => ({
@@ -270,11 +276,24 @@ export function NotesPage({ folderId, tag }: { folderId: string | null; tag?: st
 
       {!tag && tags.length > 0 && !folderId && (
         <div className="chips">
-          {tags.map((x) => (
-            <a key={x.tag} className="chip" href={`#/tag/${encodeURIComponent(x.tag)}`}>
-              <Icon name="hash" size={13} /> {x.tag} · {x.count}
-            </a>
-          ))}
+          {(allTags ? tags : [...tags].sort((a, b) => b.count - a.count).slice(0, TAG_CHIPS)).map(
+            (x) => (
+              <a key={x.tag} className="chip" href={`#/tag/${encodeURIComponent(x.tag)}`}>
+                <Icon name="hash" size={13} /> {x.tag} · {x.count}
+              </a>
+            ),
+          )}
+          {tags.length > TAG_CHIPS && (
+            <button
+              className="chip"
+              aria-expanded={allTags}
+              aria-label={allTags ? t("tagsShowFewer") : t("tagsShowAll")}
+              title={allTags ? t("tagsShowFewer") : t("tagsShowAll")}
+              onClick={() => setAllTags((v) => !v)}
+            >
+              {allTags ? <Icon name="chevronLeft" size={13} /> : `+${tags.length - TAG_CHIPS}`}
+            </button>
+          )}
         </div>
       )}
 

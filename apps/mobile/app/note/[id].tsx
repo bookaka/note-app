@@ -24,6 +24,7 @@ import { EDITOR_HTML } from "../../src/editor-html.generated";
 import { errorKey } from "../../src/errors";
 import { useStore, useStoreQuery, useT } from "../../src/store/provider";
 import { saveStateKey } from "../../src/sync/banner";
+import { SaveStateIcon } from "../../src/components/save-state-icon";
 import { useSession, useSyncStatus } from "../../src/sync/provider";
 import type { PresentUser } from "../../src/sync/live";
 import { SharesClient } from "../../src/sync/shares";
@@ -65,6 +66,7 @@ import { Icon } from "../../src/ui/icon";
 import { useClock } from "../../src/tasks/use-tasks";
 import { effectiveTasks } from "../../src/tasks/link";
 import { taskBadges } from "../../src/tasks/badges";
+import { tagSummary } from "../../src/tag-summary";
 
 const TITLE_DEBOUNCE_MS = 400;
 
@@ -113,6 +115,9 @@ function NoteEditorScreen() {
   const trail = useStoreQuery((s) => s.ancestorsOf(id));
   const subPages = useStoreQuery((s) => s.listChildNotes(id));
   const links = useStoreQuery((s) => s.noteLinks(id));
+  const noteRef = useRef(note);
+  noteRef.current = note;
+  const [showLinks, setShowLinks] = useState(false);
   const noteStyle = useStoreQuery((s) => s.listStyles()[id]);
   // P5: the other people who have this note open right now.
   const [present, setPresent] = useState<PresentUser[]>([]);
@@ -340,6 +345,26 @@ function NoteEditorScreen() {
               pathname: "/task/new",
               params: { noteId: id, key: m.key, text: m.text },
             });
+        } else if (m.type === "openNoteLink") {
+          // a [[Title]] in the text: open that note, or offer to make it
+          const title = m.title.trim();
+          // looked up in all the notes, not in the saved links: a link typed a moment ago counts too
+          const target = store.noteIdByTitle(title, id);
+          if (target) router.push(`/note/${target}`);
+          else if (noteRef.current && !noteRef.current.shared)
+            Alert.alert(t("createLinked", { title }), undefined, [
+              { text: t("cancel"), style: "cancel" },
+              {
+                text: t("create"),
+                onPress: () => {
+                  const made = store.createNote({
+                    title,
+                    folderId: noteRef.current?.folderId ?? null,
+                  });
+                  router.push(`/note/${made.id}`);
+                },
+              },
+            ]);
         } else if (m.type === "openAsset") {
           void attachments
             .localFile(id, m.id, { kind: "file", name: "" })
@@ -379,10 +404,10 @@ function NoteEditorScreen() {
     send();
     return bridge.onMessage((m) => m.type === "ready" && send());
   }, [bridge, appLang]);
-  // The [[ menu lists the other notes by title.
+  // The [[ menu lists the other notes by title (sub-pages too: a link can point to one).
   const otherTitles = useStoreQuery((s) =>
     s
-      .noteTitles()
+      .allNoteTitles()
       .filter((n) => n.id !== id)
       .map((n) => n.title.trim())
       .filter((x) => x !== "")
@@ -431,6 +456,9 @@ function NoteEditorScreen() {
       title: note?.shared ? t("sharedWithYou") : (folderName ?? ""),
       headerRight: () => (
         <View style={styles.header}>
+          <View style={{ paddingRight: 14 }}>
+            <SaveStateIcon state={saveKey} />
+          </View>
           <Pressable
             onPress={() => (voice.listening ? voice.stop() : dictate())}
             hitSlop={10}
@@ -835,23 +863,15 @@ function NoteEditorScreen() {
         submitBehavior="blurAndSubmit"
         returnKeyType="next"
       />
-      {(saveKey !== null || note.tags.length > 0 || others(present, session.userId).length > 0) && (
+      {(note.tags.length > 0 || others(present, session.userId).length > 0) && (
         <View style={styles.meta}>
-          {saveKey !== null && (
-            <Text
-              style={[styles.metaText, { color: p.textMuted }]}
-              accessibilityLiveRegion="polite"
-            >
-              {t(saveKey)}
-            </Text>
-          )}
           {note.tags.length > 0 && (
             <Pressable onPress={() => setPanel("tags")} disabled={note.shared} hitSlop={6}>
               <Text
                 style={[styles.metaText, { color: p.accent, fontWeight: "600" }]}
                 numberOfLines={1}
               >
-                {note.tags.map((tag) => `#${tag}`).join("  ")}
+                {tagSummary(note.tags)}
               </Text>
             </Pressable>
           )}
@@ -892,6 +912,41 @@ function NoteEditorScreen() {
               )}
             </Pressable>
           ))}
+          {!note.shared && (
+            <Pressable
+              onPress={addSubPage}
+              accessibilityRole="button"
+              accessibilityLabel={t("addSubPage")}
+              hitSlop={6}
+              style={styles.addSub}
+            >
+              <Icon name="plus" size={15} color={p.textMuted} />
+              <Text style={{ fontSize: 13.5, color: p.textMuted }}>{t("addSubPage")}</Text>
+            </Pressable>
+          )}
+          {(links.outgoing.length > 0 || links.backlinks.length > 0) && (
+            <Pressable
+              onPress={() => setShowLinks((v) => !v)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showLinks }}
+              hitSlop={6}
+              style={styles.addSub}
+            >
+              <Icon name="link" size={14} color={p.textMuted} />
+              <Text style={{ fontSize: 13.5, color: p.textMuted }}>
+                {t("linksSummary", { out: links.outgoing.length, back: links.backlinks.length })}
+              </Text>
+              <Icon
+                name={showLinks ? "chevron-up" : "chevron-down"}
+                size={14}
+                color={p.textMuted}
+              />
+            </Pressable>
+          )}
+        </ScrollView>
+      )}
+      {showLinks && (links.outgoing.length > 0 || links.backlinks.length > 0) && (
+        <View style={[styles.linksBox, { backgroundColor: p.surface }]}>
           {links.outgoing.map((l) => (
             <Pressable
               key={`o${l.title}`}
@@ -922,19 +977,7 @@ function NoteEditorScreen() {
               </Text>
             </Pressable>
           ))}
-          {!note.shared && (
-            <Pressable
-              onPress={addSubPage}
-              accessibilityRole="button"
-              accessibilityLabel={t("addSubPage")}
-              hitSlop={6}
-              style={styles.addSub}
-            >
-              <Icon name="plus" size={15} color={p.textMuted} />
-              <Text style={{ fontSize: 13.5, color: p.textMuted }}>{t("addSubPage")}</Text>
-            </Pressable>
-          )}
-        </ScrollView>
+        </View>
       )}
       {voice.listening && (
         <View style={[styles.listening, { backgroundColor: p.accentSoft }]}>
@@ -1129,6 +1172,15 @@ const styles = StyleSheet.create({
   },
   // adding a page is a quiet action, not a chip: it should not be the loudest thing on the screen
   addSub: { flexDirection: "row", alignItems: "center", gap: 5, height: 34 },
+  linksBox: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginHorizontal: 22,
+    marginBottom: 10,
+    padding: 10,
+    borderRadius: 14,
+  },
   listening: {
     flexDirection: "row",
     alignItems: "center",

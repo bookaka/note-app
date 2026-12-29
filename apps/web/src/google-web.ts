@@ -36,7 +36,7 @@ export function rememberVerifier(verifier: string): void {
 export function takeGoogleReturn(): { back: GoogleReturn; verifier: string } | null {
   const verifier = sessionStorage.getItem(KEY);
   if (!verifier || !location.search) return null;
-  const back = parseGoogleReturn(webRedirect() + location.search);
+  const back = parseGoogleReturn(webRedirect() + location.search, webRedirect());
   sessionStorage.removeItem(KEY);
   history.replaceState(null, "", location.pathname + location.hash);
   return { back, verifier };

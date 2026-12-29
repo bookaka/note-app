@@ -1,0 +1,65 @@
+# The production stack (../production/docker-compose.yml) run on a Windows laptop with Docker
+# Desktop until there is a VPS. Only what differs from the VPS is here:
+#   - the images are built on this machine (no release tag has been pushed to ghcr.io yet)
+#   - the internet reaches the machine through a Cloudflare Tunnel (cloudflared, below), not ports
+#     80/443: a home connection is behind NAT, often the ISP's own (CGNAT), so nothing can be
+#     forwarded to it. Cloudflare serves HTTPS; Caddy behind it speaks plain HTTP.
+#   - pictures and files stay on this machine (ATTACHMENTS_STORE=fs) until R2 is set up
+# Never run it by hand with plain `docker compose`: use ./calmnote.ps1, which passes both files and
+# this directory's .env (see README.md).
+
+services:
+  api:
+    image: calmnote-api:laptop
+    build:
+      context: ../../apps/api
+    environment:
+      # Caddy, and cloudflared before it: the client address is the first one from the right of
+      # X-Forwarded-For that is neither (Cloudflare appends the real one).
+      TRUSTED_PROXIES: 172.30.88.10,172.30.88.11
+    # A laptop restarts Docker far more often than a VPS: always come back.
+    restart: unless-stopped
+
+  embed:
+    # It ran at 988 MiB of the VPS's 1 GiB here (and restarted once on its first start); the laptop
+    # has room to spare.
+    mem_limit: 2g
+
+  caddy:
+    image: calmnote-web:laptop
+    build:
+      context: ../..
+      dockerfile: deploy/production/web.Dockerfile
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    # Nothing is published to the network: cloudflared reaches Caddy inside Docker. The one port
+    # below is for checks from this machine only (127.0.0.1).
+    ports: !override
+      - "127.0.0.1:8088:80"
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    profiles: [tunnel]
+    command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - caddy
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "localhost:2000", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      edge:
+        # Caddy trusts this address for X-Forwarded-For (Caddyfile), so the API sees real clients.
+        ipv4_address: 172.30.88.11
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped

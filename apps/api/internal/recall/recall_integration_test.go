@@ -14,6 +14,7 @@ import (
 	"note/api/internal/agent"
 	"note/api/internal/audit"
 	"note/api/internal/bodysync"
+	"note/api/internal/folders"
 	"note/api/internal/lifecycle"
 	"note/api/internal/mcp"
 	"note/api/internal/notes"
@@ -52,7 +53,7 @@ func setup(t *testing.T) *env {
 	body := bodysync.New(pool, authz, yjs.New())
 	e.body = body
 	e.life = lifecycle.New(pool, authz, body, audit.New(io.Discard), log)
-	e.agent = agent.New(notes.New(pool, authz), body, e.life, useritems.New(pool), yjs.New())
+	e.agent = agent.New(notes.New(pool, authz), folders.New(pool, authz), body, e.life, useritems.New(pool), yjs.New())
 	// a negative debounce: every note is old enough to be read at once
 	e.indexer = recall.NewIndexer(pool, body, e.emb, log, -time.Hour)
 	e.searcher = recall.NewSearcher(pool, e.emb)

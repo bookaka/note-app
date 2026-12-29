@@ -322,7 +322,7 @@ export default function ChecklistScreen() {
             </View>
           ) : (
             <View style={[styles.header, { alignItems: "center", gap: 10 }]}>
-              {filter === "today" && prog.total > 0 && (
+              {prog.total > 0 && (
                 <Animated.View
                   accessibilityRole="progressbar"
                   accessibilityLabel={t("progressToday", { done: prog.done, total: prog.total })}
@@ -370,17 +370,15 @@ export default function ChecklistScreen() {
                   minimumFontScale={0.8}
                   style={{ fontSize: 13, fontWeight: "500", color: p.textMuted }}
                 >
-                  {filter === "today" && prog.total === 0 ? `${greeting(t)} · ` : ""}
+                  {prog.total === 0 ? `${greeting(t)} · ` : ""}
                   {longDate(lang, today)}
                 </Text>
                 <Title>{t("checklistTitle")}</Title>
-                {filter === "today" && (
+                {prog.total > 0 && (
                   <Text style={{ fontSize: 13.5, color: p.textMuted }}>
                     {prog.total - prog.done > 0
                       ? t("leftToday", { n: prog.total - prog.done })
-                      : prog.total > 0
-                        ? t("allDoneToday")
-                        : ""}
+                      : t("allDoneToday")}
                   </Text>
                 )}
               </View>
@@ -407,33 +405,6 @@ export default function ChecklistScreen() {
             </View>
           )}
         </Appear>
-
-        {filter === "today" && !selecting && next?.startMin != null && (
-          <Appear index={1}>
-            <Pressable
-              onPress={() => router.push(`/task/${next.id}`)}
-              accessibilityRole="button"
-              style={pressable([
-                styles.nextCard,
-                { backgroundColor: p.surface, borderColor: p.hairline },
-              ])}
-            >
-              <View style={[styles.nextIcon, { backgroundColor: p.accentSoft }]}>
-                <Icon name="clock" size={21} color={p.accent} />
-              </View>
-              <View style={{ flex: 1, gap: 1 }}>
-                <Text style={{ fontSize: 12, fontWeight: "600", color: p.accent }}>
-                  {t("nextUp", { time: timeLabel(next.startMin, lang) })}
-                </Text>
-                <Text style={{ fontSize: 15.5, fontWeight: "600" }} numberOfLines={1}>
-                  {next.title}
-                </Text>
-                <Text style={{ fontSize: 12.5, color: p.textMuted }}>{t(wait.key, wait.vars)}</Text>
-              </View>
-              <Icon name="chevron-right" size={18} color={p.textFaint} />
-            </Pressable>
-          </Appear>
-        )}
 
         <Appear index={2} style={{ marginTop: 4 }}>
           <Segmented
@@ -469,6 +440,33 @@ export default function ChecklistScreen() {
               />
             ))}
           </ScrollView>
+        )}
+
+        {filter === "today" && !selecting && next?.startMin != null && (
+          <Appear index={1}>
+            <Pressable
+              onPress={() => router.push(`/task/${next.id}`)}
+              accessibilityRole="button"
+              style={pressable([
+                styles.nextCard,
+                { backgroundColor: p.surface, borderColor: p.hairline },
+              ])}
+            >
+              <View style={[styles.nextIcon, { backgroundColor: p.accentSoft }]}>
+                <Icon name="clock" size={21} color={p.accent} />
+              </View>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={{ fontSize: 12, fontWeight: "600", color: p.accent }}>
+                  {t("nextUp", { time: timeLabel(next.startMin, lang) })}
+                </Text>
+                <Text style={{ fontSize: 15.5, fontWeight: "600" }} numberOfLines={1}>
+                  {next.title}
+                </Text>
+                <Text style={{ fontSize: 12.5, color: p.textMuted }}>{t(wait.key, wait.vars)}</Text>
+              </View>
+              <Icon name="chevron-right" size={18} color={p.textFaint} />
+            </Pressable>
+          </Appear>
         )}
 
         {evening && unfinished.length > 0 && (

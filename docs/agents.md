@@ -40,10 +40,23 @@ Claude: Settings > Connectors > Add custom connector. For Claude Code:
 
 ## What the agent can do
 
-`search_notes`, `list_notes`, `read_note`, `create_note`, `append_to_note`, `replace_section`,
-`update_note`, `trash_note` (to the trash, never deleted for good), `list_tasks`, `create_task`,
-`update_task`, `complete_task`. Notes are Markdown: headings, lists, checklists, quotes, code, tables,
-callouts (`> [!NOTE]`) and toggles (`<details><summary>`).
+When it connects, the server gives the agent instructions on how notes are organized (folders,
+sub-pages, tags, `[[links]]`, pins, styles) and how to edit safely. The tools:
+
+| Area | Tools |
+|---|---|
+| Find | `search_notes` (mode `words`, or `meaning` through the recall index when it is on), `list_notes` (filter by `tag`, `folder_id`, `""` for no folder, or `parent_id`), `read_note` (also its folder, parent, sub-pages, pin and style) |
+| Write | `create_note` (`folder_id`, `parent_id`), `append_to_note`, `replace_section`, `update_note` (title, tags, `pinned`), `trash_note` (to the trash, never deleted for good) |
+| Organize | `list_folders`, `create_folder`, `update_folder` (rename, move), `move_note` (folder and/or parent page), `set_style` (emoji icon and color, for a note or a folder) |
+| Tasks | `list_tasks` (with each task's steps), `create_task` (`parent_id` makes a step), `update_task`, `complete_task`, `delete_task` (final: tasks have no trash) |
+
+Notes are Markdown: headings, lists, checklists, quotes, code, tables, callouts (`> [!NOTE]`), toggles
+(`<details><summary>`) and links to other notes written `[[Exact title]]` (the same text the app writes;
+read back unescaped). A sub-page goes in its parent's folder unless a folder is named, and sub-page
+links, pins and styles are the person's own items, synced to their devices like ones made in the app.
+
+Not offered to agents, on purpose: attachments (files and pictures), sharing and teams, place
+reminders, comments and the in-app AI chat.
 
 ## Google sign-in on the consent page
 

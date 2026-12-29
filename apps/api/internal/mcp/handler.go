@@ -168,9 +168,7 @@ func (h *Handler) handle(ctx context.Context, p oauth.Principal, raw json.RawMes
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "notes", "title": "Notes", "version": h.cfg.Version},
-			"instructions": "Tools to read, search, create and edit the person's notes (as Markdown) and tasks. " +
-				"Read a note before changing it. Prefer append_to_note or replace_section to rewriting a note. " +
-				"Everything you write syncs to the person's devices and is kept in the note's history.",
+			"instructions":    instructions,
 		})
 	case "ping":
 		return reply(map[string]any{})
@@ -233,3 +231,25 @@ func (h *Handler) call(ctx context.Context, p oauth.Principal, t tool, args json
 	}
 	return textResult(out, false)
 }
+
+// instructions tell an agent how the notes are organized and how to work with them well.
+const instructions = `CalmNote: the person's notes and tasks. Everything you write syncs to their phone, web and other devices, and every edit of a note is kept in its history.
+
+How notes are organized (use these instead of title prefixes):
+- Folders: list_folders, create_folder (folders can be inside folders), update_folder to rename or move one. Call list_folders before create_folder so you do not make a second folder with the same name.
+- Sub-pages: a note can be nested under another note (parent_id in create_note, or move_note). A sub-page goes in its parent's folder unless you name one. Use them for an index note with its parts under it.
+- Tags: a list of words on each note (update_note tags, without #). list_notes can filter by tag, folder or parent.
+- Links: write [[Exact note title]] in the text to link to another note; the app shows the link both ways. Titles should be distinct for links to be clear. Renaming a note does not update links to it.
+- Pin (update_note pinned) puts a note first; set_style gives a note or folder an emoji icon and a color.
+- To reorganize existing notes, use move_note. Never re-create notes just to move them.
+
+Editing notes:
+- Read a note before changing it. Prefer append_to_note or replace_section (everything under one heading) to rewriting; update_note never touches the body.
+- Notes are Markdown with headings, lists, checklists, tables, quotes, code, callouts (> [!NOTE]) and toggles (<details>). Images and files cannot be added through these tools.
+- trash_note moves a note to the trash; the person can restore it in the app.
+
+Finding notes: search_notes mode words matches all the words; mode meaning finds notes about a question even in other words. list_notes pages through everything.
+
+Tasks: list_tasks, create_task, update_task, complete_task, delete_task. Days are YYYY-MM-DD and times are minutes since midnight. Always pass today as the person's local date (the default is the date in UTC, which can be a day off). A task can have steps (create_task with parent_id) and can be tied to a note (note_id). Deleting a task is final; prefer complete_task, and ask before deleting.
+
+Not available here: attachments, sharing and teams, place reminders, comments and the in-app AI chat. Tell the person to use the app for those.`

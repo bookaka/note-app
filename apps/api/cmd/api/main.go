@@ -115,10 +115,23 @@ func run(cfg config.Config, log *slog.Logger) error {
 		return err
 	}
 	flows := auth.NewPGFlows(pool)
-	google := auth.LazyGoogle(auth.GoogleConfig{
+	// Set below, before the server takes requests; the Google sign-up records its accounts there.
+	var auditLog *audit.Logger
+	googleCfg := auth.GoogleConfig{
 		Issuer: cfg.GoogleIssuer, ClientID: cfg.GoogleClientID, ClientSecret: cfg.GoogleClientSecret,
 		CallbackURL: cfg.GoogleCallbackURL(), AllowedRedirects: cfg.OAuthAllowedRedirects,
-	}, accounts, flows)
+	}
+	if cfg.SignUpOpen {
+		// An open server also takes sign-ups through Google: Google has confirmed the address.
+		googleCfg.SignUp = func(ctx context.Context, email, subject string) (*auth.User, error) {
+			u, err := accounts.CreateWithIdentity(ctx, "google", email, subject)
+			if err == nil {
+				auditLog.Event("account_created", map[string]string{"user_id": u.ID, "actor": "google"})
+			}
+			return u, err
+		}
+	}
+	google := auth.LazyGoogle(googleCfg, accounts, flows)
 	authz := permission.New()
 	noteSvc := notes.New(pool, authz)
 	folderSvc := folders.New(pool, authz)
@@ -155,7 +168,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 		defer auditOut.Close()
 	}
 	// One audit logger for the whole server: stdout, plus the audit file when one is set.
-	auditLog := audit.New(auditWriter(os.Stdout, cfg.AuditLogPath, auditOut))
+	auditLog = audit.New(auditWriter(os.Stdout, cfg.AuditLogPath, auditOut))
 	lifecycleSvc := lifecycle.New(pool, authz, bodySvc, auditLog, log)
 	folderSvc.SetAudit(auditLog)
 	hub.SetRecoverer(lifecycleSvc.RecoverUpdate)
@@ -276,7 +289,10 @@ func run(cfg config.Config, log *slog.Logger) error {
 	})
 	handler := apiHandler
 	if cfg.MCPEnabled {
-		backend := agent.New(noteSvc, bodySvc, lifecycleSvc, userItems, yjs.New())
+		backend := agent.New(noteSvc, folderSvc, bodySvc, lifecycleSvc, userItems, yjs.New())
+		if recallSearcher != nil {
+			backend.SetSearcher(recallSearcher)
+		}
 		mcpHandler := mcp.New(mcp.Config{BaseURL: cfg.PublicBaseURL, Version: version}, agentAuth, backend, auditLog, log, time.Now)
 		mux := http.NewServeMux()
 		mux.Handle("/mcp", mcpHandler)

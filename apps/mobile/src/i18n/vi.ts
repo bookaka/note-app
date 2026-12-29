@@ -373,6 +373,12 @@ export const vi = {
   placeSaved: "Đã lưu địa điểm",
   placeNoLocation: "Không lấy được vị trí. Hãy bật định vị trên điện thoại rồi thử lại.",
   placesFull: "Bạn có thể giữ tối đa {n} địa điểm.",
+  placeShowOnMap: "Xem trong ứng dụng bản đồ",
+  placeNoMapApp: "Điện thoại này không có ứng dụng bản đồ.",
+  placeMoveHere: "Dời đến chỗ tôi đang đứng",
+  placeMoved: "Đã dời địa điểm đến chỗ bạn đang đứng",
+  placeCircle: "Vòng tròn: {n} m",
+  placeRenameTitle: "Đổi tên địa điểm",
   placeDeleteConfirm: "Xóa {name}? Các nhắc việc tại nơi này sẽ dừng.",
   locationDisclosureTitle: "Vị trí cho nhắc việc",
   locationDisclosureBody:
@@ -534,6 +540,8 @@ export const vi = {
   googleNotLinked:
     "Tài khoản Google này chưa được liên kết. Hãy đăng nhập bằng mật khẩu rồi liên kết Google trong Cài đặt.",
   googleFailed: "Chưa đăng nhập Google xong. Vui lòng thử lại.",
+  tagsShowAll: "Hiện tất cả tag",
+  tagsShowFewer: "Thu gọn tag",
   googleUnavailable: "Máy chủ này chưa bật đăng nhập Google.",
   linkGoogle: "Liên kết Google",
   linkGoogleHint:
@@ -833,6 +841,7 @@ export const vi = {
   mentionedIn: "Được nhắc tới ở",
   linkToNote: "Liên kết tới ghi chú…",
   createLinked: "Tạo “{title}”",
+  linksSummary: "Liên kết {out} · Được nhắc {back}",
   addSubPage: "Thêm trang con",
   nestUnder: "Đặt vào trong ghi chú…",
   makeTopLevel: "Đưa ra ngoài cùng",

@@ -1,5 +1,5 @@
 // The service worker (P13): the app's own files are kept so the page opens without a network.
-// Pages and scripts are fetched fresh when online and fall back to the kept copy; the server's API
+// Pages and scripts are fetched fresh when online (checked with the server every time) and fall back to the kept copy; the server's API
 // is never kept (it is another address, and notes live in the browser's database anyway).
 const VERSION = "__VERSION__";
 const CACHE = "note-web-" + VERSION;
@@ -21,7 +21,8 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(FILES))
+      // "reload": the new version keeps the files as the server has them now, not an older copy
+      .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -40,7 +41,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
   event.respondWith(
-    fetch(req)
+    // "no-cache": always ask the server whether the file changed (a cheap check when it did not),
+    // so a copy a proxy told the browser to keep for hours never hides a new version
+    fetch(req, { cache: "no-cache" })
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();

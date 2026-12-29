@@ -372,6 +372,12 @@ export const en: Record<MessageKey, string> = {
   placeSaved: "Place saved",
   placeNoLocation: "Could not get your location. Turn on location for the phone and try again.",
   placesFull: "You can keep up to {n} places.",
+  placeShowOnMap: "Show in the maps app",
+  placeNoMapApp: "There is no maps app on this phone.",
+  placeMoveHere: "Move it to where I am now",
+  placeMoved: "Place moved to where you are",
+  placeCircle: "Circle: {n} m",
+  placeRenameTitle: "Rename the place",
   placeDeleteConfirm: "Delete {name}? Reminders at this place stop.",
   locationDisclosureTitle: "Location for reminders",
   locationDisclosureBody:
@@ -533,6 +539,8 @@ export const en: Record<MessageKey, string> = {
   googleNotLinked:
     "This Google account is not linked to an account here. Sign in with your password, then link Google in Settings.",
   googleFailed: "Google sign-in did not finish. Please try again.",
+  tagsShowAll: "Show all tags",
+  tagsShowFewer: "Show fewer tags",
   googleUnavailable: "This server does not offer Google sign-in.",
   linkGoogle: "Link Google",
   linkGoogleHint:
@@ -833,6 +841,7 @@ export const en: Record<MessageKey, string> = {
   mentionedIn: "Mentioned in",
   linkToNote: "Link to a note…",
   createLinked: "Create “{title}”",
+  linksSummary: "Links {out} · Mentions {back}",
   addSubPage: "Add a sub-page",
   nestUnder: "Nest under…",
   makeTopLevel: "Make a top-level page",

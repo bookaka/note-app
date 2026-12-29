@@ -61,15 +61,28 @@ type segment struct {
 
 var (
 	fence       = regexp.MustCompile("^ {0,3}(```|~~~)")
-	detailsOpen = regexp.MustCompile(`(?i)^<details>[ \t]*$`)
-	summaryLine = regexp.MustCompile(`(?i)^<summary>(.*?)</summary>[ \t]*$`)
-	detailsEnd  = regexp.MustCompile(`(?i)^</details>[ \t]*$`)
+	detailsOpen = regexp.MustCompile(`(?i)^<details( open)?>[ \t]*$`)
+	// "<details><summary>Title</summary>" on one line, as chat assistants often write it
+	detailsWithSummary = regexp.MustCompile(`(?i)^(<details(?: open)?>)[ \t]*(<summary>.*</summary>)[ \t]*$`)
+	summaryLine        = regexp.MustCompile(`(?i)^<summary>(.*?)</summary>[ \t]*$`)
+	detailsEnd         = regexp.MustCompile(`(?i)^</details>[ \t]*$`)
 )
 
 // splitToggles cuts out top-level <details><summary>Title</summary> … </details> blocks (outside
 // code fences) so their content is read as blocks of its own; the rest stays Markdown.
 func splitToggles(src string) []segment {
-	lines := strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")
+	var lines []string
+	inFence := false
+	for _, ln := range strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n") {
+		if fence.MatchString(ln) {
+			inFence = !inFence
+		}
+		if m := detailsWithSummary.FindStringSubmatch(ln); m != nil && !inFence {
+			lines = append(lines, m[1], m[2])
+			continue
+		}
+		lines = append(lines, ln)
+	}
 	var out []segment
 	var rest []string
 	flush := func() {
@@ -78,7 +91,7 @@ func splitToggles(src string) []segment {
 			rest = nil
 		}
 	}
-	inFence := false
+	inFence = false
 	for i := 0; i < len(lines); i++ {
 		ln := lines[i]
 		if fence.MatchString(ln) {
@@ -285,10 +298,32 @@ func table(t *extast.Table, src []byte) *node {
 		}
 		for c := r.FirstChild(); c != nil; c = c.NextSibling() {
 			cell := &node{name: cellName, attrs: map[string]any{"colspan": float64(1), "rowspan": float64(1)}}
-			cell.blocks = []*node{para(runs(c, src, nil))}
+			cell.blocks = []*node{para(cellLinks(runs(c, src, nil)))}
 			row.blocks = append(row.blocks, cell)
 		}
 		out.blocks = append(out.blocks, row)
+	}
+	return out
+}
+
+// cellLinks undoes the \| a table cell needs inside a [[note link]]: the parser keeps what is between
+// the brackets as it is, so without this the link's title would keep the backslash.
+func cellLinks(in []inline) []inline {
+	// the parser hands the brackets over as pieces ("[", "[", "title]", "]"): join plain neighbours
+	var out []inline
+	for _, it := range in {
+		if n := len(out); n > 0 && it.node == nil && out[n-1].node == nil && len(it.marks) == 0 && len(out[n-1].marks) == 0 {
+			out[n-1].text += it.text
+			continue
+		}
+		out = append(out, it)
+	}
+	for i := range out {
+		if strings.Contains(out[i].text, `\|`) {
+			out[i].text = noteLink.ReplaceAllStringFunc(out[i].text, func(m string) string {
+				return strings.ReplaceAll(m, `\|`, "|")
+			})
+		}
 	}
 	return out
 }

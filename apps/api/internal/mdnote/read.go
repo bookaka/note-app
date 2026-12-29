@@ -2,6 +2,7 @@ package mdnote
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	ygo "github.com/Deln0r/ygo"
@@ -361,8 +362,29 @@ func has(marks ygo.Attrs, name string) bool {
 	return ok && v != nil
 }
 
-// escapeText protects characters that would turn plain text into Markdown syntax.
+// noteLink is a link to another note as the app writes it: [[Title]] (the note is found by title).
+var noteLink = regexp.MustCompile(`\[\[[^\[\]\n]{1,200}\]\]`)
+
+// escapeText protects characters that would turn plain text into Markdown syntax. The brackets of a
+// [[note link]] and the title inside stay as they are, so an agent reads (and copies) the link as the
+// app writes it. Brackets alone are not a Markdown link, so this reads back the same.
 func escapeText(s string) string {
+	links := noteLink.FindAllStringIndex(s, -1)
+	if len(links) == 0 {
+		return escapePlain(s)
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range links {
+		b.WriteString(escapePlain(s[last:m[0]]))
+		b.WriteString(s[m[0]:m[1]]) // the parser keeps what is between [[ and ]] as it is
+		last = m[1]
+	}
+	b.WriteString(escapePlain(s[last:]))
+	return b.String()
+}
+
+func escapePlain(s string) string {
 	var b strings.Builder
 	for i, r := range s {
 		switch r {
