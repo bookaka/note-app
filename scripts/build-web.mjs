@@ -95,6 +95,7 @@ for (const f of [
   "maskable-512.png",
   "apple-touch-icon.png",
   "favicon-32.png",
+  "favicon.ico",
   "og.png",
   // pages the store listing links to
   "privacy.html",

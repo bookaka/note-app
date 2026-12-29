@@ -167,8 +167,15 @@ func (h *Handler) handle(ctx context.Context, p oauth.Principal, raw json.RawMes
 		return reply(map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-			"serverInfo":      map[string]any{"name": "notes", "title": "Notes", "version": h.cfg.Version},
-			"instructions":    instructions,
+			"serverInfo": map[string]any{
+				"name": "calmnote", "title": "CalmNote", "version": h.cfg.Version,
+				// the app's icon, served on this server's own address (MCP 2025-11-25 "icons")
+				"icons": []map[string]any{
+					{"src": h.cfg.BaseURL + "/icon.svg", "mimeType": "image/svg+xml", "sizes": []string{"any"}},
+					{"src": h.cfg.BaseURL + "/icon-192.png", "mimeType": "image/png", "sizes": []string{"192x192"}},
+				},
+			},
+			"instructions": instructions,
 		})
 	case "ping":
 		return reply(map[string]any{})
