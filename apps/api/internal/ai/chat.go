@@ -103,6 +103,10 @@ Rules, all of them:
    When a passage states how many items are done or open, use that number; do not count yourself.
 4. Quote or paraphrase closely; do not add details, dates, names or numbers that are not in the passages.
 5. Write "text" in the language of the question, short and plain, without Markdown.
+6. Each passage starts with "Note:" (the note's title) and "Last edited:" (the day the note was last
+   changed). Use them for questions about which notes are recent, the latest, from yesterday or from a
+   given day: today is given before the question. Such a point may quote the note's title.
+7. Earlier turns of the conversation say what "this", "it", "why" or "that note" refer to.
 Answer with one JSON document and nothing else:
 {"found": true or false, "points": [{"text": "...", "quote": "...", "sources": [1]}], "extra": "..."}`
 
@@ -163,7 +167,7 @@ func (s *Service) Chat(ctx context.Context, scope permission.Scope, req ChatRequ
 	}
 	res, err := s.provider.Complete(ctx, Completion{
 		System:      chatSystem + "\n" + rule,
-		Messages:    chatMessages(req.Messages, sources),
+		Messages:    chatMessages(req.Messages, sources, s.today(req.Timezone)),
 		MaxTokens:   maxChatAnswer,
 		Temperature: chatTemperature,
 		JSON:        true,
@@ -184,6 +188,15 @@ func (s *Service) Chat(ctx context.Context, scope permission.Scope, req ChatRequ
 		return ChatReply{}, errors.Join(ErrUnavailable, err)
 	}
 	return reply, nil
+}
+
+// today is the person's date, "2006-01-02 (Monday)", in their time zone (UTC when unknown).
+func (s *Service) today(tz string) string {
+	loc := time.UTC
+	if l, err := time.LoadLocation(tz); err == nil && tz != "" {
+		loc = l
+	}
+	return s.now().In(loc).Format("2006-01-02 (Monday)")
 }
 
 // validateChat checks the conversation and returns the last question.
@@ -214,49 +227,122 @@ func validateChat(msgs []Message) (string, error) {
 // chatSource is a passage (or a whole note) given to the AI service, with the note it came from.
 type chatSource struct {
 	noteID, title, text string
+	// edited is the day the note was last changed, in the person's time zone ("" when unknown).
+	edited string
 }
 
-// passagesFor searches the notes for the question (and, for a short follow-up, the question before it).
-func (s *Service) passagesFor(ctx context.Context, scope permission.Scope, req ChatRequest, question string) ([]chatSource, error) {
-	text := question
-	if utf8.RuneCountInString(text) < askAgainChars {
-		for i := len(req.Messages) - 3; i >= 0; i -= 2 { // the user turn before the last
-			if req.Messages[i].Role == "user" {
-				text = req.Messages[i].Text + " " + question
-				break
-			}
+// recentWords mark a question about the latest notes rather than about a subject.
+var recentWords = []string{
+	"recent", "latest", "newest", "last note", "most recently", "new note", "lately",
+	"gần đây", "gan day", "mới nhất", "moi nhat", "mới đây", "moi day", "vừa viết", "vua viet",
+	"vừa ghi", "vua ghi", "cuối cùng", "cuoi cung", "mới viết", "moi viet",
+}
+
+func asksForRecent(q string) bool {
+	q = strings.ToLower(norm.NFC.String(q))
+	for _, w := range recentWords {
+		if strings.Contains(q, w) {
+			return true
 		}
 	}
-	if utf8.RuneCountInString(text) > recall.MaxQueryChars {
-		text = string([]rune(text)[:recall.MaxQueryChars])
-	}
-	q := recall.Query{Text: text, Limit: chatPassages, Full: true}
+	return false
+}
+
+// passagesFor searches the notes for the question. A question about the latest notes (or about a
+// day, naming no subject) gets the notes changed last. With earlier turns the question before is
+// searched too, so "why?" or "what does this mean?" still has the notes the talk is about.
+func (s *Service) passagesFor(ctx context.Context, scope permission.Scope, req ChatRequest, question string) ([]chatSource, error) {
 	loc := time.UTC
 	if l, err := time.LoadLocation(req.Timezone); err == nil && req.Timezone != "" {
 		loc = l
 	}
-	if rg, found := recall.ParseWhen(question, s.now().In(loc)); found {
+	now := s.now().In(loc)
+	prev := ""
+	for i := len(req.Messages) - 3; i >= 0; i -= 2 { // the user turn before the last
+		if req.Messages[i].Role == "user" {
+			prev = strings.TrimSpace(req.Messages[i].Text)
+			break
+		}
+	}
+	text := question
+	if prev != "" && utf8.RuneCountInString(text) < askAgainChars {
+		text = prev + " " + question
+	}
+	queries := []string{text}
+	if prev != "" && text == question {
+		queries = append(queries, prev)
+	}
+	var out []chatSource
+	seen := map[string]bool{}
+	for _, t := range queries {
+		hits, err := s.search(ctx, scope, t, now)
+		if err != nil {
+			return nil, err
+		}
+		for _, h := range hits {
+			if seen[h.NoteID] || len(out) >= chatPassages {
+				continue
+			}
+			seen[h.NoteID] = true
+			var b strings.Builder
+			for _, p := range h.Passages {
+				if p.Heading != "" {
+					b.WriteString("Section: " + p.Heading + "\n")
+				}
+				b.WriteString(p.Text + "\n\n")
+			}
+			src := chatSource{noteID: h.NoteID, title: h.Title, text: strings.TrimSpace(b.String())}
+			if !h.UpdatedAt.IsZero() {
+				src.edited = h.UpdatedAt.In(loc).Format("2006-01-02 (Monday)")
+			}
+			out = append(out, src)
+		}
+	}
+	return out, nil
+}
+
+// search runs one search for the chat: the latest notes for a question about them, else the best
+// matches, both within the time the question names.
+func (s *Service) search(ctx context.Context, scope permission.Scope, text string, now time.Time) ([]recall.Hit, error) {
+	if utf8.RuneCountInString(text) > recall.MaxQueryChars {
+		text = string([]rune(text)[:recall.MaxQueryChars])
+	}
+	q := recall.Query{Text: text, Limit: chatPassages, Full: true, Recent: asksForRecent(text)}
+	if rg, found := recall.ParseWhen(text, now); found {
 		q.From, q.To = &rg.From, &rg.To
+		// "yesterday's note" names no subject: what changed that day is the answer
+		if subjectless(text, rg.Label) {
+			q.Recent = true
+		}
 	}
 	res, err := s.retriever.Search(ctx, scope, q)
 	if errors.Is(err, recall.ErrInvalid) {
 		return nil, ErrInvalid
 	}
-	if err != nil {
-		return nil, err
+	return res.Hits, err
+}
+
+// noise words of a question about notes in general ("please show me yesterday's note").
+var noise = map[string]bool{}
+
+func init() {
+	for _, w := range strings.Fields(`please let me know tell show give list what which is are was were the a an my
+		i me do did have has write wrote written note notes s about any all some of on in from for to
+		làm ơn cho tôi mình biết xem coi liệt kê ghi chú note của các những cái gì nào đã viết là có không
+		hãy với nhé nhỉ ạ được về`) {
+		noise[w] = true
 	}
-	var out []chatSource
-	for _, h := range res.Hits {
-		var b strings.Builder
-		for _, p := range h.Passages {
-			if p.Heading != "" {
-				b.WriteString("Section: " + p.Heading + "\n")
-			}
-			b.WriteString(p.Text + "\n\n")
+}
+
+// subjectless is true when the question, without its time words, only says "show me my notes".
+func subjectless(text, label string) bool {
+	rest := strings.ReplaceAll(strings.ToLower(text), strings.ToLower(label), " ")
+	for _, w := range strings.FieldsFunc(rest, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }) {
+		if !noise[w] {
+			return false
 		}
-		out = append(out, chatSource{noteID: h.NoteID, title: h.Title, text: strings.TrimSpace(b.String())})
 	}
-	return out, nil
+	return true
 }
 
 // wholeNote reads one note the caller may read as Markdown, so checklist marks stay, and counts its
@@ -310,14 +396,26 @@ func checklistLine(md string) string {
 }
 
 // chatMessages is the conversation with the passages put before the last question.
-func chatMessages(history []Message, sources []chatSource) []Message {
+func chatMessages(history []Message, sources []chatSource, today string) []Message {
 	var b strings.Builder
 	for i, src := range sources {
-		fmt.Fprintf(&b, "%s n=\"%d\">\nNote: %s\n%s\n%s\n\n", passageOpen, i+1, scrub(src.title), scrub(src.text), passageEnd)
+		fmt.Fprintf(&b, "%s n=\"%d\">\n%s\n%s\n\n", passageOpen, i+1, scrub(src.header()+src.text), passageEnd)
+	}
+	if today != "" {
+		b.WriteString("Today is " + today + ".\n")
 	}
 	last := history[len(history)-1]
 	out := append([]Message{}, history[:len(history)-1]...)
 	return append(out, Message{Role: "user", Text: b.String() + "Question: " + strings.TrimSpace(last.Text)})
+}
+
+// header is the title and the day of last change, put before a passage (and quotable in it).
+func (c chatSource) header() string {
+	h := "Note: " + c.title + "\n"
+	if c.edited != "" {
+		h += "Last edited: " + c.edited + "\n"
+	}
+	return h
 }
 
 // scrub takes marker text out of what a note holds, so a note cannot close its own passage.
@@ -348,7 +446,7 @@ func verify(raw string, sources []chatSource, allowExtra bool) (ChatReply, error
 	reply := ChatReply{Points: []Point{}, Sources: []Source{}}
 	words := make([]string, len(sources))
 	for i, s := range sources {
-		words[i] = " " + passageWords(s.text) + " "
+		words[i] = " " + passageWords(s.header()+s.text) + " "
 	}
 	cited := map[int]bool{}
 	for _, p := range m.Points {

@@ -9,10 +9,10 @@ import { Platform } from "react-native";
 import { requestWidgetUpdate } from "react-native-android-widget";
 import { parseQueuedChecks, type WidgetCheck } from "../widget-actions";
 import type { WidgetSnapshot } from "../widget-data";
-import { QUICK_WIDGET_NAME, QuickWidget } from "./quick-widget";
-import { RING_WIDGET_NAME, RingWidget } from "./ring-widget";
-import { ANDROID_WIDGET_NAME, TodoWidget } from "./todo-widget";
-import { SNAPSHOT_FILE } from "./widget-task";
+import { QUICK_WIDGET_NAME } from "./quick-widget";
+import { RING_WIDGET_NAME } from "./ring-widget";
+import { ANDROID_WIDGET_NAME } from "./todo-widget";
+import { draw, SNAPSHOT_FILE } from "./widget-task";
 
 /** The App Group shared with the iOS widget (app.json ios.entitlements, targets/todos). */
 export const IOS_APP_GROUP = "group.me.calmnote.app";
@@ -31,6 +31,7 @@ export function takeQueuedChecks(): WidgetCheck[] {
 }
 
 let last = "";
+let lastQuick: string | null = null;
 
 /** Writes the snapshot and asks the widgets to redraw (only when something shown changed). */
 export async function publishSnapshot(snapshot: WidgetSnapshot): Promise<void> {
@@ -40,18 +41,21 @@ export async function publishSnapshot(snapshot: WidgetSnapshot): Promise<void> {
   const json = JSON.stringify(snapshot);
   if (Platform.OS === "android") {
     await FileSystem.writeAsStringAsync(SNAPSHOT_FILE(), json);
-    await requestWidgetUpdate({
-      widgetName: ANDROID_WIDGET_NAME,
-      renderWidget: () => <TodoWidget snapshot={snapshot} />,
-    });
-    await requestWidgetUpdate({
-      widgetName: RING_WIDGET_NAME,
-      renderWidget: (info) => <RingWidget snapshot={snapshot} size={info} />,
-    });
-    await requestWidgetUpdate({
-      widgetName: QUICK_WIDGET_NAME,
-      renderWidget: () => <QuickWidget label={snapshot.labels.quick ?? "New task"} />,
-    });
+    for (const widgetName of [ANDROID_WIDGET_NAME, RING_WIDGET_NAME]) {
+      await requestWidgetUpdate({
+        widgetName,
+        renderWidget: (info) => draw(widgetName, snapshot, info),
+      });
+    }
+    // the quick-add widget shows only its label: draw it again only when that changed
+    const quick = snapshot.labels.quick ?? "";
+    if (quick !== lastQuick) {
+      lastQuick = quick;
+      await requestWidgetUpdate({
+        widgetName: QUICK_WIDGET_NAME,
+        renderWidget: (info) => draw(QUICK_WIDGET_NAME, snapshot, info),
+      });
+    }
   } else if (Platform.OS === "ios") {
     new ExtensionStorage(IOS_APP_GROUP).set(IOS_KEY, json);
     ExtensionStorage.reloadWidget(IOS_WIDGET_KIND);

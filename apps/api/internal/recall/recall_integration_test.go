@@ -244,3 +244,32 @@ func TestAnEmptyOrHugeQuestionIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestRecentGivesTheNotesChangedLastNewestFirst(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	old := e.note(t, e.alice, "Cũ", "Chuyện cũ.\n")
+	e.note(t, e.alice, "Mới", "Chuyện mới.\n")
+	mid := e.note(t, e.alice, "Giữa", "Chuyện giữa.\n")
+	e.note(t, e.bob, "Của Bob", "Không phải của Alice.\n")
+	e.index(t)
+	for id, ago := range map[string]string{old: "40 days", mid: "1 day"} {
+		if _, err := e.pool.Exec(ctx, `UPDATE notes SET updated_at = now() - $2::interval WHERE id = $1::uuid`, id, ago); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scope, _ := permission.ScopeFor(e.alice)
+	res, err := e.searcher.Search(ctx, scope, recall.Query{Text: "my latest note", Recent: true})
+	if err != nil || res.Mode != "recent" {
+		t.Fatalf("%v %v", res.Mode, err)
+	}
+	if got := titles(res); len(got) != 3 || got[0] != "Mới" || got[1] != "Giữa" || got[2] != "Cũ" {
+		t.Fatalf("newest first, only Alice's: %v", got)
+	}
+	from := time.Now().Add(-2 * 24 * time.Hour)
+	to := time.Now().Add(-12 * time.Hour)
+	res, err = e.searcher.Search(ctx, scope, recall.Query{Text: "yesterday", Recent: true, From: &from, To: &to})
+	if err != nil || len(res.Hits) != 1 || res.Hits[0].Title != "Giữa" || len(res.Hits[0].Passages) == 0 {
+		t.Fatalf("in a range: %v %v", titles(res), err)
+	}
+}
