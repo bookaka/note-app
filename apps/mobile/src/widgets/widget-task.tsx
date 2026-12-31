@@ -5,13 +5,19 @@
  * draws the widget again from a fresh snapshot. Taps on a note open it through its link.
  */
 import * as FileSystem from "expo-file-system/legacy";
-import { requestWidgetUpdate, type WidgetTaskHandlerProps } from "react-native-android-widget";
+import {
+  requestWidgetUpdate,
+  type WidgetRepresentation,
+  type WidgetTaskHandlerProps,
+} from "react-native-android-widget";
 import { sharedStore } from "../store/open";
 import { toDay } from "../tasks/dates";
 import { completeTask } from "../tasks/link";
 import { applyWidgetCheck } from "../widget-actions";
 import { buildSnapshot, type WidgetSnapshot } from "../widget-data";
 import { widgetTasks } from "../widget-tasks";
+import { withChecked, type WidgetTap } from "./optimistic";
+import { widgetDark, widgetLight, type WidgetPalette } from "./palette";
 import { QuickWidget, QUICK_WIDGET_NAME } from "./quick-widget";
 import { RingWidget, RING_WIDGET_NAME } from "./ring-widget";
 import { ANDROID_WIDGET_NAME, TodoWidget, CHECK_ACTION, CHECK_TASK_ACTION } from "./todo-widget";
@@ -28,11 +34,15 @@ export async function readSnapshot(): Promise<WidgetSnapshot | null> {
   }
 }
 
-async function check(data: Record<string, unknown> | undefined): Promise<WidgetSnapshot | null> {
+async function check({
+  noteId,
+  key,
+}: {
+  noteId: string;
+  key: string;
+}): Promise<WidgetSnapshot | null> {
   const snapshot = await readSnapshot();
-  const noteId = data?.noteId;
-  const key = data?.key;
-  if (!snapshot || typeof noteId !== "string" || typeof key !== "string") return snapshot;
+  if (!snapshot) return snapshot;
   const store = sharedStore();
   // Without the app running the store starts in the guest space: use the snapshot's.
   if (store.space !== snapshot.space) store.useSpace(snapshot.space);
@@ -50,12 +60,9 @@ async function check(data: Record<string, unknown> | undefined): Promise<WidgetS
 }
 
 /** A tap on the circle of a task of today: tick it (and its checklist item), then redraw. */
-async function checkTask(
-  data: Record<string, unknown> | undefined,
-): Promise<WidgetSnapshot | null> {
+async function checkTask({ taskId: id }: { taskId: string }): Promise<WidgetSnapshot | null> {
   const snapshot = await readSnapshot();
-  const id = data?.taskId;
-  if (!snapshot || typeof id !== "string") return snapshot;
+  if (!snapshot) return snapshot;
   const store = sharedStore();
   if (store.space !== snapshot.space) store.useSpace(snapshot.space);
   const task = store.getTask(id);
@@ -103,16 +110,19 @@ export async function rebuildSnapshot(
   }
 }
 
-/** The widget a name stands for, drawn for the size the launcher gave it. */
-function draw(
+/** The widget a name stands for, drawn for the size the launcher gave it, light and dark. */
+export function draw(
   name: string,
   snapshot: WidgetSnapshot | null,
-  size: { width: number; height: number },
-) {
-  if (name === RING_WIDGET_NAME) return <RingWidget snapshot={snapshot} size={size} />;
-  if (name === QUICK_WIDGET_NAME)
-    return <QuickWidget label={snapshot?.labels.quick ?? "New task"} />;
-  return <TodoWidget snapshot={snapshot} />;
+  size: { width?: number; height?: number },
+): WidgetRepresentation {
+  const one = (p: WidgetPalette) => {
+    if (name === RING_WIDGET_NAME) return <RingWidget snapshot={snapshot} size={size} p={p} />;
+    if (name === QUICK_WIDGET_NAME)
+      return <QuickWidget label={snapshot?.labels.quick ?? "New task"} p={p} />;
+    return <TodoWidget snapshot={snapshot} size={size} p={p} />;
+  };
+  return { light: one(widgetLight), dark: one(widgetDark) };
 }
 
 /** After a tap, every widget of the app shows the new state, not only the one that was tapped. */
@@ -125,29 +135,58 @@ async function refreshAll(snapshot: WidgetSnapshot | null) {
   }
 }
 
+function tapOf(
+  action: string | undefined,
+  data: Record<string, unknown> | undefined,
+): WidgetTap | null {
+  if (action === CHECK_ACTION && typeof data?.noteId === "string" && typeof data.key === "string")
+    return { noteId: data.noteId, key: data.key };
+  if (action === CHECK_TASK_ACTION && typeof data?.taskId === "string")
+    return { taskId: data.taskId };
+  return null;
+}
+
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
   const info = props.widgetInfo;
-  switch (props.widgetAction) {
-    case "WIDGET_ADDED":
-    case "WIDGET_UPDATE":
-      // the periodic update: draw today, not what the app last wrote
-      props.renderWidget(draw(info.widgetName, await rebuildSnapshot(await readSnapshot()), info));
-      break;
-    case "WIDGET_RESIZED":
-      props.renderWidget(draw(info.widgetName, await readSnapshot(), info));
-      break;
-    case "WIDGET_CLICK":
-      if (props.clickAction === CHECK_ACTION) {
-        const next = await check(props.clickActionData);
-        props.renderWidget(draw(info.widgetName, next, info));
-        await refreshAll(next);
-      } else if (props.clickAction === CHECK_TASK_ACTION) {
-        const next = await checkTask(props.clickActionData);
-        props.renderWidget(draw(info.widgetName, next, info));
-        await refreshAll(next);
+  const name = info.widgetName;
+  let shown: WidgetSnapshot | null = null;
+  try {
+    shown = await readSnapshot();
+    switch (props.widgetAction) {
+      case "WIDGET_ADDED":
+      case "WIDGET_UPDATE": {
+        // draw what is known at once, then today's state (the app may not have run since midnight)
+        props.renderWidget(draw(name, shown, info));
+        const next = await rebuildSnapshot(shown);
+        if (next !== shown) props.renderWidget(draw(name, next, info));
+        break;
       }
-      break;
-    default:
-      break;
+      case "WIDGET_RESIZED":
+        props.renderWidget(draw(name, shown, info));
+        break;
+      case "WIDGET_CLICK": {
+        const tap = tapOf(props.clickAction, props.clickActionData);
+        if (!tap || !shown) {
+          props.renderWidget(draw(name, shown, info));
+          break;
+        }
+        // the tap shows at once; the save and the rebuild from the store follow
+        props.renderWidget(draw(name, withChecked(shown, tap), info));
+        let next: WidgetSnapshot | null = shown;
+        try {
+          next = "taskId" in tap ? await checkTask(tap) : await check(tap);
+        } catch (e) {
+          console.warn(`widget tap: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        await refreshAll(next);
+        break;
+      }
+      default:
+        break;
+    }
+  } catch (e) {
+    console.warn(`widget: ${e instanceof Error ? e.message : String(e)}`);
+    // Draw again whatever happened: a widget left with an old drawing can keep ignoring taps.
+    if (props.widgetAction !== "WIDGET_DELETED") props.renderWidget(draw(name, shown, info));
   }
 }

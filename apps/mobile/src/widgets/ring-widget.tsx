@@ -8,22 +8,15 @@
  * opens the quick add; the rest of the card opens the app. Four states: open tasks, late tasks (red
  * only for those), all done (a full ring with a tick) and nothing planned (a dashed ring).
  */
-import type { ReactNode } from "react";
 import { FlexWidget, OverlapWidget, SvgWidget, TextWidget } from "react-native-android-widget";
 import type { WidgetLabels, WidgetSnapshot, WidgetTask } from "../widget-data";
 import { dayLine, listRows, ringLayout } from "./ring-layout";
 import { ringSvg } from "./ring-svg";
+import { widgetLight, type WidgetPalette } from "./palette";
+import { AddButton, Card, CheckCircle } from "./parts";
 import { CHECK_TASK_ACTION } from "./todo-widget";
 
 export const RING_WIDGET_NAME = "TodayRing";
-
-const INK = "#121016";
-const PINK = "#ff5c93";
-const MUTED = "#6b6577";
-const PURPLE = "#6d28d9";
-const RED = "#c42b38";
-const SOFT = "#faf8fc";
-const SOFT_LATE = "#fdf1f2";
 
 export interface RingSize {
   width?: number;
@@ -64,9 +57,10 @@ interface Day {
   tasks: WidgetTask[];
   t: Text;
   date: string;
+  p: WidgetPalette;
 }
 
-function dayOf(snapshot: WidgetSnapshot | null): Day {
+function dayOf(snapshot: WidgetSnapshot | null, p: WidgetPalette): Day {
   const tasks = snapshot?.tasks ?? [];
   const open = snapshot?.tasksOpen ?? tasks.length;
   const done = snapshot?.tasksDone ?? 0;
@@ -79,35 +73,31 @@ function dayOf(snapshot: WidgetSnapshot | null): Day {
     tasks,
     t: texts(snapshot?.labels),
     date: dayLine(Date.now(), snapshot?.labels.lang ?? "en"),
+    p,
   };
 }
 
 /** Title (and a second line) on the left, the + button on the right. */
-function Header({ title, sub, small }: { title: string; sub?: string; small?: boolean }) {
+function Header({
+  p,
+  title,
+  sub,
+  small,
+}: {
+  p: WidgetPalette;
+  title: string;
+  sub?: string;
+  small?: boolean;
+}) {
   return (
     <FlexWidget style={{ flexDirection: "row", alignItems: "center", width: "match_parent" }}>
       <FlexWidget style={{ flex: 1, flexDirection: "column" }}>
-        <TextWidget text={title} style={{ fontSize: 15, fontWeight: "700", color: INK }} />
+        <TextWidget text={title} style={{ fontSize: 16, fontWeight: "700", color: p.text }} />
         {sub !== undefined && !small && (
-          <TextWidget text={sub} maxLines={1} style={{ fontSize: 11, color: MUTED }} />
+          <TextWidget text={sub} maxLines={1} style={{ fontSize: 12, color: p.muted }} />
         )}
       </FlexWidget>
-      <FlexWidget
-        style={{
-          width: 30,
-          height: 30,
-          borderRadius: 15,
-          backgroundColor: PINK,
-          borderWidth: 2,
-          borderColor: INK,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-        clickAction="OPEN_URI"
-        clickActionData={{ uri: "calmnote://quick-add" }}
-      >
-        <TextWidget text="+" style={{ fontSize: 17, fontWeight: "700", color: INK }} />
-      </FlexWidget>
+      <AddButton p={p} size={small ? 28 : 32} />
     </FlexWidget>
   );
 }
@@ -118,7 +108,7 @@ function Ring({ day, size }: { day: Day; size: number }) {
   // overlap widget stacks the text on top of the ring instead.
   return (
     <OverlapWidget style={{ width: size, height: size }}>
-      <SvgWidget svg={ringSvg(day.done, day.total)} style={{ width: size, height: size }} />
+      <SvgWidget svg={ringSvg(day.done, day.total, day.p)} style={{ width: size, height: size }} />
       <FlexWidget
         style={{
           width: "match_parent",
@@ -130,10 +120,12 @@ function Ring({ day, size }: { day: Day; size: number }) {
         {day.state === "open" && (
           <TextWidget
             text={`${day.done}/${day.total}`}
-            style={{ fontSize: size >= 72 ? 17 : 14, fontWeight: "700", color: INK }}
+            style={{ fontSize: size >= 72 ? 17 : 14, fontWeight: "700", color: day.p.text }}
           />
         )}
-        {day.state === "empty" && <TextWidget text="—" style={{ fontSize: 18, color: MUTED }} />}
+        {day.state === "empty" && (
+          <TextWidget text="—" style={{ fontSize: 18, color: day.p.muted }} />
+        )}
       </FlexWidget>
     </OverlapWidget>
   );
@@ -146,29 +138,42 @@ function Count({ day }: { day: Day }) {
       <FlexWidget style={{ flexDirection: "column" }}>
         <TextWidget
           text={String(day.open)}
-          style={{ fontSize: 30, fontWeight: "700", color: INK }}
+          style={{ fontSize: 30, fontWeight: "700", color: day.p.text }}
         />
-        <TextWidget text={day.t.left} maxLines={1} style={{ fontSize: 11, color: MUTED }} />
+        <TextWidget text={day.t.left} maxLines={1} style={{ fontSize: 12, color: day.p.muted }} />
       </FlexWidget>
     );
   }
   if (day.state === "done") {
     return (
       <FlexWidget style={{ flexDirection: "column" }}>
-        <TextWidget text={day.t.allDone} style={{ fontSize: 16, fontWeight: "700", color: INK }} />
+        <TextWidget
+          text={day.t.allDone}
+          style={{ fontSize: 16, fontWeight: "700", color: day.p.text }}
+        />
         <TextWidget
           text={day.t.tasksToday.replace("{count}", String(day.total))}
           maxLines={1}
-          style={{ fontSize: 11, color: MUTED }}
+          style={{ fontSize: 12, color: day.p.muted }}
         />
       </FlexWidget>
     );
   }
-  return <TextWidget text={day.t.none} maxLines={2} style={{ fontSize: 13, color: INK }} />;
+  return <TextWidget text={day.t.none} maxLines={2} style={{ fontSize: 13, color: day.p.text }} />;
 }
 
 /** A task: its circle marks it done, the rest opens it. */
-function TaskRow({ task, top, tight }: { task: WidgetTask; top: number; tight?: boolean }) {
+function TaskRow({
+  task,
+  top,
+  tight,
+  p,
+}: {
+  task: WidgetTask;
+  top: number;
+  tight?: boolean;
+  p: WidgetPalette;
+}) {
   return (
     <FlexWidget
       style={{
@@ -176,14 +181,14 @@ function TaskRow({ task, top, tight }: { task: WidgetTask; top: number; tight?: 
         alignItems: "center",
         width: "match_parent",
         marginTop: top,
-        padding: tight ? 7 : 10,
-        borderRadius: 16,
-        backgroundColor: task.late ? SOFT_LATE : SOFT,
+        paddingVertical: tight ? 0 : 2,
+        paddingRight: 8,
+        borderRadius: 14,
+        backgroundColor: task.late ? p.rowLate : p.row,
       }}
     >
-      <TextWidget
-        text="○"
-        style={{ fontSize: 20, color: task.late ? RED : "#c2185b", paddingRight: 8 }}
+      <CheckCircle
+        color={task.late ? p.danger : p.pink}
         clickAction={CHECK_TASK_ACTION}
         clickActionData={{ taskId: task.id }}
       />
@@ -192,12 +197,17 @@ function TaskRow({ task, top, tight }: { task: WidgetTask; top: number; tight?: 
         clickAction="OPEN_URI"
         clickActionData={{ uri: `calmnote://task/${task.id}` }}
       >
-        <TextWidget text={task.title} maxLines={1} style={{ fontSize: 13, color: INK }} />
+        <TextWidget
+          text={task.title}
+          maxLines={1}
+          truncate="END"
+          style={{ fontSize: 14, color: p.text }}
+        />
         {task.time !== "" && (
           <TextWidget
             text={task.time}
             maxLines={1}
-            style={{ fontSize: 11, color: task.late ? RED : PURPLE }}
+            style={{ fontSize: 12, color: task.late ? p.danger : p.violet }}
           />
         )}
       </FlexWidget>
@@ -208,7 +218,8 @@ function TaskRow({ task, top, tight }: { task: WidgetTask; top: number; tight?: 
 /** Under the ring: the next task, a calm line when all is done, or the add button when empty. */
 function Next({ day, top, tight }: { day: Day; top: number; tight?: boolean }) {
   const first = day.tasks[0];
-  if (day.state === "open" && first) return <TaskRow task={first} top={top} tight={tight} />;
+  if (day.state === "open" && first)
+    return <TaskRow task={first} top={top} tight={tight} p={day.p} />;
   if (day.state === "done") {
     return (
       <FlexWidget
@@ -216,13 +227,13 @@ function Next({ day, top, tight }: { day: Day; top: number; tight?: boolean }) {
           width: "match_parent",
           marginTop: top,
           padding: tight ? 8 : 12,
-          borderRadius: 16,
-          backgroundColor: SOFT,
+          borderRadius: 14,
+          backgroundColor: day.p.row,
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        <TextWidget text={day.t.calm} maxLines={1} style={{ fontSize: 13, color: MUTED }} />
+        <TextWidget text={day.t.calm} maxLines={1} style={{ fontSize: 13, color: day.p.muted }} />
       </FlexWidget>
     );
   }
@@ -233,10 +244,8 @@ function Next({ day, top, tight }: { day: Day; top: number; tight?: boolean }) {
           width: "match_parent",
           marginTop: top,
           padding: tight ? 7 : 10,
-          borderRadius: 20,
-          backgroundColor: PINK,
-          borderWidth: 2,
-          borderColor: INK,
+          borderRadius: 14,
+          backgroundColor: day.p.ink,
           alignItems: "center",
           justifyContent: "center",
         }}
@@ -245,7 +254,7 @@ function Next({ day, top, tight }: { day: Day; top: number; tight?: boolean }) {
       >
         <TextWidget
           text={`+ ${day.t.add}`}
-          style={{ fontSize: 13, fontWeight: "700", color: INK }}
+          style={{ fontSize: 14, fontWeight: "700", color: day.p.onInk }}
         />
       </FlexWidget>
     );
@@ -253,35 +262,16 @@ function Next({ day, top, tight }: { day: Day; top: number; tight?: boolean }) {
   return null;
 }
 
-function Card({ children, row }: { children: ReactNode; row?: boolean }) {
-  return (
-    <FlexWidget
-      style={{
-        height: "match_parent",
-        width: "match_parent",
-        backgroundColor: "#ffffff",
-        borderRadius: 24,
-        borderWidth: 2,
-        borderColor: INK,
-        padding: 12,
-        flexDirection: row ? "row" : "column",
-        alignItems: row ? "center" : undefined,
-      }}
-      clickAction="OPEN_APP"
-    >
-      {children}
-    </FlexWidget>
-  );
-}
-
 export function RingWidget({
   snapshot,
   size,
+  p = widgetLight,
 }: {
   snapshot: WidgetSnapshot | null;
   size?: RingSize;
+  p?: WidgetPalette;
 }) {
-  const day = dayOf(snapshot);
+  const day = dayOf(snapshot, p);
   const layout = ringLayout(size?.width, size?.height);
   const h = size?.height;
 
@@ -295,10 +285,10 @@ export function RingWidget({
           : day.t.none;
     const ring = Math.min(84, Math.max(56, (h ?? 120) - 28));
     return (
-      <Card row>
+      <Card p={day.p} row>
         <Ring day={day} size={ring} />
         <FlexWidget style={{ flex: 1, flexDirection: "column", paddingLeft: 12 }}>
-          <Header title={day.t.today} sub={sub} />
+          <Header p={day.p} title={day.t.today} sub={sub} />
           <Next day={day} top={6} tight={(h ?? 120) < 130} />
         </FlexWidget>
       </Card>
@@ -309,8 +299,8 @@ export function RingWidget({
     const shown = listRows(h, day.tasks.length);
     const rest = day.open - shown;
     return (
-      <Card>
-        <Header title={day.t.today} sub={day.date} />
+      <Card p={day.p}>
+        <Header p={day.p} title={day.t.today} sub={day.date} />
         <FlexWidget
           style={{
             flexDirection: "row",
@@ -325,14 +315,16 @@ export function RingWidget({
           </FlexWidget>
         </FlexWidget>
         {day.state === "open" ? (
-          day.tasks.slice(0, shown).map((task) => <TaskRow key={task.id} task={task} top={6} />)
+          day.tasks
+            .slice(0, shown)
+            .map((task) => <TaskRow key={task.id} task={task} top={6} p={day.p} />)
         ) : (
           <Next day={day} top={8} />
         )}
         {day.state === "open" && rest > 0 && (
           <TextWidget
             text={day.t.more.replace("{count}", String(rest))}
-            style={{ fontSize: 12, color: MUTED, marginTop: 6 }}
+            style={{ fontSize: 12, color: day.p.muted, marginTop: 6 }}
           />
         )}
       </Card>
@@ -343,8 +335,8 @@ export function RingWidget({
   const tight = h !== undefined && h < 170;
   const showNext = h === undefined || h >= 135;
   return (
-    <Card>
-      <Header title={day.t.today} sub={day.date} small={tight} />
+    <Card p={day.p}>
+      <Header p={day.p} title={day.t.today} sub={day.date} small={tight} />
       <FlexWidget
         style={{ flexDirection: "row", alignItems: "center", width: "match_parent", marginTop: 6 }}
       >
