@@ -44,6 +44,9 @@ type Query struct {
 	// Full returns each passage whole instead of a short snippet: for an answer written from the
 	// passages, which must not be cut in the middle of a sentence.
 	Full bool
+	// Recent returns the most recently changed notes (in the date range, if any) instead of the ones
+	// that match Text best: for "my latest note" or "what did I write yesterday", which name no subject.
+	Recent bool
 }
 
 // Passage is a part of a note that matched.
@@ -101,6 +104,9 @@ func (s *Searcher) Search(ctx context.Context, scope permission.Scope, q Query) 
 	}
 	limit = min(limit, MaxNotes)
 
+	if q.Recent {
+		return s.recent(ctx, scope, q, limit)
+	}
 	res := Result{Mode: "meaning", Hits: []Hit{}}
 	var vec *string
 	if vs, err := s.emb.Embed(ctx, ForQuestion, []string{text}); err == nil && len(vs) == 1 {
@@ -148,6 +154,46 @@ func (s *Searcher) Search(ctx context.Context, scope permission.Scope, q Query) 
 	res.Hits = group(rows, limit, q.Full)
 	return res, nil
 }
+
+// recent returns the notes changed last, newest first, each with its first passages.
+func (s *Searcher) recent(ctx context.Context, scope permission.Scope, q Query, limit int) (Result, error) {
+	var rows []row
+	err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		r, err := tx.Query(ctx, recentSQL, scope.Actor(), q.From, q.To, limit)
+		if err != nil {
+			return err
+		}
+		defer r.Close()
+		for r.Next() {
+			var x row
+			if err := r.Scan(&x.noteID, &x.title, &x.tags, &x.updatedAt, &x.seq, &x.heading, &x.content, &x.score, &x.sim); err != nil {
+				return err
+			}
+			rows = append(rows, x)
+		}
+		return r.Err()
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Mode: "recent", Hits: group(rows, limit, q.Full)}, nil
+}
+
+// recentSQL: $1 caller, $2 and $3 the dates, $4 how many notes. The score falls with the rank, so
+// group keeps the newest first.
+var recentSQL = `
+WITH r AS (
+    SELECT n.id, row_number() OVER (ORDER BY n.updated_at DESC, n.id) AS rk
+    FROM notes n
+    WHERE n.deleted_at IS NULL AND ` + notes.AccessibleSQL + `
+      AND ($2::timestamptz IS NULL OR n.updated_at >= $2) AND ($3::timestamptz IS NULL OR n.updated_at < $3)
+      AND EXISTS (SELECT 1 FROM note_chunks c WHERE c.note_id = n.id)
+    ORDER BY n.updated_at DESC, n.id LIMIT $4
+)
+SELECT c.note_id::text, n.title, n.tags, n.updated_at, c.seq, c.heading, c.content,
+       (1.0 / (r.rk * 100 + c.seq + 1))::float8, NULL::float8
+FROM r JOIN notes n ON n.id = r.id JOIN note_chunks c ON c.note_id = r.id
+ORDER BY r.rk, c.seq`
 
 type row struct {
 	noteID, title, heading, content string

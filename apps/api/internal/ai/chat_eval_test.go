@@ -53,7 +53,7 @@ func TestChatQualityWithGemini(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		res, err := g.Complete(ctx, Completion{
 			System:      chatSystem + "\n" + extraOff,
-			Messages:    chatMessages([]Message{{Role: "user", Text: c.question}}, evalNotes),
+			Messages:    chatMessages([]Message{{Role: "user", Text: c.question}}, evalNotes, ""),
 			MaxTokens:   maxChatAnswer,
 			Temperature: chatTemperature,
 			JSON:        true,
